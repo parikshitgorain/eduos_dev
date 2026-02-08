@@ -638,7 +638,7 @@ Each task is considered complete when:
     - Privacy: only visible to authorized staff (teachers, counselors)
     - Never visible to students
 
-- [ ] 5.3.4 Build explainability and intervention logging
+- [x] 5.3.4 Build explainability and intervention logging
   - **Definition of Done:**
     - Explanation: natural language reason for high risk
     - Example: "Risk elevated due to 3 missed assignments this week"

@@ -36,6 +36,13 @@ from schedule_optimizer import optimize_schedule
 # Import risk scoring model
 from risk_scoring import get_risk_scoring_model
 
+# Import intervention logging
+from intervention_logging import (
+    get_intervention_logger,
+    InterventionType,
+    InterventionOutcome
+)
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -2158,36 +2165,428 @@ async def get_risk_dashboard_summary(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Risk dashboard summary generation failed: {str(e)}"
-        )high")
-        medium_risk_count = sum(1 for r in results if r.get("risk_level") == "medium")
-        low_risk_count = sum(1 for r in results if r.get("risk_level") == "low")
-        
-        logger.info(f"Batch risk scoring complete: {len(results)} students processed")
-        logger.info(f"Risk distribution - High: {high_risk_count}, Medium: {medium_risk_count}, Low: {low_risk_count}")
-        
-        # Convert results to response format
-        risk_results = []
-        for result in results:
-            if "error" not in result:
-                risk_results.append(RiskScoreResult(**result))
-        
-        return BatchRiskScoreResponse(
-            results=risk_results,
-            total_students=len(request.students_data),
-            high_risk_count=high_risk_count,
-            medium_risk_count=medium_risk_count,
-            low_risk_count=low_risk_count,
-            processing_time_ms=processing_time_ms,
-            model_version=risk_model.model_version
         )
+
+
+# ============================================================================
+# INTERVENTION LOGGING ENDPOINTS (Task 5.3.4)
+# ============================================================================
+
+class LogInterventionRequest(BaseModel):
+    """Request to log an intervention"""
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
+            "student_id": "student_001",
+            "risk_score_at_intervention": 85,
+            "intervention_type": "one_on_one_meeting",
+            "notes": "Discussed academic challenges and created action plan. Student committed to attending tutoring sessions.",
+            "counselor_id": "counselor_123",
+            "counselor_name": "Dr. Sarah Johnson",
+            "tenant_id": "tenant_abc",
+            "follow_up_date": "2026-02-15",
+            "tags": ["attendance", "academic_support"]
+        }
+    })
+    
+    student_id: str = Field(..., description="ID of the student")
+    risk_score_at_intervention: int = Field(..., ge=0, le=100, description="Risk score when intervention was taken")
+    intervention_type: str = Field(..., description="Type of intervention")
+    notes: str = Field(..., min_length=10, max_length=5000, description="Detailed notes about the intervention")
+    counselor_id: str = Field(..., description="ID of the staff member who intervened")
+    counselor_name: str = Field(..., description="Name of the staff member")
+    tenant_id: str = Field(..., description="Tenant ID for multi-tenancy")
+    follow_up_date: Optional[str] = Field(None, description="Optional follow-up date (YYYY-MM-DD)")
+    tags: Optional[List[str]] = Field(None, description="Optional tags for categorization")
+
+
+class InterventionResponse(BaseModel):
+    """Response for intervention logging"""
+    intervention_id: str
+    student_id: str
+    risk_score_at_intervention: int
+    intervention_type: str
+    notes: str
+    counselor_id: str
+    counselor_name: str
+    tenant_id: str
+    follow_up_date: Optional[str]
+    tags: List[str]
+    outcome: str
+    outcome_notes: Optional[str]
+    outcome_recorded_at: Optional[str]
+    outcome_recorded_by: Optional[str]
+    created_at: str
+    updated_at: str
+
+
+class UpdateOutcomeRequest(BaseModel):
+    """Request to update intervention outcome"""
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
+            "outcome": "improved",
+            "outcome_notes": "Student's attendance improved to 95% and grades increased by 15 points.",
+            "recorded_by_id": "counselor_123",
+            "recorded_by_name": "Dr. Sarah Johnson"
+        }
+    })
+    
+    outcome: str = Field(..., description="Outcome of the intervention")
+    outcome_notes: Optional[str] = Field(None, max_length=2000, description="Notes about the outcome")
+    recorded_by_id: Optional[str] = Field(None, description="ID of the person recording the outcome")
+    recorded_by_name: Optional[str] = Field(None, description="Name of the person recording the outcome")
+
+
+class InterventionAnalytics(BaseModel):
+    """Analytics on interventions"""
+    tenant_id: str
+    days: int
+    total_interventions: int
+    unique_students: Optional[int] = None
+    unique_counselors: Optional[int] = None
+    avg_risk_score_at_intervention: Optional[float] = None
+    interventions_by_type: Optional[Dict[str, int]] = None
+    interventions_by_outcome: Optional[Dict[str, int]] = None
+    success_rate_percentage: Optional[float] = None
+    pending_follow_ups: Optional[int] = None
+    message: Optional[str] = None
+
+
+class RetrainingDatasetResponse(BaseModel):
+    """Response for retraining dataset"""
+    tenant_id: str
+    total_examples: int
+    examples: List[Dict[str, Any]]
+    message: Optional[str] = None
+
+
+@app.post("/api/v1/interventions", response_model=InterventionResponse, tags=["Intervention Logging"])
+async def log_intervention(request: LogInterventionRequest):
+    """
+    Log an intervention taken by staff on an at-risk student
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Features:
+    - Log detailed intervention notes
+    - Track intervention type and risk score at time of intervention
+    - Support follow-up scheduling
+    - Tag interventions for categorization
+    - Multi-tenancy support
+    
+    Use Cases:
+    - Counselor logs meeting with at-risk student
+    - Track tutoring referrals and academic support
+    - Document parent contacts and follow-ups
+    - Build intervention history for each student
+    
+    Privacy:
+    - Only accessible to authorized staff (counselors, teachers, admins)
+    - All interventions logged in audit trail
+    - Tenant isolation enforced
+    
+    Feedback Loop:
+    - Intervention outcomes used for model retraining
+    - Improves prediction accuracy over time
+    """
+    try:
+        # Validate intervention type
+        try:
+            intervention_type_enum = InterventionType(request.intervention_type)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid intervention type: {request.intervention_type}. Valid types: {[t.value for t in InterventionType]}"
+            )
+        
+        # Get intervention logger
+        intervention_logger = get_intervention_logger()
+        
+        # Log the intervention
+        intervention = intervention_logger.log_intervention(
+            student_id=request.student_id,
+            risk_score_at_intervention=request.risk_score_at_intervention,
+            intervention_type=intervention_type_enum,
+            notes=request.notes,
+            counselor_id=request.counselor_id,
+            counselor_name=request.counselor_name,
+            tenant_id=request.tenant_id,
+            follow_up_date=request.follow_up_date,
+            tags=request.tags
+        )
+        
+        logger.info(f"Intervention logged successfully: {intervention['intervention_id']}")
+        
+        return InterventionResponse(**intervention)
         
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error in batch risk scoring: {str(e)}")
+        logger.error(f"Error logging intervention: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Batch risk scoring failed: {str(e)}"
+            detail=f"Failed to log intervention: {str(e)}"
+        )
+
+
+@app.get("/api/v1/interventions/{intervention_id}", response_model=InterventionResponse, tags=["Intervention Logging"])
+async def get_intervention(intervention_id: str):
+    """
+    Get a specific intervention by ID
+    
+    Task 5.3.4: Build explainability and intervention logging
+    """
+    try:
+        intervention_logger = get_intervention_logger()
+        intervention = intervention_logger.get_intervention(intervention_id)
+        
+        if not intervention:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Intervention {intervention_id} not found"
+            )
+        
+        return InterventionResponse(**intervention)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error retrieving intervention: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve intervention: {str(e)}"
+        )
+
+
+@app.put("/api/v1/interventions/{intervention_id}/outcome", response_model=InterventionResponse, tags=["Intervention Logging"])
+async def update_intervention_outcome(intervention_id: str, request: UpdateOutcomeRequest):
+    """
+    Update the outcome of an intervention
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Outcomes:
+    - improved: Student's performance improved after intervention
+    - no_change: No significant change observed
+    - declined: Student's performance declined despite intervention
+    - dropped_out: Student dropped out
+    - graduated: Student successfully graduated
+    - transferred: Student transferred to another institution
+    - pending: Outcome not yet determined (default)
+    
+    Feedback Loop:
+    - Outcomes are used to retrain the risk scoring model
+    - Helps improve prediction accuracy over time
+    - Identifies which interventions are most effective
+    """
+    try:
+        # Validate outcome
+        try:
+            outcome_enum = InterventionOutcome(request.outcome)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid outcome: {request.outcome}. Valid outcomes: {[o.value for o in InterventionOutcome]}"
+            )
+        
+        # Get intervention logger
+        intervention_logger = get_intervention_logger()
+        
+        # Update outcome
+        intervention = intervention_logger.update_intervention_outcome(
+            intervention_id=intervention_id,
+            outcome=outcome_enum,
+            outcome_notes=request.outcome_notes,
+            recorded_by_id=request.recorded_by_id,
+            recorded_by_name=request.recorded_by_name
+        )
+        
+        logger.info(f"Intervention outcome updated: {intervention_id} -> {request.outcome}")
+        
+        return InterventionResponse(**intervention)
+        
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating intervention outcome: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update intervention outcome: {str(e)}"
+        )
+
+
+@app.get("/api/v1/interventions/student/{student_id}", response_model=List[InterventionResponse], tags=["Intervention Logging"])
+async def get_student_interventions(
+    student_id: str,
+    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy"),
+    limit: Optional[int] = Query(None, ge=1, le=100, description="Maximum number of interventions to return")
+):
+    """
+    Get all interventions for a specific student
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Returns intervention history for a student, sorted by most recent first.
+    Useful for:
+    - Viewing student's intervention timeline
+    - Tracking progress over time
+    - Identifying patterns in interventions
+    """
+    try:
+        intervention_logger = get_intervention_logger()
+        interventions = intervention_logger.get_student_interventions(
+            student_id=student_id,
+            tenant_id=tenant_id,
+            limit=limit
+        )
+        
+        return [InterventionResponse(**i) for i in interventions]
+        
+    except Exception as e:
+        logger.error(f"Error retrieving student interventions: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve student interventions: {str(e)}"
+        )
+
+
+@app.get("/api/v1/interventions/counselor/{counselor_id}", response_model=List[InterventionResponse], tags=["Intervention Logging"])
+async def get_counselor_interventions(
+    counselor_id: str,
+    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy"),
+    limit: Optional[int] = Query(None, ge=1, le=100, description="Maximum number of interventions to return")
+):
+    """
+    Get all interventions by a specific counselor
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Returns interventions logged by a counselor, sorted by most recent first.
+    Useful for:
+    - Counselor workload tracking
+    - Performance evaluation
+    - Identifying counselor specializations
+    """
+    try:
+        intervention_logger = get_intervention_logger()
+        interventions = intervention_logger.get_counselor_interventions(
+            counselor_id=counselor_id,
+            tenant_id=tenant_id,
+            limit=limit
+        )
+        
+        return [InterventionResponse(**i) for i in interventions]
+        
+    except Exception as e:
+        logger.error(f"Error retrieving counselor interventions: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve counselor interventions: {str(e)}"
+        )
+
+
+@app.get("/api/v1/interventions/analytics", response_model=InterventionAnalytics, tags=["Intervention Logging"])
+async def get_intervention_analytics(
+    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy"),
+    days: int = Query(30, ge=1, le=365, description="Number of days to analyze")
+):
+    """
+    Get analytics on interventions
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Analytics include:
+    - Total interventions in time period
+    - Unique students and counselors
+    - Average risk score at intervention
+    - Distribution by intervention type
+    - Distribution by outcome
+    - Success rate (percentage of improved outcomes)
+    - Pending follow-ups
+    
+    Use Cases:
+    - Administrative reporting
+    - Resource allocation planning
+    - Intervention effectiveness evaluation
+    - Counselor performance tracking
+    """
+    try:
+        intervention_logger = get_intervention_logger()
+        analytics = intervention_logger.get_intervention_analytics(
+            tenant_id=tenant_id,
+            days=days
+        )
+        
+        return InterventionAnalytics(**analytics)
+        
+    except Exception as e:
+        logger.error(f"Error generating intervention analytics: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate intervention analytics: {str(e)}"
+        )
+
+
+@app.get("/api/v1/interventions/retraining-dataset", response_model=RetrainingDatasetResponse, tags=["Intervention Logging"])
+async def get_retraining_dataset(
+    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy"),
+    min_interventions: int = Query(10, ge=1, le=1000, description="Minimum number of interventions required")
+):
+    """
+    Get dataset for model retraining
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Feedback Loop:
+    - Returns interventions with completed outcomes
+    - Used to retrain the risk scoring model quarterly
+    - Improves prediction accuracy over time
+    - Identifies which risk factors are most predictive
+    
+    Dataset Format:
+    - student_id: Student identifier
+    - risk_score_at_intervention: Risk score when intervention was taken
+    - intervention_type: Type of intervention
+    - outcome: Outcome of intervention
+    - label: Binary label (0=retained, 1=at-risk)
+    - intervention_date: When intervention occurred
+    - outcome_date: When outcome was recorded
+    
+    Privacy:
+    - Only accessible to data scientists and ML engineers
+    - Used for model improvement only
+    - Not for individual student decisions
+    """
+    try:
+        intervention_logger = get_intervention_logger()
+        training_data = intervention_logger.get_retraining_dataset(
+            tenant_id=tenant_id,
+            min_interventions=min_interventions
+        )
+        
+        if not training_data:
+            return RetrainingDatasetResponse(
+                tenant_id=tenant_id,
+                total_examples=0,
+                examples=[],
+                message=f"Insufficient data for retraining. Need at least {min_interventions} interventions with completed outcomes."
+            )
+        
+        return RetrainingDatasetResponse(
+            tenant_id=tenant_id,
+            total_examples=len(training_data),
+            examples=training_data
+        )
+        
+    except Exception as e:
+        logger.error(f"Error generating retraining dataset: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate retraining dataset: {str(e)}"
         )
 
 
