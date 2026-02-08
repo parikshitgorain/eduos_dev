@@ -648,7 +648,7 @@ Each task is considered complete when:
 
 ### 5.4 Assessment & Examination System
 
-- [ ] 5.4.1 Build secure assessment delivery system
+- [x] 5.4.1 Build secure assessment delivery system
   - **Definition of Done:**
     - Browser lockdown: prevent tab switching, copy-paste
     - Time limits: auto-submit when time expires
