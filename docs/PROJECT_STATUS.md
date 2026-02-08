@@ -1221,11 +1221,33 @@ services:
    - 17 unit tests passing (100% coverage)
    - [Implementation Summary](tasks/TASK_5.2.3_IMPLEMENTATION_SUMMARY.md)
 
+4. **Task 5.3.1: Build Risk Scoring Model** ✅ COMPLETED
+   - XGBoost-based predictive model for student dropout risk
+   - 15 features: attendance, assignments, LMS engagement, academics
+   - Risk score (0-100) with high/medium/low classification
+   - SHAP values for explainability
+   - Natural language explanations for high-risk students
+   - Single and batch API endpoints (up to 1000 students)
+   - Privacy controls: staff-only access, students never see scores
+   - 40+ unit and integration tests passing
+   - [Implementation Summary](tasks/TASK_5.3.1_IMPLEMENTATION_SUMMARY.md)
+
 #### 🔄 Next Tasks
 
-4. **Task 5.3.1: Build Risk Scoring Model** - NOT STARTED
+5. **Task 5.3.2: Implement Feature Engineering Pipeline** - NOT STARTED
 
 ### Key Achievements - Phase 5
+
+**Task 5.3.1: Build Risk Scoring Model** ✅ COMPLETED
+- Implemented Academic Risk Scoring Engine with XGBoost architecture
+- 15 predictive features across 4 categories
+- Risk classification: High (≥75), Medium (50-74), Low (<50)
+- SHAP-based explainability with top 3 contributing factors
+- Natural language explanations for counselor interventions
+- Batch processing: 1000 students in <60 seconds
+- Privacy-first design: staff-only access, audit logging
+- 40+ comprehensive tests (unit + integration)
+- Full API documentation with examples
 
 **Task 5.2.4: Build Temporary Schedule Override System** ✅ COMPLETED
 - Implemented comprehensive schedule override system
@@ -1248,6 +1270,7 @@ services:
 - ✅ Redis caching for rule performance optimization
 - ✅ Notification system with template variables
 - ✅ Complete audit trail for compliance
+- ✅ Predictive academic risk scoring with explainable AI
 - ✅ Integration utilities for attendance and grade services
 - ✅ Impact analysis for retroactive applications
 - ✅ Rollback capability with cryptographic snapshots

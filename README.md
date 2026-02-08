@@ -980,11 +980,20 @@ All organizational structure, schema engine, and attendance tasks completed. See
 - ✅ Recurring pattern preservation
 - ✅ 46 unit tests passing (32 service + 14 routes)
 
+**Task 5.3.1: Build Risk Scoring Model** ✅ COMPLETE
+- ✅ XGBoost-based predictive model for dropout risk
+- ✅ 15 features across attendance, assignments, LMS, academics
+- ✅ Risk score (0-100) with natural language explanations
+- ✅ SHAP values for explainability
+- ✅ Single and batch API endpoints
+- ✅ Privacy controls (staff-only access)
+- ✅ 40+ unit and integration tests
+
 #### Remaining Tasks
-- [ ] 5.3.1-5.3.4: Predictive academic risk engine
+- [ ] 5.3.2-5.3.4: Feature engineering, dashboard, intervention logging
 - [ ] 5.4.1-5.4.4: Assessment & examination system
 - [ ] 5.5.1-5.5.4: Communication & engagement platform
-- [ ] And 25 more advanced features...
+- [ ] And 24 more advanced features...
 
 **Total Timeline:** 22 weeks (5.5 months)
 
