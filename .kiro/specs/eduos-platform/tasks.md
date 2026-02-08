@@ -656,7 +656,7 @@ Each task is considered complete when:
     - Anti-cheating: detect suspicious patterns (rapid answers)
     - Proctoring integration: optional webcam monitoring
 
-- [ ] 5.4.2 Implement immutable grade records
+- [-] 5.4.2 Implement immutable grade records
   - **Definition of Done:**
     - Grades cryptographically signed (RSA-2048)
     - Signature includes: student_id, assessment_id, grade, timestamp

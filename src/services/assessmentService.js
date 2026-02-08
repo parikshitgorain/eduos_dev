@@ -553,6 +553,374 @@ class AssessmentService {
 
     return shuffled;
   }
+
+  // ============================================================================
+  // IMMUTABLE GRADE RECORDS (Task 5.4.2)
+  // ============================================================================
+
+  /**
+   * Create a draft grade record
+   */
+  async createGrade(tenantId, gradeData, gradedBy) {
+    const gradeId = uuidv4();
+    const percentage = (parseFloat(gradeData.score) / parseFloat(gradeData.maxScore)) * 100;
+    const letterGrade = this.calculateLetterGrade(percentage);
+
+    const grade = await this.db('grades').insert({
+      grade_id: gradeId,
+      tenant_id: tenantId,
+      student_id: gradeData.studentId,
+      course_id: gradeData.courseId,
+      assessment_id: gradeData.assessmentId,
+      score: gradeData.score,
+      max_score: gradeData.maxScore,
+      percentage: percentage,
+      letter_grade: letterGrade,
+      graded_by: gradedBy,
+      graded_at: new Date(),
+      status: 'draft',
+      version: 1
+    }).returning('*');
+
+    return grade[0];
+  }
+
+  /**
+   * Finalize a grade (make it immutable with cryptographic signature)
+   */
+  async finalizeGrade(tenantId, gradeId, finalizedBy) {
+    const grade = await this.db('grades')
+      .where({ grade_id: gradeId, tenant_id: tenantId })
+      .first();
+
+    if (!grade) {
+      throw new Error('Grade not found');
+    }
+
+    if (grade.status === 'finalized') {
+      throw new Error('Grade is already finalized');
+    }
+
+    // Create canonical grade record (sorted keys for consistent hashing)
+    const canonicalGrade = {
+      assessment_id: grade.assessment_id,
+      course_id: grade.course_id,
+      finalized_at: new Date().toISOString(),
+      finalized_by: finalizedBy,
+      grade_id: grade.grade_id,
+      graded_at: grade.graded_at.toISOString(),
+      graded_by: grade.graded_by,
+      letter_grade: grade.letter_grade,
+      max_score: parseFloat(grade.max_score),
+      percentage: parseFloat(grade.percentage),
+      score: parseFloat(grade.score),
+      student_id: grade.student_id,
+      tenant_id: grade.tenant_id
+    };
+
+    // Compute cryptographic signature
+    const gradeString = JSON.stringify(canonicalGrade);
+    const privateKey = await this.getInstitutionPrivateKey(tenantId);
+    
+    const sign = crypto.createSign('RSA-SHA256');
+    sign.update(gradeString);
+    sign.end();
+    const signature = sign.sign(privateKey, 'hex');
+
+    // Update grade with signature
+    const updated = await this.db('grades')
+      .where({ grade_id: gradeId })
+      .update({
+        status: 'finalized',
+        finalized_by: finalizedBy,
+        finalized_at: canonicalGrade.finalized_at,
+        grade_signature: signature,
+        canonical_data: JSON.stringify(canonicalGrade)
+      })
+      .returning('*');
+
+    // Create audit entry
+    await this.db('audit_logs').insert({
+      audit_id: uuidv4(),
+      tenant_id: tenantId,
+      action: 'grade_finalized',
+      entity_type: 'grade',
+      entity_id: gradeId,
+      user_id: finalizedBy,
+      changes: JSON.stringify({
+        grade_id: gradeId,
+        signature: signature,
+        finalized_at: canonicalGrade.finalized_at
+      }),
+      timestamp: new Date()
+    });
+
+    return {
+      grade_id: gradeId,
+      status: 'finalized',
+      signature: signature,
+      verification_url: `/api/v1/assessments/grades/${gradeId}/verify`
+    };
+  }
+
+  /**
+   * Verify grade signature
+   */
+  async verifyGrade(tenantId, gradeId, verifiedBy = null, req = null) {
+    const grade = await this.db('grades')
+      .where({ grade_id: gradeId, tenant_id: tenantId })
+      .first();
+
+    if (!grade) {
+      throw new Error('Grade not found');
+    }
+
+    if (grade.status !== 'finalized') {
+      throw new Error('Grade is not finalized');
+    }
+
+    // Verify signature
+    const gradeString = grade.canonical_data;
+    const publicKey = await this.getInstitutionPublicKey(tenantId);
+    
+    const verify = crypto.createVerify('RSA-SHA256');
+    verify.update(gradeString);
+    verify.end();
+    const isValid = verify.verify(publicKey, grade.grade_signature, 'hex');
+
+    // Log verification
+    await this.db('grade_verification_log').insert({
+      verification_id: uuidv4(),
+      tenant_id: tenantId,
+      grade_id: gradeId,
+      verified_by: verifiedBy,
+      verified_at: new Date(),
+      verification_result: isValid,
+      ip_address: req ? req.ip : null,
+      user_agent: req ? req.headers['user-agent'] : null
+    });
+
+    const canonicalData = JSON.parse(grade.canonical_data);
+
+    return {
+      grade_id: grade.grade_id,
+      student_id: grade.student_id,
+      score: canonicalData.score,
+      max_score: canonicalData.max_score,
+      percentage: canonicalData.percentage,
+      letter_grade: canonicalData.letter_grade,
+      finalized_at: canonicalData.finalized_at,
+      signature_valid: isValid,
+      tampered: !isValid,
+      version: grade.version
+    };
+  }
+
+  /**
+   * Submit a grade appeal
+   */
+  async submitGradeAppeal(tenantId, gradeId, studentId, reason, evidence) {
+    const grade = await this.db('grades')
+      .where({ grade_id: gradeId, tenant_id: tenantId, student_id: studentId })
+      .first();
+
+    if (!grade) {
+      throw new Error('Grade not found');
+    }
+
+    if (grade.status !== 'finalized') {
+      throw new Error('Can only appeal finalized grades');
+    }
+
+    // Check if there's already a pending appeal
+    const existingAppeal = await this.db('grade_appeals')
+      .where({ grade_id: gradeId, student_id: studentId, status: 'pending' })
+      .first();
+
+    if (existingAppeal) {
+      throw new Error('An appeal is already pending for this grade');
+    }
+
+    const appealId = uuidv4();
+
+    const appeal = await this.db('grade_appeals').insert({
+      appeal_id: appealId,
+      tenant_id: tenantId,
+      grade_id: gradeId,
+      student_id: studentId,
+      original_score: grade.score,
+      reason: reason,
+      evidence: JSON.stringify(evidence || []),
+      status: 'pending',
+      submitted_at: new Date()
+    }).returning('*');
+
+    // TODO: Send notification to instructor
+    // await this.sendNotification(...)
+
+    return appeal[0];
+  }
+
+  /**
+   * Resolve a grade appeal
+   */
+  async resolveGradeAppeal(tenantId, appealId, resolvedBy, decision, newScore = null, resolutionNotes = null) {
+    const appeal = await this.db('grade_appeals')
+      .where({ appeal_id: appealId, tenant_id: tenantId })
+      .first();
+
+    if (!appeal) {
+      throw new Error('Appeal not found');
+    }
+
+    if (appeal.status !== 'pending') {
+      throw new Error('Appeal already resolved');
+    }
+
+    const grade = await this.db('grades')
+      .where({ grade_id: appeal.grade_id, tenant_id: tenantId })
+      .first();
+
+    let newGradeId = null;
+
+    if (decision === 'approved' && newScore !== null) {
+      // Create new version of grade record
+      const percentage = (parseFloat(newScore) / parseFloat(grade.max_score)) * 100;
+      const letterGrade = this.calculateLetterGrade(percentage);
+
+      const newGradeVersion = await this.db('grades').insert({
+        grade_id: uuidv4(),
+        tenant_id: tenantId,
+        student_id: grade.student_id,
+        course_id: grade.course_id,
+        assessment_id: grade.assessment_id,
+        score: newScore,
+        max_score: grade.max_score,
+        percentage: percentage,
+        letter_grade: letterGrade,
+        graded_by: resolvedBy,
+        graded_at: new Date(),
+        version: (grade.version || 1) + 1,
+        previous_grade_id: grade.grade_id,
+        appeal_id: appealId,
+        status: 'draft' // Will be finalized separately
+      }).returning('*');
+
+      newGradeId = newGradeVersion[0].grade_id;
+
+      // Mark original grade as superseded
+      await this.db('grades')
+        .where({ grade_id: grade.grade_id })
+        .update({
+          status: 'superseded',
+          superseded_by: newGradeId,
+          superseded_at: new Date()
+        });
+
+      // Auto-finalize the new grade
+      await this.finalizeGrade(tenantId, newGradeId, resolvedBy);
+    }
+
+    // Update appeal status
+    await this.db('grade_appeals')
+      .where({ appeal_id: appealId })
+      .update({
+        status: decision,
+        resolved_by: resolvedBy,
+        resolved_at: new Date(),
+        new_score: newScore,
+        resolution_notes: resolutionNotes || `Appeal ${decision}. ${newScore ? `New score: ${newScore}` : 'Original score maintained.'}`
+      });
+
+    // TODO: Send notification to student
+    // await this.sendNotification(...)
+
+    return {
+      appeal_id: appealId,
+      decision: decision,
+      new_score: newScore,
+      new_grade_id: newGradeId
+    };
+  }
+
+  /**
+   * Get grade history (all versions)
+   */
+  async getGradeHistory(tenantId, gradeId) {
+    const history = await this.db.raw(`
+      SELECT * FROM get_grade_history(?)
+    `, [gradeId]);
+
+    return history.rows;
+  }
+
+  /**
+   * Get or create institution RSA key pair
+   */
+  async getInstitutionPrivateKey(tenantId) {
+    let keyRecord = await this.db('institution_keys')
+      .where({ 
+        tenant_id: tenantId, 
+        key_purpose: 'grade_signing',
+        status: 'active'
+      })
+      .first();
+
+    if (!keyRecord) {
+      // Generate new RSA-2048 key pair
+      const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        publicKeyEncoding: {
+          type: 'spki',
+          format: 'pem'
+        },
+        privateKeyEncoding: {
+          type: 'pkcs8',
+          format: 'pem'
+        }
+      });
+
+      // In production, encrypt the private key with a master key
+      // For now, we'll store it as-is (should be encrypted in production)
+      const privateKeyEncrypted = Buffer.from(privateKey).toString('base64');
+
+      keyRecord = await this.db('institution_keys').insert({
+        key_id: uuidv4(),
+        tenant_id: tenantId,
+        public_key: publicKey,
+        private_key_encrypted: privateKeyEncrypted,
+        key_algorithm: 'RSA-2048',
+        key_purpose: 'grade_signing',
+        status: 'active',
+        created_at: new Date()
+      }).returning('*');
+
+      keyRecord = keyRecord[0];
+    }
+
+    // Decrypt private key (in production, use proper key management)
+    const privateKey = Buffer.from(keyRecord.private_key_encrypted, 'base64').toString('utf8');
+    return privateKey;
+  }
+
+  /**
+   * Get institution public key
+   */
+  async getInstitutionPublicKey(tenantId) {
+    const keyRecord = await this.db('institution_keys')
+      .where({ 
+        tenant_id: tenantId, 
+        key_purpose: 'grade_signing',
+        status: 'active'
+      })
+      .first();
+
+    if (!keyRecord) {
+      throw new Error('Institution key not found');
+    }
+
+    return keyRecord.public_key;
+  }
 }
 
 module.exports = AssessmentService;

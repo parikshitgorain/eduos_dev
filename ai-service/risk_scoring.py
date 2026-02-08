@@ -104,28 +104,33 @@ class RiskScoringModel:
         """
         features = {}
         
+        # Helper function to get value or default, handling None
+        def get_value(key, default):
+            value = student_data.get(key, default)
+            return default if value is None else value
+        
         # Attendance features
-        features["attendance_rate_30d"] = student_data.get("attendance_rate_30d", 0.85)
-        features["attendance_rate_90d"] = student_data.get("attendance_rate_90d", 0.85)
-        features["consecutive_absences"] = student_data.get("consecutive_absences", 0)
-        features["late_arrivals_30d"] = student_data.get("late_arrivals_30d", 0)
+        features["attendance_rate_30d"] = get_value("attendance_rate_30d", 0.85)
+        features["attendance_rate_90d"] = get_value("attendance_rate_90d", 0.85)
+        features["consecutive_absences"] = get_value("consecutive_absences", 0)
+        features["late_arrivals_30d"] = get_value("late_arrivals_30d", 0)
         
         # Assignment features
-        features["assignments_submitted_on_time_30d"] = student_data.get("assignments_submitted_on_time_30d", 5)
-        features["assignments_submitted_late_30d"] = student_data.get("assignments_submitted_late_30d", 0)
-        features["assignments_not_submitted_30d"] = student_data.get("assignments_not_submitted_30d", 0)
-        features["avg_submission_delay_hours"] = student_data.get("avg_submission_delay_hours", 0.0)
+        features["assignments_submitted_on_time_30d"] = get_value("assignments_submitted_on_time_30d", 5)
+        features["assignments_submitted_late_30d"] = get_value("assignments_submitted_late_30d", 0)
+        features["assignments_not_submitted_30d"] = get_value("assignments_not_submitted_30d", 0)
+        features["avg_submission_delay_hours"] = get_value("avg_submission_delay_hours", 0.0)
         
         # LMS engagement features
-        features["lms_logins_30d"] = student_data.get("lms_logins_30d", 15)
-        features["avg_session_duration_minutes"] = student_data.get("avg_session_duration_minutes", 30)
-        features["forum_posts_30d"] = student_data.get("forum_posts_30d", 2)
-        features["video_watch_completion_rate"] = student_data.get("video_watch_completion_rate", 0.75)
+        features["lms_logins_30d"] = get_value("lms_logins_30d", 15)
+        features["avg_session_duration_minutes"] = get_value("avg_session_duration_minutes", 30)
+        features["forum_posts_30d"] = get_value("forum_posts_30d", 2)
+        features["video_watch_completion_rate"] = get_value("video_watch_completion_rate", 0.75)
         
         # Academic performance features
-        features["current_gpa"] = student_data.get("current_gpa", 3.0)
-        features["gpa_trend"] = student_data.get("gpa_trend", 0.0)
-        features["failed_courses_current_term"] = student_data.get("failed_courses_current_term", 0)
+        features["current_gpa"] = get_value("current_gpa", 3.0)
+        features["gpa_trend"] = get_value("gpa_trend", 0.0)
+        features["failed_courses_current_term"] = get_value("failed_courses_current_term", 0)
         
         return features
     

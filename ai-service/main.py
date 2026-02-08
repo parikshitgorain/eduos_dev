@@ -2328,166 +2328,8 @@ async def log_intervention(request: LogInterventionRequest):
         )
 
 
-@app.get("/api/v1/interventions/{intervention_id}", response_model=InterventionResponse, tags=["Intervention Logging"])
-async def get_intervention(intervention_id: str):
-    """
-    Get a specific intervention by ID
-    
-    Task 5.3.4: Build explainability and intervention logging
-    """
-    try:
-        intervention_logger = get_intervention_logger()
-        intervention = intervention_logger.get_intervention(intervention_id)
-        
-        if not intervention:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Intervention {intervention_id} not found"
-            )
-        
-        return InterventionResponse(**intervention)
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error retrieving intervention: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve intervention: {str(e)}"
-        )
-
-
-@app.put("/api/v1/interventions/{intervention_id}/outcome", response_model=InterventionResponse, tags=["Intervention Logging"])
-async def update_intervention_outcome(intervention_id: str, request: UpdateOutcomeRequest):
-    """
-    Update the outcome of an intervention
-    
-    Task 5.3.4: Build explainability and intervention logging
-    
-    Outcomes:
-    - improved: Student's performance improved after intervention
-    - no_change: No significant change observed
-    - declined: Student's performance declined despite intervention
-    - dropped_out: Student dropped out
-    - graduated: Student successfully graduated
-    - transferred: Student transferred to another institution
-    - pending: Outcome not yet determined (default)
-    
-    Feedback Loop:
-    - Outcomes are used to retrain the risk scoring model
-    - Helps improve prediction accuracy over time
-    - Identifies which interventions are most effective
-    """
-    try:
-        # Validate outcome
-        try:
-            outcome_enum = InterventionOutcome(request.outcome)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid outcome: {request.outcome}. Valid outcomes: {[o.value for o in InterventionOutcome]}"
-            )
-        
-        # Get intervention logger
-        intervention_logger = get_intervention_logger()
-        
-        # Update outcome
-        intervention = intervention_logger.update_intervention_outcome(
-            intervention_id=intervention_id,
-            outcome=outcome_enum,
-            outcome_notes=request.outcome_notes,
-            recorded_by_id=request.recorded_by_id,
-            recorded_by_name=request.recorded_by_name
-        )
-        
-        logger.info(f"Intervention outcome updated: {intervention_id} -> {request.outcome}")
-        
-        return InterventionResponse(**intervention)
-        
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error updating intervention outcome: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update intervention outcome: {str(e)}"
-        )
-
-
-@app.get("/api/v1/interventions/student/{student_id}", response_model=List[InterventionResponse], tags=["Intervention Logging"])
-async def get_student_interventions(
-    student_id: str,
-    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy"),
-    limit: Optional[int] = Query(None, ge=1, le=100, description="Maximum number of interventions to return")
-):
-    """
-    Get all interventions for a specific student
-    
-    Task 5.3.4: Build explainability and intervention logging
-    
-    Returns intervention history for a student, sorted by most recent first.
-    Useful for:
-    - Viewing student's intervention timeline
-    - Tracking progress over time
-    - Identifying patterns in interventions
-    """
-    try:
-        intervention_logger = get_intervention_logger()
-        interventions = intervention_logger.get_student_interventions(
-            student_id=student_id,
-            tenant_id=tenant_id,
-            limit=limit
-        )
-        
-        return [InterventionResponse(**i) for i in interventions]
-        
-    except Exception as e:
-        logger.error(f"Error retrieving student interventions: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve student interventions: {str(e)}"
-        )
-
-
-@app.get("/api/v1/interventions/counselor/{counselor_id}", response_model=List[InterventionResponse], tags=["Intervention Logging"])
-async def get_counselor_interventions(
-    counselor_id: str,
-    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy"),
-    limit: Optional[int] = Query(None, ge=1, le=100, description="Maximum number of interventions to return")
-):
-    """
-    Get all interventions by a specific counselor
-    
-    Task 5.3.4: Build explainability and intervention logging
-    
-    Returns interventions logged by a counselor, sorted by most recent first.
-    Useful for:
-    - Counselor workload tracking
-    - Performance evaluation
-    - Identifying counselor specializations
-    """
-    try:
-        intervention_logger = get_intervention_logger()
-        interventions = intervention_logger.get_counselor_interventions(
-            counselor_id=counselor_id,
-            tenant_id=tenant_id,
-            limit=limit
-        )
-        
-        return [InterventionResponse(**i) for i in interventions]
-        
-    except Exception as e:
-        logger.error(f"Error retrieving counselor interventions: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve counselor interventions: {str(e)}"
-        )
-
+# Specific intervention routes MUST come before the generic {intervention_id} route
+# to avoid FastAPI matching "analytics" or "student" as intervention IDs
 
 @app.get("/api/v1/interventions/analytics", response_model=InterventionAnalytics, tags=["Intervention Logging"])
 async def get_intervention_analytics(
@@ -2587,6 +2429,168 @@ async def get_retraining_dataset(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to generate retraining dataset: {str(e)}"
+        )
+
+
+@app.get("/api/v1/interventions/student/{student_id}", response_model=List[InterventionResponse], tags=["Intervention Logging"])
+async def get_student_interventions(
+    student_id: str,
+    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy"),
+    limit: Optional[int] = Query(None, ge=1, le=100, description="Maximum number of interventions to return")
+):
+    """
+    Get all interventions for a specific student
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Returns intervention history for a student, sorted by most recent first.
+    Useful for:
+    - Viewing student's intervention timeline
+    - Tracking progress over time
+    - Identifying patterns in interventions
+    """
+    try:
+        intervention_logger = get_intervention_logger()
+        interventions = intervention_logger.get_student_interventions(
+            student_id=student_id,
+            tenant_id=tenant_id,
+            limit=limit
+        )
+        
+        return [InterventionResponse(**i) for i in interventions]
+        
+    except Exception as e:
+        logger.error(f"Error retrieving student interventions: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve student interventions: {str(e)}"
+        )
+
+
+@app.get("/api/v1/interventions/counselor/{counselor_id}", response_model=List[InterventionResponse], tags=["Intervention Logging"])
+async def get_counselor_interventions(
+    counselor_id: str,
+    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy"),
+    limit: Optional[int] = Query(None, ge=1, le=100, description="Maximum number of interventions to return")
+):
+    """
+    Get all interventions by a specific counselor
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Returns interventions logged by a counselor, sorted by most recent first.
+    Useful for:
+    - Counselor workload tracking
+    - Performance evaluation
+    - Identifying counselor specializations
+    """
+    try:
+        intervention_logger = get_intervention_logger()
+        interventions = intervention_logger.get_counselor_interventions(
+            counselor_id=counselor_id,
+            tenant_id=tenant_id,
+            limit=limit
+        )
+        
+        return [InterventionResponse(**i) for i in interventions]
+        
+    except Exception as e:
+        logger.error(f"Error retrieving counselor interventions: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve counselor interventions: {str(e)}"
+        )
+
+
+# Generic {intervention_id} route MUST come after specific routes
+@app.get("/api/v1/interventions/{intervention_id}", response_model=InterventionResponse, tags=["Intervention Logging"])
+async def get_intervention(intervention_id: str):
+    """
+    Get a specific intervention by ID
+    
+    Task 5.3.4: Build explainability and intervention logging
+    """
+    try:
+        intervention_logger = get_intervention_logger()
+        intervention = intervention_logger.get_intervention(intervention_id)
+        
+        if not intervention:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Intervention {intervention_id} not found"
+            )
+        
+        return InterventionResponse(**intervention)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error retrieving intervention: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve intervention: {str(e)}"
+        )
+
+
+@app.put("/api/v1/interventions/{intervention_id}/outcome", response_model=InterventionResponse, tags=["Intervention Logging"])
+async def update_intervention_outcome(intervention_id: str, request: UpdateOutcomeRequest):
+    """
+    Update the outcome of an intervention
+    
+    Task 5.3.4: Build explainability and intervention logging
+    
+    Outcomes:
+    - improved: Student's performance improved after intervention
+    - no_change: No significant change observed
+    - declined: Student's performance declined despite intervention
+    - dropped_out: Student dropped out
+    - graduated: Student successfully graduated
+    - transferred: Student transferred to another institution
+    - pending: Outcome not yet determined (default)
+    
+    Feedback Loop:
+    - Outcomes are used to retrain the risk scoring model
+    - Helps improve prediction accuracy over time
+    - Identifies which interventions are most effective
+    """
+    try:
+        # Validate outcome
+        try:
+            outcome_enum = InterventionOutcome(request.outcome)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid outcome: {request.outcome}. Valid outcomes: {[o.value for o in InterventionOutcome]}"
+            )
+        
+        # Get intervention logger
+        intervention_logger = get_intervention_logger()
+        
+        # Update outcome
+        intervention = intervention_logger.update_intervention_outcome(
+            intervention_id=intervention_id,
+            outcome=outcome_enum,
+            outcome_notes=request.outcome_notes,
+            recorded_by_id=request.recorded_by_id,
+            recorded_by_name=request.recorded_by_name
+        )
+        
+        logger.info(f"Intervention outcome updated: {intervention_id} -> {request.outcome}")
+        
+        return InterventionResponse(**intervention)
+        
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating intervention outcome: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update intervention outcome: {str(e)}"
         )
 
 

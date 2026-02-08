@@ -288,5 +288,225 @@ router.post('/sessions/:sessionId/detect-suspicious', async (req, res) => {
   }
 });
 
+// ============================================================================
+// IMMUTABLE GRADE RECORDS ROUTES (Task 5.4.2)
+// ============================================================================
+
+/**
+ * POST /api/v1/assessments/grades
+ * Create a draft grade record
+ */
+router.post('/grades', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { studentId, courseId, assessmentId, score, maxScore } = req.body;
+
+    if (!studentId || !score || !maxScore) {
+      return res.status(400).json({ 
+        error: 'Missing required fields',
+        required: ['studentId', 'score', 'maxScore']
+      });
+    }
+
+    const grade = await assessmentService.createGrade(
+      tenantId,
+      { studentId, courseId, assessmentId, score, maxScore },
+      userId
+    );
+
+    res.status(201).json({
+      success: true,
+      grade
+    });
+  } catch (error) {
+    console.error('Error creating grade:', error);
+    res.status(500).json({
+      error: 'Failed to create grade',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/grades/:gradeId/finalize
+ * Finalize a grade (make it immutable with cryptographic signature)
+ */
+router.post('/grades/:gradeId/finalize', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { gradeId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const result = await assessmentService.finalizeGrade(tenantId, gradeId, userId);
+
+    res.status(200).json({
+      success: true,
+      ...result
+    });
+  } catch (error) {
+    console.error('Error finalizing grade:', error);
+    res.status(500).json({
+      error: 'Failed to finalize grade',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/grades/:gradeId/verify
+ * Verify grade signature
+ */
+router.get('/grades/:gradeId/verify', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { gradeId } = req.params;
+    const userId = req.user?.id;
+
+    const verification = await assessmentService.verifyGrade(
+      tenantId,
+      gradeId,
+      userId,
+      req
+    );
+
+    res.status(200).json({
+      success: true,
+      verification
+    });
+  } catch (error) {
+    console.error('Error verifying grade:', error);
+    res.status(500).json({
+      error: 'Failed to verify grade',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/grades/:gradeId/appeals
+ * Submit a grade appeal
+ */
+router.post('/grades/:gradeId/appeals', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { gradeId } = req.params;
+    const studentId = req.user?.id;
+
+    if (!studentId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { reason, evidence } = req.body;
+
+    if (!reason) {
+      return res.status(400).json({ error: 'Appeal reason is required' });
+    }
+
+    const appeal = await assessmentService.submitGradeAppeal(
+      tenantId,
+      gradeId,
+      studentId,
+      reason,
+      evidence
+    );
+
+    res.status(201).json({
+      success: true,
+      appeal
+    });
+  } catch (error) {
+    console.error('Error submitting grade appeal:', error);
+    res.status(500).json({
+      error: 'Failed to submit appeal',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/appeals/:appealId/resolve
+ * Resolve a grade appeal
+ */
+router.post('/appeals/:appealId/resolve', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { appealId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { decision, newScore, resolutionNotes } = req.body;
+
+    if (!decision || !['approved', 'rejected'].includes(decision)) {
+      return res.status(400).json({ 
+        error: 'Invalid decision',
+        allowed: ['approved', 'rejected']
+      });
+    }
+
+    if (decision === 'approved' && !newScore) {
+      return res.status(400).json({ 
+        error: 'New score is required for approved appeals'
+      });
+    }
+
+    const result = await assessmentService.resolveGradeAppeal(
+      tenantId,
+      appealId,
+      userId,
+      decision,
+      newScore,
+      resolutionNotes
+    );
+
+    res.status(200).json({
+      success: true,
+      ...result
+    });
+  } catch (error) {
+    console.error('Error resolving grade appeal:', error);
+    res.status(500).json({
+      error: 'Failed to resolve appeal',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/grades/:gradeId/history
+ * Get grade history (all versions)
+ */
+router.get('/grades/:gradeId/history', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { gradeId } = req.params;
+
+    const history = await assessmentService.getGradeHistory(tenantId, gradeId);
+
+    res.status(200).json({
+      success: true,
+      history
+    });
+  } catch (error) {
+    console.error('Error getting grade history:', error);
+    res.status(500).json({
+      error: 'Failed to get grade history',
+      message: error.message
+    });
+  }
+});
+
 module.exports = router;
 module.exports.initializeService = initializeService;
