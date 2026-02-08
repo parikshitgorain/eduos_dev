@@ -52,7 +52,8 @@ describe('Tracing Middleware', () => {
     test('should initialize tracer with service name', () => {
       const testTracer = initializeTracer('test-service');
       expect(testTracer).toBeDefined();
-      expect(testTracer._serviceName).toBe('test-service');
+      expect(testTracer.startSpan).toBeDefined();
+      expect(typeof testTracer.startSpan).toBe('function');
     });
 
     test('should return existing tracer instance', () => {

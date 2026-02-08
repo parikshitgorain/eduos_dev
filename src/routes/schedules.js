@@ -206,6 +206,63 @@ router.get('/', async (req, res) => {
 });
 
 /**
+ * GET /api/v1/schedules/proposals
+ * Get schedule proposals for a tenant
+ */
+router.get('/proposals', async (req, res) => {
+  try {
+    const tenant_id = req.user.tenant_id;
+    const { academic_term_id, status } = req.query;
+
+    const proposals = await schedulingService.getScheduleProposals(tenant_id, {
+      academic_term_id,
+      status
+    });
+
+    res.status(200).json({
+      proposals,
+      total: proposals.length
+    });
+
+  } catch (error) {
+    console.error('Error fetching schedule proposals:', error);
+    res.status(500).json({
+      error: 'Failed to fetch schedule proposals',
+      details: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/schedules/proposals/:proposal_id
+ * Get a specific schedule proposal
+ */
+router.get('/proposals/:proposal_id', async (req, res) => {
+  try {
+    const { proposal_id } = req.params;
+    const tenant_id = req.user.tenant_id;
+
+    const proposal = await schedulingService.getScheduleProposal(proposal_id, tenant_id);
+
+    res.status(200).json(proposal);
+
+  } catch (error) {
+    console.error('Error fetching schedule proposal:', error);
+    
+    if (error.message === 'Schedule proposal not found') {
+      return res.status(404).json({
+        error: 'Schedule proposal not found'
+      });
+    }
+
+    res.status(500).json({
+      error: 'Failed to fetch schedule proposal',
+      details: error.message
+    });
+  }
+});
+
+/**
  * @route GET /api/v1/schedules/:slot_id
  * @desc Get a specific schedule slot
  * @access Private
@@ -446,63 +503,6 @@ router.post('/optimize', async (req, res) => {
     console.error('Error in schedule optimization:', error);
     res.status(500).json({
       error: 'Failed to optimize schedule',
-      details: error.message
-    });
-  }
-});
-
-/**
- * GET /api/v1/schedules/proposals
- * Get schedule proposals for a tenant
- */
-router.get('/proposals', async (req, res) => {
-  try {
-    const tenant_id = req.user.tenant_id;
-    const { academic_term_id, status } = req.query;
-
-    const proposals = await schedulingService.getScheduleProposals(tenant_id, {
-      academic_term_id,
-      status
-    });
-
-    res.status(200).json({
-      proposals,
-      total: proposals.length
-    });
-
-  } catch (error) {
-    console.error('Error fetching schedule proposals:', error);
-    res.status(500).json({
-      error: 'Failed to fetch schedule proposals',
-      details: error.message
-    });
-  }
-});
-
-/**
- * GET /api/v1/schedules/proposals/:proposal_id
- * Get a specific schedule proposal
- */
-router.get('/proposals/:proposal_id', async (req, res) => {
-  try {
-    const { proposal_id } = req.params;
-    const tenant_id = req.user.tenant_id;
-
-    const proposal = await schedulingService.getScheduleProposal(proposal_id, tenant_id);
-
-    res.status(200).json(proposal);
-
-  } catch (error) {
-    console.error('Error fetching schedule proposal:', error);
-    
-    if (error.message === 'Schedule proposal not found') {
-      return res.status(404).json({
-        error: 'Schedule proposal not found'
-      });
-    }
-
-    res.status(500).json({
-      error: 'Failed to fetch schedule proposal',
       details: error.message
     });
   }

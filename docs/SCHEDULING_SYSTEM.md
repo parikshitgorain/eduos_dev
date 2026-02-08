@@ -393,18 +393,66 @@ The system includes optimized indexes for:
    - Delivery tracking and audit trail
    - Role-specific message formatting
 
+## Implemented Features
+
+### ✅ Temporary Schedule Overrides (Task 5.2.4 - COMPLETED)
+
+The system now supports temporary schedule changes without breaking recurring patterns:
+
+**Override Types:**
+- **Substitute Teacher** - Replace teacher for specific date
+- **Room Change** - Change classroom for specific date
+- **Time Shift** - Modify start/end times for specific date
+- **Cancellation** - Cancel class for specific date
+
+**Key Features:**
+- Approval workflows with configurable requirements
+- Auto-approval for trusted users
+- Rejection with mandatory reasons
+- Audit trail for all override operations
+- Automatic notifications to affected parties
+- Effective schedule resolution (base schedule + overrides)
+
+**API Endpoints:**
+```
+POST   /api/v1/schedule-overrides                    - Create override
+GET    /api/v1/schedule-overrides                    - List overrides
+GET    /api/v1/schedule-overrides/:id                - Get override details
+POST   /api/v1/schedule-overrides/:id/approve        - Approve override
+POST   /api/v1/schedule-overrides/:id/reject         - Reject override
+DELETE /api/v1/schedule-overrides/:id                - Cancel override
+GET    /api/v1/schedule-overrides/effective-schedule/:date - Get effective schedule
+```
+
+**Implementation:**
+- Service: `src/services/scheduleOverrideService.js`
+- Routes: `src/routes/scheduleOverrides.js`
+- Tests: 46 tests passing (92% service coverage, 86% route coverage)
+- Documentation: `docs/tasks/TASK_5.2.4_IMPLEMENTATION_SUMMARY.md`
+
+---
+
 ## Future Enhancements
 
-1. **Temporary Overrides** (Task 5.2.4)
-   - Substitute teacher assignments
-   - Room changes for specific dates
-   - Time shifts without breaking recurrence
-
-2. **Visual Schedule Grid**
+1. **Visual Schedule Grid**
    - Interactive calendar view
    - Drag-and-drop scheduling
    - Visual conflict indicators
    - Color-coded by subject/teacher/room
+
+2. **Bulk Override Operations**
+   - Create multiple overrides at once
+   - Week-long substitutions
+   - Batch approval/rejection
+
+3. **Recurring Overrides**
+   - Support for recurring patterns (e.g., "Every Monday for 4 weeks")
+   - Simplifies long-term substitutions
+
+4. **Override Templates**
+   - Pre-defined override templates
+   - Common scenarios (sick leave, maintenance, etc.)
+   - Quick override creation
 
 ## Migration
 

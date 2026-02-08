@@ -604,7 +604,7 @@ Each task is considered complete when:
     - Batch notifications: group changes to avoid spam
     - Delivery tracking: confirm notification receipt
 
-- [ ] 5.2.4 Build temporary schedule override system
+- [x] 5.2.4 Build temporary schedule override system
   - **Definition of Done:**
     - Override types: substitute teacher, room change, time shift
     - Duration: one-time or date range

@@ -1,11 +1,19 @@
 const schedulingService = require('./schedulingService');
 const pool = require('../config/database');
+const scheduleNotificationService = require('./scheduleNotificationService');
+const axios = require('axios');
 
 // Mock the database pool
 jest.mock('../config/database', () => ({
   connect: jest.fn(),
   query: jest.fn()
 }));
+
+// Mock the schedule notification service
+jest.mock('./scheduleNotificationService');
+
+// Mock axios
+jest.mock('axios');
 
 describe('SchedulingService', () => {
   let mockClient;
@@ -694,4 +702,472 @@ describe('SchedulingService', () => {
       expect(result.status).toBe('unresolved');
     });
   });
+
+  describe('Schedule Optimization', () => {
+    it('should request schedule optimization successfully', async () => {
+      const optimizationRequest = {
+        tenant_id: '123e4567-e89b-12d3-a456-426614174000',
+        academic_term_id: 'term-123',
+        sessions: [
+          {
+            session_id: 'session_1',
+            subject_id: 'math_101',
+            teacher_id: 'teacher_1',
+            batch_id: 'batch_a',
+            batch_size: 30
+          }
+        ],
+        time_slots: [
+          { day: 1, start_time: '09:00', end_time: '10:00' }
+        ],
+        rooms: [
+          { room_id: 'room_1', capacity: 40 }
+        ],
+        num_proposals: 3,
+        requested_by: 'user-123'
+      };
+
+      const mockAIResponse = {
+        data: {
+          proposals: [
+            {
+              proposal_id: 'proposal-123',
+              fitness_score: 0.85,
+              hard_constraint_violations: 0,
+              soft_constraint_score: 0.90,
+              summary: { total_sessions: 1 },
+              assignments: [
+                {
+                  session_id: 'session_1',
+                  room_id: 'room_1',
+                  teacher_id: 'teacher_1',
+                  batch_id: 'batch_a',
+                  subject_id: 'math_101',
+                  day_of_week: 1,
+                  start_time: '09:00',
+                  end_time: '10:00'
+                }
+              ]
+            }
+          ],
+          processing_time_ms: 150,
+          algorithm_used: 'genetic',
+          advisory_note: 'Schedule optimized successfully'
+        }
+      };
+
+      const mockStoredProposal = {
+        proposal_id: 'proposal-123',
+        tenant_id: optimizationRequest.tenant_id,
+        academic_term_id: optimizationRequest.academic_term_id,
+        fitness_score: 0.85,
+        status: 'pending'
+      };
+
+      // Mock axios call
+      axios.post.mockResolvedValue(mockAIResponse);
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [mockStoredProposal] }); // INSERT proposal
+
+      const result = await schedulingService.requestScheduleOptimization(optimizationRequest);
+
+      expect(result.proposals).toHaveLength(1);
+      expect(result.proposals[0].proposal_id).toBe('proposal-123');
+      expect(result.total_proposals).toBe(1);
+      expect(result.processing_time_ms).toBe(150);
+      expect(result.algorithm_used).toBe('genetic');
+      expect(axios.post).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/schedule/optimize'),
+        expect.objectContaining({
+          sessions: optimizationRequest.sessions,
+          time_slots: optimizationRequest.time_slots,
+          rooms: optimizationRequest.rooms,
+          num_proposals: 3
+        })
+      );
+    });
+
+    it('should throw error when AI service is unavailable', async () => {
+      const optimizationRequest = {
+        tenant_id: '123e4567-e89b-12d3-a456-426614174000',
+        academic_term_id: 'term-123',
+        sessions: [{ session_id: 'session_1' }],
+        time_slots: [{ day: 1, start_time: '09:00', end_time: '10:00' }],
+        rooms: [{ room_id: 'room_1' }],
+        requested_by: 'user-123'
+      };
+
+      // Mock axios to throw error
+      axios.post.mockRejectedValue({
+        response: {
+          data: {
+            detail: 'AI service unavailable'
+          }
+        }
+      });
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }); // SET tenant context
+
+      await expect(
+        schedulingService.requestScheduleOptimization(optimizationRequest)
+      ).rejects.toThrow('AI service error: AI service unavailable');
+    });
+  });
+
+  describe('getScheduleProposals', () => {
+    it('should retrieve schedule proposals with filters', async () => {
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const filters = {
+        academic_term_id: 'term-123',
+        status: 'pending'
+      };
+
+      const mockProposals = [
+        {
+          proposal_id: 'proposal-1',
+          academic_term_id: 'term-123',
+          status: 'pending',
+          fitness_score: 0.85
+        },
+        {
+          proposal_id: 'proposal-2',
+          academic_term_id: 'term-123',
+          status: 'pending',
+          fitness_score: 0.90
+        }
+      ];
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: mockProposals }); // SELECT proposals
+
+      const result = await schedulingService.getScheduleProposals(tenant_id, filters);
+
+      expect(result).toHaveLength(2);
+      expect(result[0].proposal_id).toBe('proposal-1');
+      expect(result[1].proposal_id).toBe('proposal-2');
+    });
+
+    it('should retrieve all proposals when no filters provided', async () => {
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+
+      const mockProposals = [
+        {
+          proposal_id: 'proposal-1',
+          status: 'pending'
+        }
+      ];
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: mockProposals }); // SELECT proposals
+
+      const result = await schedulingService.getScheduleProposals(tenant_id);
+
+      expect(result).toHaveLength(1);
+      expect(result[0].proposal_id).toBe('proposal-1');
+    });
+  });
+
+  describe('getScheduleProposal', () => {
+    it('should retrieve a specific schedule proposal', async () => {
+      const proposal_id = 'proposal-123';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+
+      const mockProposal = {
+        proposal_id: 'proposal-123',
+        academic_term_id: 'term-123',
+        status: 'pending',
+        fitness_score: 0.85,
+        proposed_schedule: []
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [mockProposal] }); // SELECT proposal
+
+      const result = await schedulingService.getScheduleProposal(proposal_id, tenant_id);
+
+      expect(result.proposal_id).toBe('proposal-123');
+      expect(result.status).toBe('pending');
+    });
+
+    it('should throw error when proposal not found', async () => {
+      const proposal_id = 'non-existent';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }); // SELECT proposal (not found)
+
+      await expect(
+        schedulingService.getScheduleProposal(proposal_id, tenant_id)
+      ).rejects.toThrow('Schedule proposal not found');
+    });
+  });
+
+  describe('publishScheduleProposal', () => {
+    it('should publish a schedule proposal successfully', async () => {
+      const proposal_id = 'proposal-123';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const published_by = 'user-123';
+      const publish_reason = 'Approved by admin';
+
+      const mockProposal = {
+        proposal_id: 'proposal-123',
+        academic_term_id: 'term-123',
+        status: 'pending',
+        assignments: [
+          {
+            room_id: 'room-1',
+            teacher_id: 'teacher-1',
+            batch_id: 'batch-1',
+            subject_id: 'subject-1',
+            day_of_week: 1,
+            start_time: '09:00',
+            end_time: '10:00'
+          }
+        ],
+        created_at: new Date()
+      };
+
+      const mockCreatedSlot = {
+        slot_id: 'slot-123',
+        tenant_id,
+        room_id: 'room-1',
+        teacher_id: 'teacher-1',
+        batch_id: 'batch-1',
+        subject_id: 'subject-1',
+        day_of_week: 1,
+        start_time: '09:00',
+        end_time: '10:00',
+        status: 'active'
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [mockProposal] }) // SELECT proposal
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE other proposals to rejected
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE this proposal to published
+        .mockResolvedValueOnce({ rows: [mockCreatedSlot] }) // INSERT schedule slot
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+      const result = await schedulingService.publishScheduleProposal(
+        proposal_id,
+        tenant_id,
+        published_by,
+        publish_reason
+      );
+
+      expect(result.proposal_id).toBe(proposal_id);
+      expect(result.status).toBe('published');
+      expect(result.published_by).toBe(published_by);
+      expect(result.publish_reason).toBe(publish_reason);
+      expect(result.slots_created).toBe(1);
+      expect(result.slots).toHaveLength(1);
+    });
+
+    it('should throw error when proposal not found', async () => {
+      const proposal_id = 'non-existent';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const published_by = 'user-123';
+      const publish_reason = 'Approved';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }); // SELECT proposal (not found)
+
+      await expect(
+        schedulingService.publishScheduleProposal(proposal_id, tenant_id, published_by, publish_reason)
+      ).rejects.toThrow('Schedule proposal not found');
+    });
+
+    it('should throw error when proposal already published', async () => {
+      const proposal_id = 'proposal-123';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const published_by = 'user-123';
+      const publish_reason = 'Approved';
+
+      const mockProposal = {
+        proposal_id: 'proposal-123',
+        status: 'published'
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [mockProposal] }); // SELECT proposal
+
+      await expect(
+        schedulingService.publishScheduleProposal(proposal_id, tenant_id, published_by, publish_reason)
+      ).rejects.toThrow('This proposal has already been published');
+    });
+
+    it('should rollback on error during publishing', async () => {
+      const proposal_id = 'proposal-123';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const published_by = 'user-123';
+      const publish_reason = 'Approved';
+
+      const mockProposal = {
+        proposal_id: 'proposal-123',
+        academic_term_id: 'term-123',
+        status: 'pending',
+        assignments: [
+          {
+            room_id: 'room-1',
+            teacher_id: 'teacher-1',
+            batch_id: 'batch-1',
+            subject_id: 'subject-1',
+            day_of_week: 1,
+            start_time: '09:00',
+            end_time: '10:00'
+          }
+        ],
+        created_at: new Date()
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [mockProposal] }) // SELECT proposal
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE other proposals to rejected
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE this proposal to published
+        .mockRejectedValueOnce(new Error('Insert failed')) // INSERT schedule slot fails
+        .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
+
+      await expect(
+        schedulingService.publishScheduleProposal(proposal_id, tenant_id, published_by, publish_reason)
+      ).rejects.toThrow('Insert failed');
+
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+    });
+  });
+
+  describe('rejectScheduleProposal', () => {
+    it('should reject a schedule proposal successfully', async () => {
+      const proposal_id = 'proposal-123';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const rejected_by = 'user-123';
+      const rejection_reason = 'Does not meet requirements';
+
+      const mockRejectedProposal = {
+        proposal_id: 'proposal-123',
+        status: 'rejected',
+        rejected_by,
+        rejection_reason,
+        rejected_at: new Date()
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [mockRejectedProposal] }); // UPDATE proposal status
+
+      const result = await schedulingService.rejectScheduleProposal(
+        proposal_id,
+        tenant_id,
+        rejected_by,
+        rejection_reason
+      );
+
+      expect(result.status).toBe('rejected');
+      expect(result.rejected_by).toBe(rejected_by);
+      expect(result.rejection_reason).toBe(rejection_reason);
+    });
+
+    it('should throw error when proposal not found', async () => {
+      const proposal_id = 'non-existent';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const rejected_by = 'user-123';
+      const rejection_reason = 'Not approved';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE (not found)
+
+      await expect(
+        schedulingService.rejectScheduleProposal(proposal_id, tenant_id, rejected_by, rejection_reason)
+      ).rejects.toThrow('Schedule proposal not found');
+    });
+  });
+
+  describe('Notification Methods', () => {
+    it('should delegate notifyScheduleChanges to notification service', async () => {
+      const scheduleChanges = [
+        {
+          slot_id: 'slot-1',
+          change_type: 'time_change'
+        }
+      ];
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const options = { channels: ['email'] };
+
+      const mockResult = {
+        success: true,
+        notifications: [],
+        stats: {}
+      };
+
+      scheduleNotificationService.notifyScheduleChanges = jest.fn().mockResolvedValue(mockResult);
+
+      const result = await schedulingService.notifyScheduleChanges(scheduleChanges, tenant_id, options);
+
+      expect(scheduleNotificationService.notifyScheduleChanges).toHaveBeenCalledWith(
+        scheduleChanges,
+        tenant_id,
+        options
+      );
+      expect(result.success).toBe(true);
+    });
+
+    it('should delegate getNotificationHistory to notification service', async () => {
+      const user_id = 'user-123';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+      const filters = { status: 'sent' };
+
+      const mockHistory = [
+        {
+          notification_id: 'notif-1',
+          status: 'sent'
+        }
+      ];
+
+      scheduleNotificationService.getNotificationHistory = jest.fn().mockResolvedValue(mockHistory);
+
+      const result = await schedulingService.getNotificationHistory(user_id, tenant_id, filters);
+
+      expect(scheduleNotificationService.getNotificationHistory).toHaveBeenCalledWith(
+        user_id,
+        tenant_id,
+        filters
+      );
+      expect(result).toHaveLength(1);
+    });
+
+    it('should delegate getNotificationStatus to notification service', async () => {
+      const notification_id = 'notif-123';
+      const tenant_id = '123e4567-e89b-12d3-a456-426614174000';
+
+      const mockStatus = {
+        notification_id: 'notif-123',
+        status: 'sent'
+      };
+
+      scheduleNotificationService.getNotificationStatus = jest.fn().mockResolvedValue(mockStatus);
+
+      const result = await schedulingService.getNotificationStatus(notification_id, tenant_id);
+
+      expect(scheduleNotificationService.getNotificationStatus).toHaveBeenCalledWith(
+        notification_id,
+        tenant_id
+      );
+      expect(result.notification_id).toBe('notif-123');
+    });
+  });
+
 });

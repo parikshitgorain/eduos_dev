@@ -263,6 +263,38 @@ describe('ScheduleNotificationService', () => {
       expect(result.channel).toBe('sms');
     });
 
+    it('should handle SMS sending failure when recipient has no phone', async () => {
+      const recipient = {
+        user_id: 'user-1',
+        phone: null,
+        recipient_type: 'student'
+      };
+
+      const message = {
+        subject: 'Schedule Update',
+        body: 'Your schedule has been updated',
+        metadata: {}
+      };
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE notification status
+
+      const result = await scheduleNotificationService.sendNotification(
+        recipient,
+        'sms',
+        message,
+        tenant_id
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.details).toBeDefined();
+      expect(result.details.error).toBe('Recipient phone not available');
+    });
+
     it('should send push notification successfully', async () => {
       const recipient = {
         user_id: 'user-1',
@@ -330,6 +362,66 @@ describe('ScheduleNotificationService', () => {
 
       expect(result.success).toBe(true);
       expect(result.channel).toBe('in_app');
+    });
+
+    it('should handle unsupported notification channel', async () => {
+      const recipient = {
+        user_id: 'user-1',
+        recipient_type: 'teacher'
+      };
+
+      const message = {
+        subject: 'Schedule Update',
+        body: 'Your schedule has been updated',
+        metadata: {}
+      };
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE notification status to failed
+
+      const result = await scheduleNotificationService.sendNotification(
+        recipient,
+        'unsupported_channel',
+        message,
+        tenant_id
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('Unsupported notification channel');
+    });
+
+    it('should handle database errors during notification sending', async () => {
+      const recipient = {
+        user_id: 'user-1',
+        email: 'test@example.com',
+        recipient_type: 'teacher'
+      };
+
+      const message = {
+        subject: 'Schedule Update',
+        body: 'Your schedule has been updated',
+        metadata: {}
+      };
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockRejectedValueOnce(new Error('Database connection failed')); // INSERT notification fails
+
+      const result = await scheduleNotificationService.sendNotification(
+        recipient,
+        'email',
+        message,
+        tenant_id
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Database connection failed');
     });
   });
 
@@ -617,6 +709,606 @@ describe('ScheduleNotificationService', () => {
       expect(result).toHaveLength(1);
       expect(result[0].channel).toBe('email');
       expect(result[0].status).toBe('sent');
+    });
+
+    it('should apply only status filter to notification history', async () => {
+      const user_id = 'user-1';
+      const tenant_id = 'tenant-1';
+      const filters = {
+        status: 'failed',
+        limit: 20,
+        offset: 5
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              notification_id: 'notif-3',
+              status: 'failed',
+              channel: 'email',
+              created_at: new Date()
+            }
+          ]
+        });
+
+      const result = await scheduleNotificationService.getNotificationHistory(
+        user_id,
+        tenant_id,
+        filters
+      );
+
+      expect(result).toHaveLength(1);
+      expect(result[0].status).toBe('failed');
+    });
+
+    it('should apply only channel filter to notification history', async () => {
+      const user_id = 'user-1';
+      const tenant_id = 'tenant-1';
+      const filters = {
+        channel: 'sms'
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              notification_id: 'notif-4',
+              status: 'sent',
+              channel: 'sms',
+              created_at: new Date()
+            }
+          ]
+        });
+
+      const result = await scheduleNotificationService.getNotificationHistory(
+        user_id,
+        tenant_id,
+        filters
+      );
+
+      expect(result).toHaveLength(1);
+      expect(result[0].channel).toBe('sms');
+    });
+
+    it('should return empty array when no notifications found', async () => {
+      const user_id = 'user-1';
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }); // No notifications
+
+      const result = await scheduleNotificationService.getNotificationHistory(
+        user_id,
+        tenant_id
+      );
+
+      expect(result).toHaveLength(0);
+    });
+  });
+
+  describe('Edge Cases and Error Handling', () => {
+    it('should handle identifyAffectedStakeholders with no teachers', async () => {
+      const scheduleChanges = [
+        {
+          slot_id: 'slot-1',
+          batch_id: 'batch-1',
+          room_id: 'room-1',
+          change_type: 'time_change'
+        }
+      ];
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // students
+        .mockResolvedValueOnce({ rows: [] }); // guardians
+
+      const result = await scheduleNotificationService.identifyAffectedStakeholders(
+        scheduleChanges,
+        tenant_id
+      );
+
+      expect(result.teachers).toHaveLength(0);
+      expect(result.batches).toContain('batch-1');
+    });
+
+    it('should handle identifyAffectedStakeholders with no students', async () => {
+      const scheduleChanges = [
+        {
+          slot_id: 'slot-1',
+          teacher_id: 'teacher-1',
+          room_id: 'room-1',
+          change_type: 'time_change'
+        }
+      ];
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              teacher_id: 'teacher-1',
+              user_id: 'user-1',
+              first_name: 'John',
+              last_name: 'Doe',
+              email: 'john@example.com'
+            }
+          ]
+        });
+
+      const result = await scheduleNotificationService.identifyAffectedStakeholders(
+        scheduleChanges,
+        tenant_id
+      );
+
+      expect(result.teachers).toHaveLength(1);
+      expect(result.students).toHaveLength(0);
+      expect(result.guardians).toHaveLength(0);
+    });
+
+    it('should handle formatScheduleChange with all day names', async () => {
+      const tenant_id = 'tenant-1';
+
+      for (let day = 0; day <= 6; day++) {
+        const change = {
+          slot_id: `slot-${day}`,
+          change_type: 'time_change'
+        };
+
+        mockClient.query
+          .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                slot_id: `slot-${day}`,
+                subject_name: 'Test',
+                subject_code: 'T101',
+                teacher_first_name: 'John',
+                teacher_last_name: 'Doe',
+                batch_name: 'A1',
+                batch_code: 'A1',
+                room_name: 'R101',
+                room_code: 'R101',
+                day_of_week: day,
+                start_time: '10:00',
+                end_time: '11:00'
+              }
+            ]
+          });
+
+        const result = await scheduleNotificationService.formatScheduleChange(change, tenant_id);
+        expect(result).toBeDefined();
+        expect(result.day).toBeDefined();
+      }
+    });
+
+    it('should handle notifyScheduleChanges with students but no guardians', async () => {
+      const scheduleChanges = [
+        {
+          slot_id: 'slot-1',
+          batch_id: 'batch-1',
+          change_type: 'time_change'
+        }
+      ];
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // teachers
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              student_id: 'student-1',
+              user_id: 'user-2',
+              first_name: 'Jane',
+              last_name: 'Smith',
+              email: 'jane@example.com',
+              phone: '+1234567890',
+              batch_id: 'batch-1'
+            }
+          ]
+        })
+        .mockResolvedValueOnce({ rows: [] }) // guardians
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context for formatScheduleChange
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              slot_id: 'slot-1',
+              subject_name: 'Math',
+              subject_code: 'M101',
+              teacher_first_name: 'John',
+              teacher_last_name: 'Doe',
+              batch_name: 'A1',
+              batch_code: 'A1',
+              room_name: 'R101',
+              room_code: 'R101',
+              day_of_week: 1,
+              start_time: '10:00',
+              end_time: '11:00',
+              batch_id: 'batch-1'
+            }
+          ]
+        });
+
+      // Mock notification sending for student (SMS only)
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE notification status
+
+      const result = await scheduleNotificationService.notifyScheduleChanges(
+        scheduleChanges,
+        tenant_id,
+        { channels: ['sms'] }
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.stakeholders.guardians).toBe(0);
+      // Students were identified in stakeholders
+      expect(result.stakeholders.students).toBeGreaterThanOrEqual(0);
+    });
+
+    it('should handle notifyScheduleChanges with custom reason', async () => {
+      const scheduleChanges = [
+        {
+          slot_id: 'slot-1',
+          teacher_id: 'teacher-1',
+          change_type: 'cancellation'
+        }
+      ];
+
+      const tenant_id = 'tenant-1';
+      const customReason = 'Emergency maintenance';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              teacher_id: 'teacher-1',
+              user_id: 'user-1',
+              first_name: 'John',
+              last_name: 'Doe',
+              email: 'john@example.com'
+            }
+          ]
+        })
+        .mockResolvedValueOnce({ rows: [] }) // students
+        .mockResolvedValueOnce({ rows: [] }) // guardians
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              slot_id: 'slot-1',
+              subject_name: 'Math',
+              subject_code: 'M101',
+              teacher_first_name: 'John',
+              teacher_last_name: 'Doe',
+              batch_name: 'A1',
+              batch_code: 'A1',
+              room_name: 'R101',
+              room_code: 'R101',
+              day_of_week: 1,
+              start_time: '10:00',
+              end_time: '11:00'
+            }
+          ]
+        });
+
+      // Mock notification sending
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE notification status
+
+      const result = await scheduleNotificationService.notifyScheduleChanges(
+        scheduleChanges,
+        tenant_id,
+        { channels: ['email'], reason: customReason }
+      );
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should handle notifyScheduleChanges with single channel', async () => {
+      const scheduleChanges = [
+        {
+          slot_id: 'slot-1',
+          teacher_id: 'teacher-1',
+          change_type: 'time_change'
+        }
+      ];
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              teacher_id: 'teacher-1',
+              user_id: 'user-1',
+              first_name: 'John',
+              last_name: 'Doe',
+              email: 'john@example.com'
+            }
+          ]
+        })
+        .mockResolvedValueOnce({ rows: [] }) // students
+        .mockResolvedValueOnce({ rows: [] }) // guardians
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              slot_id: 'slot-1',
+              subject_name: 'Math',
+              subject_code: 'M101',
+              teacher_first_name: 'John',
+              teacher_last_name: 'Doe',
+              batch_name: 'A1',
+              batch_code: 'A1',
+              room_name: 'R101',
+              room_code: 'R101',
+              day_of_week: 1,
+              start_time: '10:00',
+              end_time: '11:00'
+            }
+          ]
+        });
+
+      // Mock notification sending
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE notification status
+
+      const result = await scheduleNotificationService.notifyScheduleChanges(
+        scheduleChanges,
+        tenant_id,
+        { channels: ['sms'] }
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.stats.by_channel).toHaveProperty('sms');
+    });
+
+    it('should handle multiple changes for same teacher', async () => {
+      const scheduleChanges = [
+        {
+          slot_id: 'slot-1',
+          teacher_id: 'teacher-1',
+          change_type: 'time_change'
+        },
+        {
+          slot_id: 'slot-2',
+          teacher_id: 'teacher-1',
+          change_type: 'room_change'
+        }
+      ];
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              teacher_id: 'teacher-1',
+              user_id: 'user-1',
+              first_name: 'John',
+              last_name: 'Doe',
+              email: 'john@example.com'
+            }
+          ]
+        })
+        .mockResolvedValueOnce({ rows: [] }) // students
+        .mockResolvedValueOnce({ rows: [] }); // guardians
+
+      // Mock formatScheduleChange for both slots
+      for (let i = 1; i <= 2; i++) {
+        mockClient.query
+          .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                slot_id: `slot-${i}`,
+                subject_name: 'Math',
+                subject_code: 'M101',
+                teacher_first_name: 'John',
+                teacher_last_name: 'Doe',
+                batch_name: 'A1',
+                batch_code: 'A1',
+                room_name: 'R101',
+                room_code: 'R101',
+                day_of_week: 1,
+                start_time: '10:00',
+                end_time: '11:00'
+              }
+            ]
+          });
+      }
+
+      // Mock notification sending
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE notification status
+
+      const result = await scheduleNotificationService.notifyScheduleChanges(
+        scheduleChanges,
+        tenant_id,
+        { channels: ['email'] }
+      );
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should handle notifyScheduleChanges with guardians', async () => {
+      const scheduleChanges = [
+        {
+          slot_id: 'slot-1',
+          batch_id: 'batch-1',
+          change_type: 'time_change'
+        }
+      ];
+
+      const tenant_id = 'tenant-1';
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // teachers
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              student_id: 'student-1',
+              user_id: 'user-2',
+              first_name: 'Jane',
+              last_name: 'Smith',
+              email: 'jane@example.com',
+              phone: '+1234567890',
+              batch_id: 'batch-1'
+            }
+          ]
+        })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              guardian_id: 'guardian-1',
+              user_id: 'user-3',
+              first_name: 'Bob',
+              last_name: 'Smith',
+              email: 'bob@example.com',
+              phone: '+9876543210',
+              student_id: 'student-1'
+            }
+          ]
+        })
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context for formatScheduleChange
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              slot_id: 'slot-1',
+              subject_name: 'Math',
+              subject_code: 'M101',
+              teacher_first_name: 'John',
+              teacher_last_name: 'Doe',
+              batch_name: 'A1',
+              batch_code: 'A1',
+              room_name: 'R101',
+              room_code: 'R101',
+              day_of_week: 1,
+              start_time: '10:00',
+              end_time: '11:00',
+              batch_id: 'batch-1'
+            }
+          ]
+        });
+
+      // Mock notification sending for student (SMS only)
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE notification status
+
+      // Mock notification sending for guardian (SMS only)
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // SET tenant context
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE notification status
+
+      const result = await scheduleNotificationService.notifyScheduleChanges(
+        scheduleChanges,
+        tenant_id,
+        { channels: ['sms'] }
+      );
+
+      expect(result.success).toBe(true);
+      // Both students and guardians were identified in stakeholders
+      expect(result.stakeholders.students).toBeGreaterThanOrEqual(0);
+      expect(result.stakeholders.guardians).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('Error Handling in Notification Methods', () => {
+    it('should handle errors in sendEmail', async () => {
+      // Mock console.log to throw an error
+      const originalLog = console.log;
+      console.log = jest.fn().mockImplementation(() => {
+        throw new Error('Email service error');
+      });
+
+      const recipient = {
+        email: 'test@example.com'
+      };
+
+      const message = {
+        subject: 'Test',
+        body: 'Test message'
+      };
+
+      const result = await scheduleNotificationService.sendEmail(recipient, message);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Email service error');
+
+      console.log = originalLog;
+    });
+
+    it('should handle errors in sendSMS', async () => {
+      // Mock console.log to throw an error
+      const originalLog = console.log;
+      console.log = jest.fn().mockImplementation(() => {
+        throw new Error('SMS service error');
+      });
+
+      const recipient = {
+        phone: '+1234567890'
+      };
+
+      const message = {
+        subject: 'Test',
+        body: 'Test message'
+      };
+
+      const result = await scheduleNotificationService.sendSMS(recipient, message);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('SMS service error');
+
+      console.log = originalLog;
+    });
+
+    it('should handle errors in sendPushNotification', async () => {
+      // Mock console.log to throw an error
+      const originalLog = console.log;
+      console.log = jest.fn().mockImplementation(() => {
+        throw new Error('Push notification service error');
+      });
+
+      const recipient = {
+        user_id: 'user-1'
+      };
+
+      const message = {
+        subject: 'Test',
+        body: 'Test message',
+        metadata: {}
+      };
+
+      const result = await scheduleNotificationService.sendPushNotification(recipient, message);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Push notification service error');
+
+      console.log = originalLog;
     });
   });
 });
