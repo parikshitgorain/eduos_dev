@@ -734,7 +734,8 @@ class AssessmentService {
 
     // Check if there's already a pending appeal
     const existingAppeal = await this.db('grade_appeals')
-      .where({ grade_id: gradeId, student_id: studentId, status: 'pending' })
+      .where({ grade_id: gradeId, student_id: studentId })
+      .whereIn('status', ['pending', 'under_review'])
       .first();
 
     if (existingAppeal) {
@@ -742,6 +743,13 @@ class AssessmentService {
     }
 
     const appealId = uuidv4();
+
+    // Initialize approval chain: Teacher → Department Head → Dean
+    const approvalChain = [
+      { role: 'teacher', user_id: null, status: 'pending', approved_at: null, decision: null, notes: null },
+      { role: 'department_head', user_id: null, status: 'pending', approved_at: null, decision: null, notes: null },
+      { role: 'dean', user_id: null, status: 'pending', approved_at: null, decision: null, notes: null }
+    ];
 
     const appeal = await this.db('grade_appeals').insert({
       appeal_id: appealId,
@@ -752,17 +760,142 @@ class AssessmentService {
       reason: reason,
       evidence: JSON.stringify(evidence || []),
       status: 'pending',
+      approval_chain: JSON.stringify(approvalChain),
       submitted_at: new Date()
     }).returning('*');
 
-    // TODO: Send notification to instructor
-    // await this.sendNotification(...)
+    // Create audit entry
+    await this.db('audit_logs').insert({
+      audit_id: uuidv4(),
+      tenant_id: tenantId,
+      action: 'grade_appeal_submitted',
+      entity_type: 'grade_appeal',
+      entity_id: appealId,
+      user_id: studentId,
+      changes: JSON.stringify({
+        appeal_id: appealId,
+        grade_id: gradeId,
+        reason: reason
+      }),
+      timestamp: new Date()
+    });
+
+    // TODO: Send notification to teacher (first approver)
+    // await this.sendNotification(grade.graded_by, 'grade_appeal_submitted', {...})
 
     return appeal[0];
   }
 
   /**
-   * Resolve a grade appeal
+   * Process approval in the chain (Teacher → Department Head → Dean)
+   */
+  async processApprovalChain(tenantId, appealId, approverId, role, decision, notes = null) {
+    const appeal = await this.db('grade_appeals')
+      .where({ appeal_id: appealId, tenant_id: tenantId })
+      .first();
+
+    if (!appeal) {
+      throw new Error('Appeal not found');
+    }
+
+    if (!['pending', 'under_review'].includes(appeal.status)) {
+      throw new Error('Appeal is not in a state that can be approved');
+    }
+
+    // Parse approval chain
+    const approvalChain = typeof appeal.approval_chain === 'string' 
+      ? JSON.parse(appeal.approval_chain) 
+      : appeal.approval_chain;
+
+    // Find the current approval step
+    const currentStepIndex = approvalChain.findIndex(step => step.role === role && step.status === 'pending');
+
+    if (currentStepIndex === -1) {
+      throw new Error(`No pending approval for role: ${role}`);
+    }
+
+    // Ensure approvals happen in order
+    if (currentStepIndex > 0) {
+      const previousStep = approvalChain[currentStepIndex - 1];
+      if (previousStep.status !== 'approved') {
+        throw new Error('Previous approval step must be completed first');
+      }
+    }
+
+    // Update the approval step
+    approvalChain[currentStepIndex] = {
+      role: role,
+      user_id: approverId,
+      status: decision,
+      approved_at: new Date().toISOString(),
+      decision: decision,
+      notes: notes
+    };
+
+    // Determine overall appeal status
+    let newAppealStatus = 'under_review';
+
+    if (decision === 'rejected') {
+      // If any step rejects, the entire appeal is rejected
+      newAppealStatus = 'rejected';
+    } else if (decision === 'approved') {
+      // Check if all steps are approved
+      const allApproved = approvalChain.every(step => step.status === 'approved');
+      if (allApproved) {
+        newAppealStatus = 'approved';
+      }
+    }
+
+    // Update appeal
+    await this.db('grade_appeals')
+      .where({ appeal_id: appealId })
+      .update({
+        approval_chain: JSON.stringify(approvalChain),
+        status: newAppealStatus,
+        updated_at: new Date()
+      });
+
+    // Create audit entry
+    await this.db('audit_logs').insert({
+      audit_id: uuidv4(),
+      tenant_id: tenantId,
+      action: 'grade_appeal_approval_step',
+      entity_type: 'grade_appeal',
+      entity_id: appealId,
+      user_id: approverId,
+      changes: JSON.stringify({
+        appeal_id: appealId,
+        role: role,
+        decision: decision,
+        notes: notes,
+        new_status: newAppealStatus
+      }),
+      timestamp: new Date()
+    });
+
+    // If fully approved, notify the next person in chain or finalize
+    if (newAppealStatus === 'approved') {
+      // TODO: Notify admin to finalize the appeal with new score
+    } else if (newAppealStatus === 'rejected') {
+      // TODO: Notify student that appeal was rejected
+    } else {
+      // TODO: Notify next approver in chain
+    }
+
+    return {
+      appeal_id: appealId,
+      status: newAppealStatus,
+      approval_chain: approvalChain,
+      current_step: currentStepIndex + 1,
+      total_steps: approvalChain.length
+    };
+  }
+
+  /**
+   * Resolve a grade appeal (final step after all approvals)
+   */
+  /**
+   * Resolve a grade appeal (final step after all approvals)
    */
   async resolveGradeAppeal(tenantId, appealId, resolvedBy, decision, newScore = null, resolutionNotes = null) {
     const appeal = await this.db('grade_appeals')
@@ -773,8 +906,8 @@ class AssessmentService {
       throw new Error('Appeal not found');
     }
 
-    if (appeal.status !== 'pending') {
-      throw new Error('Appeal already resolved');
+    if (!['approved', 'rejected'].includes(appeal.status)) {
+      throw new Error('Appeal must be fully approved or rejected before resolution');
     }
 
     const grade = await this.db('grades')
@@ -783,7 +916,7 @@ class AssessmentService {
 
     let newGradeId = null;
 
-    if (decision === 'approved' && newScore !== null) {
+    if (appeal.status === 'approved' && decision === 'approved' && newScore !== null) {
       // Create new version of grade record
       const percentage = (parseFloat(newScore) / parseFloat(grade.max_score)) * 100;
       const letterGrade = this.calculateLetterGrade(percentage);
@@ -821,16 +954,32 @@ class AssessmentService {
       await this.finalizeGrade(tenantId, newGradeId, resolvedBy);
     }
 
-    // Update appeal status
+    // Update appeal with final resolution
     await this.db('grade_appeals')
       .where({ appeal_id: appealId })
       .update({
-        status: decision,
         resolved_by: resolvedBy,
         resolved_at: new Date(),
         new_score: newScore,
         resolution_notes: resolutionNotes || `Appeal ${decision}. ${newScore ? `New score: ${newScore}` : 'Original score maintained.'}`
       });
+
+    // Create audit entry
+    await this.db('audit_logs').insert({
+      audit_id: uuidv4(),
+      tenant_id: tenantId,
+      action: 'grade_appeal_resolved',
+      entity_type: 'grade_appeal',
+      entity_id: appealId,
+      user_id: resolvedBy,
+      changes: JSON.stringify({
+        appeal_id: appealId,
+        decision: decision,
+        new_score: newScore,
+        new_grade_id: newGradeId
+      }),
+      timestamp: new Date()
+    });
 
     // TODO: Send notification to student
     // await this.sendNotification(...)
@@ -841,6 +990,120 @@ class AssessmentService {
       new_score: newScore,
       new_grade_id: newGradeId
     };
+  }
+
+  /**
+   * Get appeal details with approval chain status
+   */
+  async getAppealDetails(tenantId, appealId) {
+    const appeal = await this.db('grade_appeals')
+      .where({ appeal_id: appealId, tenant_id: tenantId })
+      .first();
+
+    if (!appeal) {
+      throw new Error('Appeal not found');
+    }
+
+    // Get grade details
+    const grade = await this.db('grades')
+      .where({ grade_id: appeal.grade_id, tenant_id: tenantId })
+      .first();
+
+    // Parse approval chain
+    const approvalChain = typeof appeal.approval_chain === 'string' 
+      ? JSON.parse(appeal.approval_chain) 
+      : appeal.approval_chain;
+
+    // Parse evidence
+    const evidence = typeof appeal.evidence === 'string' 
+      ? JSON.parse(appeal.evidence) 
+      : appeal.evidence;
+
+    return {
+      appeal_id: appeal.appeal_id,
+      grade_id: appeal.grade_id,
+      student_id: appeal.student_id,
+      original_score: appeal.original_score,
+      reason: appeal.reason,
+      evidence: evidence,
+      status: appeal.status,
+      approval_chain: approvalChain,
+      submitted_at: appeal.submitted_at,
+      resolved_by: appeal.resolved_by,
+      resolved_at: appeal.resolved_at,
+      new_score: appeal.new_score,
+      resolution_notes: appeal.resolution_notes,
+      grade: {
+        course_id: grade.course_id,
+        assessment_id: grade.assessment_id,
+        max_score: grade.max_score,
+        percentage: grade.percentage,
+        letter_grade: grade.letter_grade
+      }
+    };
+  }
+
+  /**
+   * Get all appeals for a student
+   */
+  async getStudentAppeals(tenantId, studentId, status = null) {
+    let query = this.db('grade_appeals')
+      .where({ tenant_id: tenantId, student_id: studentId });
+
+    if (status) {
+      query = query.where({ status: status });
+    }
+
+    const appeals = await query.orderBy('submitted_at', 'desc');
+
+    return appeals.map(appeal => ({
+      appeal_id: appeal.appeal_id,
+      grade_id: appeal.grade_id,
+      original_score: appeal.original_score,
+      status: appeal.status,
+      submitted_at: appeal.submitted_at,
+      resolved_at: appeal.resolved_at,
+      new_score: appeal.new_score
+    }));
+  }
+
+  /**
+   * Get pending appeals for an approver
+   */
+  async getPendingAppealsForApprover(tenantId, approverId, role) {
+    const appeals = await this.db('grade_appeals')
+      .where({ tenant_id: tenantId })
+      .whereIn('status', ['pending', 'under_review']);
+
+    // Filter appeals where the approver's role is the current pending step
+    const filteredAppeals = appeals.filter(appeal => {
+      const approvalChain = typeof appeal.approval_chain === 'string' 
+        ? JSON.parse(appeal.approval_chain) 
+        : appeal.approval_chain;
+
+      const currentStep = approvalChain.find(step => step.role === role && step.status === 'pending');
+      
+      // Check if previous steps are approved (if any)
+      if (currentStep) {
+        const stepIndex = approvalChain.indexOf(currentStep);
+        if (stepIndex === 0) return true; // First step
+        
+        // Check all previous steps are approved
+        return approvalChain.slice(0, stepIndex).every(step => step.status === 'approved');
+      }
+      
+      return false;
+    });
+
+    return filteredAppeals.map(appeal => ({
+      appeal_id: appeal.appeal_id,
+      grade_id: appeal.grade_id,
+      student_id: appeal.student_id,
+      original_score: appeal.original_score,
+      reason: appeal.reason,
+      status: appeal.status,
+      submitted_at: appeal.submitted_at
+    }));
   }
 
   /**

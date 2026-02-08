@@ -434,6 +434,82 @@ router.post('/grades/:gradeId/appeals', async (req, res) => {
 });
 
 /**
+ * GET /api/v1/assessments/appeals/:appealId
+ * Get appeal details with approval chain status
+ */
+router.get('/appeals/:appealId', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { appealId } = req.params;
+
+    const appealDetails = await assessmentService.getAppealDetails(tenantId, appealId);
+
+    res.status(200).json({
+      success: true,
+      appeal: appealDetails
+    });
+  } catch (error) {
+    console.error('Error getting appeal details:', error);
+    res.status(500).json({
+      error: 'Failed to get appeal details',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/appeals/:appealId/approve
+ * Process approval in the chain (Teacher → Department Head → Dean)
+ */
+router.post('/appeals/:appealId/approve', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { appealId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { role, decision, notes } = req.body;
+
+    if (!role || !['teacher', 'department_head', 'dean'].includes(role)) {
+      return res.status(400).json({ 
+        error: 'Invalid role',
+        allowed: ['teacher', 'department_head', 'dean']
+      });
+    }
+
+    if (!decision || !['approved', 'rejected'].includes(decision)) {
+      return res.status(400).json({ 
+        error: 'Invalid decision',
+        allowed: ['approved', 'rejected']
+      });
+    }
+
+    const result = await assessmentService.processApprovalChain(
+      tenantId,
+      appealId,
+      userId,
+      role,
+      decision,
+      notes
+    );
+
+    res.status(200).json({
+      success: true,
+      ...result
+    });
+  } catch (error) {
+    console.error('Error processing approval:', error);
+    res.status(500).json({
+      error: 'Failed to process approval',
+      message: error.message
+    });
+  }
+});
+
+/**
  * POST /api/v1/assessments/appeals/:appealId/resolve
  * Resolve a grade appeal
  */
@@ -503,6 +579,72 @@ router.get('/grades/:gradeId/history', async (req, res) => {
     console.error('Error getting grade history:', error);
     res.status(500).json({
       error: 'Failed to get grade history',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/students/:studentId/appeals
+ * Get all appeals for a student
+ */
+router.get('/students/:studentId/appeals', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { studentId } = req.params;
+    const { status } = req.query;
+
+    const appeals = await assessmentService.getStudentAppeals(tenantId, studentId, status);
+
+    res.status(200).json({
+      success: true,
+      appeals
+    });
+  } catch (error) {
+    console.error('Error getting student appeals:', error);
+    res.status(500).json({
+      error: 'Failed to get student appeals',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/appeals/pending/:role
+ * Get pending appeals for an approver
+ */
+router.get('/appeals/pending/:role', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { role } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    if (!['teacher', 'department_head', 'dean'].includes(role)) {
+      return res.status(400).json({ 
+        error: 'Invalid role',
+        allowed: ['teacher', 'department_head', 'dean']
+      });
+    }
+
+    const appeals = await assessmentService.getPendingAppealsForApprover(
+      tenantId,
+      userId,
+      role
+    );
+
+    res.status(200).json({
+      success: true,
+      appeals,
+      count: appeals.length
+    });
+  } catch (error) {
+    console.error('Error getting pending appeals:', error);
+    res.status(500).json({
+      error: 'Failed to get pending appeals',
       message: error.message
     });
   }
