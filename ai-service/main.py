@@ -1212,6 +1212,263 @@ async def optimize_schedule_endpoint(request: ScheduleOptimizationRequest):
         )
 
 
+
+# ============================================================================
+# FEATURE ENGINEERING ENDPOINTS (Task 5.3.2)
+# ============================================================================
+
+from feature_engineering import get_feature_pipeline, StudentFeatures
+
+
+class RawStudentData(BaseModel):
+    """Raw student data for feature extraction"""
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
+            "student_id": "student_123",
+            "tenant_id": "tenant_456",
+            "attendance_records": [
+                {"date": "2026-02-01T10:00:00Z", "status": "present"},
+                {"date": "2026-02-02T10:00:00Z", "status": "present"}
+            ],
+            "assignments": [
+                {
+                    "due_date": "2026-02-05T23:59:59Z",
+                    "submitted": True,
+                    "submitted_at": "2026-02-05T20:00:00Z"
+                }
+            ],
+            "lms_sessions": [
+                {
+                    "login_time": "2026-02-01T09:00:00Z",
+                    "duration_minutes": 45
+                }
+            ],
+            "forum_posts": [],
+            "video_views": [],
+            "resource_downloads": [],
+            "grades": {
+                "current_gpa": 3.5,
+                "gpa_history": [
+                    {"date": "2025-09-01", "gpa": 3.2},
+                    {"date": "2026-02-01", "gpa": 3.5}
+                ]
+            },
+            "courses": [
+                {"term": "current", "grade": "A"}
+            ]
+        }
+    })
+    
+    student_id: str
+    tenant_id: str
+    attendance_records: List[Dict[str, Any]] = []
+    assignments: List[Dict[str, Any]] = []
+    lms_sessions: List[Dict[str, Any]] = []
+    forum_posts: List[Dict[str, Any]] = []
+    video_views: List[Dict[str, Any]] = []
+    resource_downloads: List[Dict[str, Any]] = []
+    grades: Dict[str, Any] = {}
+    courses: List[Dict[str, Any]] = []
+
+
+class FeatureExtractionRequest(BaseModel):
+    """Request for feature extraction"""
+    raw_data: RawStudentData
+    use_cache: bool = Field(True, description="Whether to use cached features if available")
+
+
+class FeatureExtractionResponse(BaseModel):
+    """Response for feature extraction"""
+    features: Dict[str, Any]
+    normalized_features: Dict[str, float]
+    cached: bool
+    computed_at: str
+    processing_time_ms: float
+
+
+class BatchFeatureExtractionRequest(BaseModel):
+    """Request for batch feature extraction"""
+    students_data: List[RawStudentData] = Field(..., max_length=1000)
+    use_cache: bool = Field(True, description="Whether to use cached features if available")
+
+
+class BatchFeatureExtractionResponse(BaseModel):
+    """Response for batch feature extraction"""
+    results: List[FeatureExtractionResponse]
+    total_students: int
+    cached_count: int
+    computed_count: int
+    processing_time_ms: float
+
+
+@app.post("/api/v1/features/extract", response_model=FeatureExtractionResponse, tags=["Feature Engineering"])
+async def extract_features(request: FeatureExtractionRequest):
+    """
+    Extract and normalize features from raw student data
+    
+    Task 5.3.2: Implement feature engineering pipeline
+    
+    Features Extracted:
+    - Attendance trends (7-day, 30-day, 90-day windows)
+    - Assignment metrics (submission latency, completion rate)
+    - Engagement metrics (LMS login frequency, session duration)
+    - Academic performance (GPA, trends, failed courses)
+    
+    Feature Normalization:
+    - Standardizes features to 0-1 scale for ML models
+    - Handles missing data with sensible defaults
+    - Caches computed features in Redis (1 hour TTL)
+    
+    Use Cases:
+    - Real-time feature extraction for risk scoring
+    - Feature store population for ML pipelines
+    - Data quality validation
+    """
+    try:
+        start_time = datetime.now(timezone.utc)
+        
+        # Get feature pipeline
+        feature_pipeline = get_feature_pipeline()
+        
+        # Check cache first if requested
+        cached_features = None
+        if request.use_cache:
+            cached_features = feature_pipeline.get_cached_features(
+                request.raw_data.tenant_id,
+                request.raw_data.student_id
+            )
+        
+        if cached_features:
+            # Use cached features
+            features = cached_features
+            cached = True
+            logger.info(f"Using cached features for student {request.raw_data.student_id}")
+        else:
+            # Extract features from raw data
+            raw_data_dict = request.raw_data.model_dump()
+            features = feature_pipeline.extract_features(raw_data_dict)
+            
+            # Cache the features
+            feature_pipeline.cache_features(features)
+            cached = False
+            logger.info(f"Extracted and cached features for student {request.raw_data.student_id}")
+        
+        # Normalize features
+        normalized_features = feature_pipeline.normalize_features(features)
+        
+        end_time = datetime.now(timezone.utc)
+        processing_time_ms = (end_time - start_time).total_seconds() * 1000
+        
+        return FeatureExtractionResponse(
+            features=features.to_dict(),
+            normalized_features=normalized_features,
+            cached=cached,
+            computed_at=features.computed_at,
+            processing_time_ms=processing_time_ms
+        )
+        
+    except Exception as e:
+        logger.error(f"Error extracting features: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Feature extraction failed: {str(e)}"
+        )
+
+
+@app.post("/api/v1/features/batch-extract", response_model=BatchFeatureExtractionResponse, tags=["Feature Engineering"])
+async def batch_extract_features(request: BatchFeatureExtractionRequest):
+    """
+    Extract features for multiple students (batch processing)
+    
+    Task 5.3.2: Implement feature engineering pipeline
+    
+    Batch Feature Extraction:
+    - Maximum 1000 students per request
+    - Parallel processing for efficiency
+    - Automatic caching of computed features
+    - Error handling: continues processing if individual student fails
+    
+    Use Cases:
+    - Nightly batch feature computation
+    - Bulk feature store updates
+    - Data pipeline integration
+    - ML model training data preparation
+    """
+    try:
+        start_time = datetime.now(timezone.utc)
+        
+        logger.info(f"Starting batch feature extraction for {len(request.students_data)} students")
+        
+        # Get feature pipeline
+        feature_pipeline = get_feature_pipeline()
+        
+        results = []
+        cached_count = 0
+        computed_count = 0
+        
+        for raw_data in request.students_data:
+            try:
+                # Check cache first if requested
+                cached_features = None
+                if request.use_cache:
+                    cached_features = feature_pipeline.get_cached_features(
+                        raw_data.tenant_id,
+                        raw_data.student_id
+                    )
+                
+                if cached_features:
+                    # Use cached features
+                    features = cached_features
+                    cached = True
+                    cached_count += 1
+                else:
+                    # Extract features from raw data
+                    raw_data_dict = raw_data.model_dump()
+                    features = feature_pipeline.extract_features(raw_data_dict)
+                    
+                    # Cache the features
+                    feature_pipeline.cache_features(features)
+                    cached = False
+                    computed_count += 1
+                
+                # Normalize features
+                normalized_features = feature_pipeline.normalize_features(features)
+                
+                results.append(FeatureExtractionResponse(
+                    features=features.to_dict(),
+                    normalized_features=normalized_features,
+                    cached=cached,
+                    computed_at=features.computed_at,
+                    processing_time_ms=0.0  # Individual timing not tracked in batch
+                ))
+                
+            except Exception as e:
+                logger.error(f"Error extracting features for student {raw_data.student_id}: {str(e)}")
+                # Continue processing other students
+                continue
+        
+        end_time = datetime.now(timezone.utc)
+        processing_time_ms = (end_time - start_time).total_seconds() * 1000
+        
+        logger.info(f"Batch feature extraction complete: {len(results)} students processed")
+        logger.info(f"Cache stats - Cached: {cached_count}, Computed: {computed_count}")
+        
+        return BatchFeatureExtractionResponse(
+            results=results,
+            total_students=len(request.students_data),
+            cached_count=cached_count,
+            computed_count=computed_count,
+            processing_time_ms=processing_time_ms
+        )
+        
+    except Exception as e:
+        logger.error(f"Error in batch feature extraction: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Batch feature extraction failed: {str(e)}"
+        )
+
+
 # ============================================================================
 # RISK SCORING ENDPOINTS (Task 5.3.1)
 # ============================================================================

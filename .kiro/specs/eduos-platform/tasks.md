@@ -622,7 +622,7 @@ Each task is considered complete when:
     - Output: risk score 0-100 (0=low risk, 100=high risk)
     - Nightly batch: compute scores for all active students
 
-- [ ] 5.3.2 Implement feature engineering pipeline
+- [x] 5.3.2 Implement feature engineering pipeline
   - **Definition of Done:**
     - Feature extraction: attendance trends (7-day, 30-day)
     - Assignment metrics: submission latency, completion rate
