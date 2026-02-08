@@ -1184,6 +1184,509 @@ class AssessmentService {
 
     return keyRecord.public_key;
   }
+
+  // ============================================================================
+  // VERSIONED QUESTION BANKS (Task 5.4.4)
+  // ============================================================================
+
+  /**
+   * Create a new question bank
+   */
+  async createQuestionBank(tenantId, bankData, createdBy) {
+    const bankId = uuidv4();
+
+    const bank = await this.db('question_banks').insert({
+      bank_id: bankId,
+      tenant_id: tenantId,
+      name: bankData.name,
+      subject: bankData.subject,
+      description: bankData.description,
+      version: 1,
+      status: 'draft',
+      created_by: createdBy,
+      created_at: new Date()
+    }).returning('*');
+
+    return bank[0];
+  }
+
+  /**
+   * Add a question to a question bank
+   */
+  async addQuestionToBank(tenantId, bankId, questionData, createdBy) {
+    // Verify bank exists and is in draft status
+    const bank = await this.db('question_banks')
+      .where({ bank_id: bankId, tenant_id: tenantId })
+      .first();
+
+    if (!bank) {
+      throw new Error('Question bank not found');
+    }
+
+    if (bank.status === 'published') {
+      throw new Error('Cannot add questions to a published bank. Create a new version first.');
+    }
+
+    const questionId = uuidv4();
+
+    const question = await this.db('questions').insert({
+      question_id: questionId,
+      tenant_id: tenantId,
+      bank_id: bankId,
+      question_type: questionData.questionType,
+      question_text: questionData.questionText,
+      options: questionData.options ? JSON.stringify(questionData.options) : null,
+      correct_answer: questionData.correctAnswer,
+      points: questionData.points || 1.0,
+      difficulty: questionData.difficulty || 'medium',
+      tags: questionData.tags ? JSON.stringify(questionData.tags) : null,
+      version: 1,
+      created_by: createdBy,
+      created_at: new Date()
+    }).returning('*');
+
+    return question[0];
+  }
+
+  /**
+   * Update a question in a question bank
+   */
+  async updateQuestion(tenantId, questionId, questionData, updatedBy) {
+    const question = await this.db('questions')
+      .where({ question_id: questionId, tenant_id: tenantId })
+      .first();
+
+    if (!question) {
+      throw new Error('Question not found');
+    }
+
+    // Check if bank is published
+    const bank = await this.db('question_banks')
+      .where({ bank_id: question.bank_id, tenant_id: tenantId })
+      .first();
+
+    if (bank.status === 'published') {
+      throw new Error('Cannot update questions in a published bank. Create a new version first.');
+    }
+
+    const updated = await this.db('questions')
+      .where({ question_id: questionId })
+      .update({
+        question_type: questionData.questionType || question.question_type,
+        question_text: questionData.questionText || question.question_text,
+        options: questionData.options ? JSON.stringify(questionData.options) : question.options,
+        correct_answer: questionData.correctAnswer || question.correct_answer,
+        points: questionData.points !== undefined ? questionData.points : question.points,
+        difficulty: questionData.difficulty || question.difficulty,
+        tags: questionData.tags ? JSON.stringify(questionData.tags) : question.tags,
+        updated_by: updatedBy,
+        updated_at: new Date()
+      })
+      .returning('*');
+
+    return updated[0];
+  }
+
+  /**
+   * Publish a question bank version
+   */
+  async publishQuestionBank(tenantId, bankId, publishedBy) {
+    const bank = await this.db('question_banks')
+      .where({ bank_id: bankId, tenant_id: tenantId })
+      .first();
+
+    if (!bank) {
+      throw new Error('Question bank not found');
+    }
+
+    if (bank.status === 'published') {
+      throw new Error('Question bank is already published');
+    }
+
+    // Verify bank has at least one question
+    const questionCount = await this.db('questions')
+      .where({ bank_id: bankId, tenant_id: tenantId })
+      .count('* as count');
+
+    if (parseInt(questionCount[0].count) === 0) {
+      throw new Error('Cannot publish an empty question bank');
+    }
+
+    // Update bank status
+    const updated = await this.db('question_banks')
+      .where({ bank_id: bankId })
+      .update({
+        status: 'published',
+        published_by: publishedBy,
+        published_at: new Date()
+      })
+      .returning('*');
+
+    // Create audit entry
+    await this.db('audit_logs').insert({
+      audit_id: uuidv4(),
+      tenant_id: tenantId,
+      action: 'question_bank_published',
+      entity_type: 'question_bank',
+      entity_id: bankId,
+      user_id: publishedBy,
+      changes: JSON.stringify({
+        bank_id: bankId,
+        version: bank.version,
+        published_at: new Date()
+      }),
+      timestamp: new Date()
+    });
+
+    return updated[0];
+  }
+
+  /**
+   * Create a new version of a question bank
+   */
+  async createBankVersion(tenantId, bankId, createdBy) {
+    const bank = await this.db('question_banks')
+      .where({ bank_id: bankId, tenant_id: tenantId })
+      .first();
+
+    if (!bank) {
+      throw new Error('Question bank not found');
+    }
+
+    if (bank.status !== 'published') {
+      throw new Error('Can only create versions from published banks');
+    }
+
+    const newVersion = bank.version + 1;
+    const newBankId = uuidv4();
+
+    // Create new bank version
+    const newBank = await this.db('question_banks').insert({
+      bank_id: newBankId,
+      tenant_id: tenantId,
+      name: bank.name,
+      subject: bank.subject,
+      description: bank.description,
+      version: newVersion,
+      previous_version_id: bankId,
+      status: 'draft',
+      created_by: createdBy,
+      created_at: new Date()
+    }).returning('*');
+
+    // Copy all questions from previous version
+    const questions = await this.db('questions')
+      .where({ bank_id: bankId, tenant_id: tenantId });
+
+    for (const question of questions) {
+      await this.db('questions').insert({
+        question_id: uuidv4(),
+        tenant_id: tenantId,
+        bank_id: newBankId,
+        question_type: question.question_type,
+        question_text: question.question_text,
+        options: question.options,
+        correct_answer: question.correct_answer,
+        points: question.points,
+        difficulty: question.difficulty,
+        tags: question.tags,
+        version: 1,
+        created_by: createdBy,
+        created_at: new Date()
+      });
+    }
+
+    return newBank[0];
+  }
+
+  /**
+   * Get question bank with all questions
+   */
+  async getQuestionBank(tenantId, bankId) {
+    const bank = await this.db('question_banks')
+      .where({ bank_id: bankId, tenant_id: tenantId })
+      .first();
+
+    if (!bank) {
+      throw new Error('Question bank not found');
+    }
+
+    const questions = await this.db('questions')
+      .where({ bank_id: bankId, tenant_id: tenantId })
+      .orderBy('created_at');
+
+    return {
+      ...bank,
+      questions: questions.map(q => ({
+        ...q,
+        options: q.options ? JSON.parse(q.options) : null,
+        tags: q.tags ? JSON.parse(q.tags) : null
+      }))
+    };
+  }
+
+  /**
+   * Get all question banks for a tenant
+   */
+  async getQuestionBanks(tenantId, filters = {}) {
+    let query = this.db('question_banks')
+      .where({ tenant_id: tenantId });
+
+    if (filters.subject) {
+      query = query.where({ subject: filters.subject });
+    }
+
+    if (filters.status) {
+      query = query.where({ status: filters.status });
+    }
+
+    const banks = await query.orderBy('created_at', 'desc');
+
+    // Get question counts for each bank
+    const banksWithCounts = await Promise.all(banks.map(async (bank) => {
+      const count = await this.db('questions')
+        .where({ bank_id: bank.bank_id, tenant_id: tenantId })
+        .count('* as count');
+
+      return {
+        ...bank,
+        question_count: parseInt(count[0].count)
+      };
+    }));
+
+    return banksWithCounts;
+  }
+
+  /**
+   * Get question usage analytics
+   */
+  async getQuestionAnalytics(tenantId, questionId) {
+    // Count how many times the question has been used in exams
+    const usage = await this.db('exam_questions')
+      .where({ question_id: questionId, tenant_id: tenantId })
+      .count('* as times_used');
+
+    // Get all responses to this question
+    const responses = await this.db('exam_answers')
+      .join('exam_questions', 'exam_answers.question_id', 'exam_questions.question_id')
+      .where({ 
+        'exam_answers.question_id': questionId,
+        'exam_answers.tenant_id': tenantId
+      })
+      .select('exam_answers.*');
+
+    const totalResponses = responses.length;
+    const correctResponses = responses.filter(r => r.is_correct).length;
+    const totalTimeSpent = responses.reduce((sum, r) => sum + (r.time_spent_seconds || 0), 0);
+
+    return {
+      question_id: questionId,
+      times_used: parseInt(usage[0].times_used),
+      total_responses: totalResponses,
+      correct_responses: correctResponses,
+      incorrect_responses: totalResponses - correctResponses,
+      accuracy_rate: totalResponses > 0 ? (correctResponses / totalResponses) * 100 : null,
+      avg_time_seconds: totalResponses > 0 ? totalTimeSpent / totalResponses : null,
+      difficulty_score: totalResponses > 0 ? (correctResponses / totalResponses) : null
+    };
+  }
+
+  /**
+   * Get question bank analytics
+   */
+  async getQuestionBankAnalytics(tenantId, bankId) {
+    const bank = await this.db('question_banks')
+      .where({ bank_id: bankId, tenant_id: tenantId })
+      .first();
+
+    if (!bank) {
+      throw new Error('Question bank not found');
+    }
+
+    const questions = await this.db('questions')
+      .where({ bank_id: bankId, tenant_id: tenantId });
+
+    // Get analytics for each question
+    const questionAnalytics = await Promise.all(
+      questions.map(q => this.getQuestionAnalytics(tenantId, q.question_id))
+    );
+
+    const totalUsage = questionAnalytics.reduce((sum, qa) => sum + qa.times_used, 0);
+    const avgAccuracy = questionAnalytics
+      .filter(qa => qa.accuracy_rate !== null)
+      .reduce((sum, qa, _, arr) => sum + qa.accuracy_rate / arr.length, 0);
+
+    return {
+      bank_id: bankId,
+      name: bank.name,
+      version: bank.version,
+      total_questions: questions.length,
+      total_usage: totalUsage,
+      avg_accuracy_rate: avgAccuracy || null,
+      questions: questionAnalytics
+    };
+  }
+
+  /**
+   * Export question bank (for sharing between institutions)
+   */
+  async exportQuestionBank(tenantId, bankId) {
+    const bankData = await this.getQuestionBank(tenantId, bankId);
+
+    // Remove tenant-specific and internal IDs
+    const exportData = {
+      name: bankData.name,
+      subject: bankData.subject,
+      description: bankData.description,
+      version: bankData.version,
+      exported_at: new Date().toISOString(),
+      questions: bankData.questions.map(q => ({
+        question_type: q.question_type,
+        question_text: q.question_text,
+        options: q.options,
+        correct_answer: q.correct_answer,
+        points: q.points,
+        difficulty: q.difficulty,
+        tags: q.tags
+      }))
+    };
+
+    return exportData;
+  }
+
+  /**
+   * Import question bank (from another institution)
+   */
+  async importQuestionBank(tenantId, importData, importedBy) {
+    // Create new bank
+    const bankId = uuidv4();
+
+    const bank = await this.db('question_banks').insert({
+      bank_id: bankId,
+      tenant_id: tenantId,
+      name: importData.name,
+      subject: importData.subject,
+      description: importData.description,
+      version: 1,
+      status: 'draft',
+      created_by: importedBy,
+      created_at: new Date()
+    }).returning('*');
+
+    // Import questions
+    for (const questionData of importData.questions) {
+      await this.addQuestionToBank(tenantId, bankId, {
+        questionType: questionData.question_type,
+        questionText: questionData.question_text,
+        options: questionData.options,
+        correctAnswer: questionData.correct_answer,
+        points: questionData.points,
+        difficulty: questionData.difficulty,
+        tags: questionData.tags
+      }, importedBy);
+    }
+
+    return bank[0];
+  }
+
+  /**
+   * Select random questions from a question bank
+   */
+  async selectRandomQuestions(tenantId, bankId, count, filters = {}) {
+    let query = this.db('questions')
+      .where({ bank_id: bankId, tenant_id: tenantId });
+
+    if (filters.difficulty) {
+      query = query.where({ difficulty: filters.difficulty });
+    }
+
+    if (filters.tags && filters.tags.length > 0) {
+      // Filter by tags (questions must have at least one matching tag)
+      query = query.where(function() {
+        filters.tags.forEach(tag => {
+          this.orWhereRaw('tags::jsonb @> ?', [JSON.stringify([tag])]);
+        });
+      });
+    }
+
+    const questions = await query;
+
+    // Shuffle and select random questions
+    const shuffled = this.shuffleArray(questions, Date.now());
+    const selected = shuffled.slice(0, Math.min(count, shuffled.length));
+
+    return selected.map(q => ({
+      ...q,
+      options: q.options ? JSON.parse(q.options) : null,
+      tags: q.tags ? JSON.parse(q.tags) : null
+    }));
+  }
+
+  /**
+   * Delete a question from a bank (only if bank is in draft status)
+   */
+  async deleteQuestion(tenantId, questionId, deletedBy) {
+    const question = await this.db('questions')
+      .where({ question_id: questionId, tenant_id: tenantId })
+      .first();
+
+    if (!question) {
+      throw new Error('Question not found');
+    }
+
+    // Check if bank is published
+    const bank = await this.db('question_banks')
+      .where({ bank_id: question.bank_id, tenant_id: tenantId })
+      .first();
+
+    if (bank.status === 'published') {
+      throw new Error('Cannot delete questions from a published bank');
+    }
+
+    await this.db('questions')
+      .where({ question_id: questionId })
+      .delete();
+
+    // Create audit entry
+    await this.db('audit_logs').insert({
+      audit_id: uuidv4(),
+      tenant_id: tenantId,
+      action: 'question_deleted',
+      entity_type: 'question',
+      entity_id: questionId,
+      user_id: deletedBy,
+      changes: JSON.stringify({
+        question_id: questionId,
+        bank_id: question.bank_id
+      }),
+      timestamp: new Date()
+    });
+
+    return { success: true };
+  }
+
+  /**
+   * Archive a question bank
+   */
+  async archiveQuestionBank(tenantId, bankId, archivedBy) {
+    const bank = await this.db('question_banks')
+      .where({ bank_id: bankId, tenant_id: tenantId })
+      .first();
+
+    if (!bank) {
+      throw new Error('Question bank not found');
+    }
+
+    await this.db('question_banks')
+      .where({ bank_id: bankId })
+      .update({
+        status: 'archived',
+        archived_by: archivedBy,
+        archived_at: new Date()
+      });
+
+    return { success: true };
+  }
 }
 
 module.exports = AssessmentService;

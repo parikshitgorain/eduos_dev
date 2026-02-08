@@ -672,7 +672,7 @@ Each task is considered complete when:
     - Original grade preserved in audit history
     - Notification: student notified of appeal decision
 
-- [ ] 5.4.4 Build versioned question banks
+- [x] 5.4.4 Build versioned question banks
   - **Definition of Done:**
     - Question versioning: track changes to questions
     - Question metadata: difficulty, topic, usage count

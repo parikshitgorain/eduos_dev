@@ -650,5 +650,436 @@ router.get('/appeals/pending/:role', async (req, res) => {
   }
 });
 
+// ============================================================================
+// VERSIONED QUESTION BANKS ROUTES (Task 5.4.4)
+// ============================================================================
+
+/**
+ * POST /api/v1/assessments/question-banks
+ * Create a new question bank
+ */
+router.post('/question-banks', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { name, subject, description } = req.body;
+
+    if (!name || !subject) {
+      return res.status(400).json({ 
+        error: 'Missing required fields',
+        required: ['name', 'subject']
+      });
+    }
+
+    const bank = await assessmentService.createQuestionBank(
+      tenantId,
+      { name, subject, description },
+      userId
+    );
+
+    res.status(201).json({
+      success: true,
+      bank
+    });
+  } catch (error) {
+    console.error('Error creating question bank:', error);
+    res.status(500).json({
+      error: 'Failed to create question bank',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/question-banks
+ * Get all question banks
+ */
+router.get('/question-banks', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { subject, status } = req.query;
+
+    const banks = await assessmentService.getQuestionBanks(tenantId, {
+      subject,
+      status
+    });
+
+    res.status(200).json({
+      success: true,
+      banks,
+      count: banks.length
+    });
+  } catch (error) {
+    console.error('Error getting question banks:', error);
+    res.status(500).json({
+      error: 'Failed to get question banks',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/question-banks/:bankId
+ * Get a specific question bank with all questions
+ */
+router.get('/question-banks/:bankId', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { bankId } = req.params;
+
+    const bank = await assessmentService.getQuestionBank(tenantId, bankId);
+
+    res.status(200).json({
+      success: true,
+      bank
+    });
+  } catch (error) {
+    console.error('Error getting question bank:', error);
+    res.status(500).json({
+      error: 'Failed to get question bank',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/question-banks/:bankId/questions
+ * Add a question to a question bank
+ */
+router.post('/question-banks/:bankId/questions', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { bankId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { questionType, questionText, options, correctAnswer, points, difficulty, tags } = req.body;
+
+    if (!questionType || !questionText) {
+      return res.status(400).json({ 
+        error: 'Missing required fields',
+        required: ['questionType', 'questionText']
+      });
+    }
+
+    const question = await assessmentService.addQuestionToBank(
+      tenantId,
+      bankId,
+      { questionType, questionText, options, correctAnswer, points, difficulty, tags },
+      userId
+    );
+
+    res.status(201).json({
+      success: true,
+      question
+    });
+  } catch (error) {
+    console.error('Error adding question:', error);
+    res.status(500).json({
+      error: 'Failed to add question',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * PUT /api/v1/assessments/questions/:questionId
+ * Update a question
+ */
+router.put('/questions/:questionId', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { questionId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const question = await assessmentService.updateQuestion(
+      tenantId,
+      questionId,
+      req.body,
+      userId
+    );
+
+    res.status(200).json({
+      success: true,
+      question
+    });
+  } catch (error) {
+    console.error('Error updating question:', error);
+    res.status(500).json({
+      error: 'Failed to update question',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * DELETE /api/v1/assessments/questions/:questionId
+ * Delete a question
+ */
+router.delete('/questions/:questionId', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { questionId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const result = await assessmentService.deleteQuestion(tenantId, questionId, userId);
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error('Error deleting question:', error);
+    res.status(500).json({
+      error: 'Failed to delete question',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/question-banks/:bankId/publish
+ * Publish a question bank
+ */
+router.post('/question-banks/:bankId/publish', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { bankId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const bank = await assessmentService.publishQuestionBank(tenantId, bankId, userId);
+
+    res.status(200).json({
+      success: true,
+      bank
+    });
+  } catch (error) {
+    console.error('Error publishing question bank:', error);
+    res.status(500).json({
+      error: 'Failed to publish question bank',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/question-banks/:bankId/version
+ * Create a new version of a question bank
+ */
+router.post('/question-banks/:bankId/version', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { bankId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const newBank = await assessmentService.createBankVersion(tenantId, bankId, userId);
+
+    res.status(201).json({
+      success: true,
+      bank: newBank
+    });
+  } catch (error) {
+    console.error('Error creating bank version:', error);
+    res.status(500).json({
+      error: 'Failed to create bank version',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/questions/:questionId/analytics
+ * Get question usage analytics
+ */
+router.get('/questions/:questionId/analytics', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { questionId } = req.params;
+
+    const analytics = await assessmentService.getQuestionAnalytics(tenantId, questionId);
+
+    res.status(200).json({
+      success: true,
+      analytics
+    });
+  } catch (error) {
+    console.error('Error getting question analytics:', error);
+    res.status(500).json({
+      error: 'Failed to get question analytics',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/question-banks/:bankId/analytics
+ * Get question bank analytics
+ */
+router.get('/question-banks/:bankId/analytics', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { bankId } = req.params;
+
+    const analytics = await assessmentService.getQuestionBankAnalytics(tenantId, bankId);
+
+    res.status(200).json({
+      success: true,
+      analytics
+    });
+  } catch (error) {
+    console.error('Error getting question bank analytics:', error);
+    res.status(500).json({
+      error: 'Failed to get question bank analytics',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/assessments/question-banks/:bankId/export
+ * Export question bank
+ */
+router.get('/question-banks/:bankId/export', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { bankId } = req.params;
+
+    const exportData = await assessmentService.exportQuestionBank(tenantId, bankId);
+
+    res.status(200).json({
+      success: true,
+      data: exportData
+    });
+  } catch (error) {
+    console.error('Error exporting question bank:', error);
+    res.status(500).json({
+      error: 'Failed to export question bank',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/question-banks/import
+ * Import question bank
+ */
+router.post('/question-banks/import', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { data } = req.body;
+
+    if (!data || !data.name || !data.questions) {
+      return res.status(400).json({ 
+        error: 'Invalid import data',
+        required: ['data.name', 'data.questions']
+      });
+    }
+
+    const bank = await assessmentService.importQuestionBank(tenantId, data, userId);
+
+    res.status(201).json({
+      success: true,
+      bank
+    });
+  } catch (error) {
+    console.error('Error importing question bank:', error);
+    res.status(500).json({
+      error: 'Failed to import question bank',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/question-banks/:bankId/random
+ * Select random questions from a question bank
+ */
+router.post('/question-banks/:bankId/random', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { bankId } = req.params;
+    const { count, difficulty, tags } = req.body;
+
+    if (!count || count < 1) {
+      return res.status(400).json({ 
+        error: 'Invalid count',
+        message: 'Count must be a positive integer'
+      });
+    }
+
+    const questions = await assessmentService.selectRandomQuestions(
+      tenantId,
+      bankId,
+      count,
+      { difficulty, tags }
+    );
+
+    res.status(200).json({
+      success: true,
+      questions,
+      count: questions.length
+    });
+  } catch (error) {
+    console.error('Error selecting random questions:', error);
+    res.status(500).json({
+      error: 'Failed to select random questions',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/v1/assessments/question-banks/:bankId/archive
+ * Archive a question bank
+ */
+router.post('/question-banks/:bankId/archive', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { bankId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const result = await assessmentService.archiveQuestionBank(tenantId, bankId, userId);
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error('Error archiving question bank:', error);
+    res.status(500).json({
+      error: 'Failed to archive question bank',
+      message: error.message
+    });
+  }
+});
+
 module.exports = router;
 module.exports.initializeService = initializeService;
