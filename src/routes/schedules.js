@@ -610,4 +610,114 @@ router.post('/proposals/:proposal_id/reject', async (req, res) => {
   }
 });
 
+/**
+ * POST /api/v1/schedules/notify
+ * Manually trigger notifications for schedule changes
+ * Task 5.2.3: Schedule change propagation system
+ */
+router.post('/notify', async (req, res) => {
+  try {
+    const {
+      schedule_changes,
+      channels = ['email', 'in_app'],
+      reason = 'Schedule update'
+    } = req.body;
+
+    const tenant_id = req.user.tenant_id;
+
+    // Validate input
+    if (!schedule_changes || !Array.isArray(schedule_changes) || schedule_changes.length === 0) {
+      return res.status(400).json({
+        error: 'schedule_changes array is required and must not be empty'
+      });
+    }
+
+    // Send notifications
+    const result = await schedulingService.notifyScheduleChanges(
+      schedule_changes,
+      tenant_id,
+      { channels, reason }
+    );
+
+    res.status(200).json({
+      message: 'Schedule change notifications sent successfully',
+      ...result
+    });
+
+  } catch (error) {
+    console.error('Error sending schedule notifications:', error);
+    res.status(500).json({
+      error: 'Failed to send schedule notifications',
+      details: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/schedules/notifications/history
+ * Get notification history for the current user
+ */
+router.get('/notifications/history', async (req, res) => {
+  try {
+    const user_id = req.user.user_id;
+    const tenant_id = req.user.tenant_id;
+    const { status, channel, limit, offset } = req.query;
+
+    const history = await schedulingService.getNotificationHistory(
+      user_id,
+      tenant_id,
+      {
+        status,
+        channel,
+        limit: limit ? parseInt(limit) : 50,
+        offset: offset ? parseInt(offset) : 0
+      }
+    );
+
+    res.status(200).json({
+      notifications: history,
+      total: history.length
+    });
+
+  } catch (error) {
+    console.error('Error fetching notification history:', error);
+    res.status(500).json({
+      error: 'Failed to fetch notification history',
+      details: error.message
+    });
+  }
+});
+
+/**
+ * GET /api/v1/schedules/notifications/:notification_id
+ * Get notification status
+ */
+router.get('/notifications/:notification_id', async (req, res) => {
+  try {
+    const { notification_id } = req.params;
+    const tenant_id = req.user.tenant_id;
+
+    const notification = await schedulingService.getNotificationStatus(
+      notification_id,
+      tenant_id
+    );
+
+    res.status(200).json(notification);
+
+  } catch (error) {
+    console.error('Error fetching notification status:', error);
+    
+    if (error.message === 'Notification not found') {
+      return res.status(404).json({
+        error: 'Notification not found'
+      });
+    }
+
+    res.status(500).json({
+      error: 'Failed to fetch notification status',
+      details: error.message
+    });
+  }
+});
+
 module.exports = router;

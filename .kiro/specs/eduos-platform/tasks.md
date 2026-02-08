@@ -596,7 +596,7 @@ Each task is considered complete when:
     - Scoring: each option scored on optimization criteria
     - Admin must explicitly publish one option (no auto-publish)
 
-- [ ] 5.2.3 Create schedule change propagation system
+- [x] 5.2.3 Create schedule change propagation system
   - **Definition of Done:**
     - Change detection: identify affected stakeholders
     - Notification: email/SMS to teachers, students, parents

@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const scheduleNotificationService = require('./scheduleNotificationService');
 
 /**
  * Scheduling Service
@@ -823,6 +824,39 @@ class SchedulingService {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Notify stakeholders about schedule changes
+   * Task 5.2.3: Schedule change propagation system
+   * @param {Array} scheduleChanges - Array of schedule change objects
+   * @param {string} tenant_id - Tenant ID
+   * @param {Object} options - Notification options
+   * @returns {Promise<Object>} Notification results
+   */
+  async notifyScheduleChanges(scheduleChanges, tenant_id, options = {}) {
+    return scheduleNotificationService.notifyScheduleChanges(scheduleChanges, tenant_id, options);
+  }
+
+  /**
+   * Get notification history for schedule changes
+   * @param {string} user_id - User ID
+   * @param {string} tenant_id - Tenant ID
+   * @param {Object} filters - Filter options
+   * @returns {Promise<Array>} Notification history
+   */
+  async getNotificationHistory(user_id, tenant_id, filters = {}) {
+    return scheduleNotificationService.getNotificationHistory(user_id, tenant_id, filters);
+  }
+
+  /**
+   * Get notification status
+   * @param {string} notification_id - Notification ID
+   * @param {string} tenant_id - Tenant ID
+   * @returns {Promise<Object>} Notification status
+   */
+  async getNotificationStatus(notification_id, tenant_id) {
+    return scheduleNotificationService.getNotificationStatus(notification_id, tenant_id);
   }
 }
 
