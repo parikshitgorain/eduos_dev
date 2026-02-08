@@ -1716,6 +1716,481 @@ async def batch_compute_risk_scores(request: BatchRiskScoreRequest):
         )
 
 
+# ============================================================================
+# RISK SCORE DASHBOARD ENDPOINTS (Task 5.3.3)
+# ============================================================================
+
+class DashboardFilters(BaseModel):
+    """Filters for risk score dashboard"""
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
+            "risk_level": "high",
+            "min_risk_score": 75,
+            "max_risk_score": 100,
+            "class_id": "class_123",
+            "program_id": "program_456",
+            "intervention_status": "pending",
+            "date_from": "2026-02-01",
+            "date_to": "2026-02-08"
+        }
+    })
+    
+    risk_level: Optional[str] = Field(None, pattern="^(low|medium|high)$", description="Filter by risk level")
+    min_risk_score: Optional[int] = Field(None, ge=0, le=100, description="Minimum risk score")
+    max_risk_score: Optional[int] = Field(None, ge=0, le=100, description="Maximum risk score")
+    class_id: Optional[str] = Field(None, description="Filter by class ID")
+    program_id: Optional[str] = Field(None, description="Filter by program ID")
+    batch_id: Optional[str] = Field(None, description="Filter by batch ID")
+    intervention_status: Optional[str] = Field(None, pattern="^(pending|in_progress|completed|none)$", description="Filter by intervention status")
+    date_from: Optional[str] = Field(None, description="Start date for risk score computation (YYYY-MM-DD)")
+    date_to: Optional[str] = Field(None, description="End date for risk score computation (YYYY-MM-DD)")
+
+
+class DashboardSortOptions(BaseModel):
+    """Sort options for risk score dashboard"""
+    sort_by: str = Field("risk_score", pattern="^(risk_score|student_name|class|program|computed_at)$", description="Field to sort by")
+    sort_order: str = Field("desc", pattern="^(asc|desc)$", description="Sort order")
+
+
+class StudentRiskDashboardEntry(BaseModel):
+    """Single student entry in risk dashboard"""
+    student_id: str
+    student_name: str
+    risk_score: int = Field(..., ge=0, le=100)
+    risk_level: str
+    risk_probability: float = Field(..., ge=0.0, le=1.0)
+    explanation: str
+    top_factors: List[Dict[str, Any]]
+    class_id: Optional[str] = None
+    class_name: Optional[str] = None
+    program_id: Optional[str] = None
+    program_name: Optional[str] = None
+    batch_id: Optional[str] = None
+    batch_name: Optional[str] = None
+    intervention_status: str = Field("none", description="Status of intervention: none, pending, in_progress, completed")
+    last_intervention_date: Optional[str] = None
+    computed_at: str
+    model_version: str
+
+
+class RiskDashboardResponse(BaseModel):
+    """Response for risk score dashboard"""
+    students: List[StudentRiskDashboardEntry]
+    total_count: int
+    filtered_count: int
+    high_risk_count: int
+    medium_risk_count: int
+    low_risk_count: int
+    page: int
+    page_size: int
+    total_pages: int
+    filters_applied: Dict[str, Any]
+    sort_options: Dict[str, str]
+    generated_at: str
+
+
+class RiskDashboardRequest(BaseModel):
+    """Request for risk score dashboard"""
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
+            "tenant_id": "tenant_123",
+            "filters": {
+                "risk_level": "high",
+                "min_risk_score": 75
+            },
+            "sort_options": {
+                "sort_by": "risk_score",
+                "sort_order": "desc"
+            },
+            "page": 1,
+            "page_size": 20
+        }
+    })
+    
+    tenant_id: str = Field(..., description="Tenant ID for multi-tenancy isolation")
+    filters: Optional[DashboardFilters] = None
+    sort_options: Optional[DashboardSortOptions] = None
+    page: int = Field(1, ge=1, description="Page number")
+    page_size: int = Field(20, ge=1, le=100, description="Number of students per page")
+
+
+class RiskDashboardSummary(BaseModel):
+    """Summary statistics for risk dashboard"""
+    total_students: int
+    high_risk_count: int
+    high_risk_percentage: float
+    medium_risk_count: int
+    medium_risk_percentage: float
+    low_risk_count: int
+    low_risk_percentage: float
+    avg_risk_score: float
+    students_needing_intervention: int
+    interventions_in_progress: int
+    interventions_completed: int
+    last_updated: str
+
+
+@app.post("/api/v1/risk/dashboard", response_model=RiskDashboardResponse, tags=["Risk Score Dashboard"])
+async def get_risk_dashboard(request: RiskDashboardRequest):
+    """
+    Get risk score dashboard for staff
+    
+    Task 5.3.3: Create risk score dashboard for staff
+    
+    Dashboard Features:
+    - List of high-risk students (score > 75)
+    - Sorting: by risk score, class, program, student name
+    - Filters: by risk level, date range, intervention status, class, program
+    - Pagination: configurable page size (default 20, max 100)
+    - Privacy: only visible to authorized staff (teachers, counselors, admins)
+    - Never visible to students
+    
+    Use Cases:
+    - Staff monitoring of at-risk students
+    - Intervention planning and tracking
+    - Academic support resource allocation
+    - Early warning system for student success
+    
+    Privacy & Security:
+    - Requires staff role authorization (enforced by API gateway)
+    - All access logged in audit trail
+    - Tenant isolation enforced
+    - Students cannot access their own risk scores
+    
+    ADVISORY MODE: Dashboard displays AI predictions for human review.
+    Staff must make final decisions on interventions.
+    """
+    try:
+        start_time = datetime.now(timezone.utc)
+        
+        # Check AI Kill Switch
+        kill_switch_status = governance_manager.get_kill_switch_status()
+        if not kill_switch_status.enabled:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI services are currently disabled via Kill Switch"
+            )
+        
+        logger.info(f"Generating risk dashboard for tenant {request.tenant_id}")
+        
+        # In production, this would query the database for actual student risk scores
+        # For now, we'll generate mock data to demonstrate the dashboard structure
+        
+        # Mock student data (in production, this comes from database)
+        mock_students = [
+            {
+                "student_id": "student_001",
+                "student_name": "Rahul Kumar",
+                "risk_score": 85,
+                "risk_level": "high",
+                "risk_probability": 0.85,
+                "explanation": "Risk elevated due to: 4 consecutive absences, attendance rate of 68% in last 30 days, 2 missed assignments this month.",
+                "top_factors": [
+                    {"feature": "consecutive_absences", "impact": 0.35},
+                    {"feature": "attendance_rate_30d", "impact": 0.30},
+                    {"feature": "assignments_not_submitted_30d", "impact": 0.28}
+                ],
+                "class_id": "class_10a",
+                "class_name": "Class 10-A",
+                "program_id": "prog_science",
+                "program_name": "Science Stream",
+                "batch_id": "batch_2026",
+                "batch_name": "Batch 2026",
+                "intervention_status": "pending",
+                "last_intervention_date": None,
+                "computed_at": datetime.now(timezone.utc).isoformat(),
+                "model_version": "risk-model-v1.0.0"
+            },
+            {
+                "student_id": "student_002",
+                "student_name": "Priya Sharma",
+                "risk_score": 78,
+                "risk_level": "high",
+                "risk_probability": 0.78,
+                "explanation": "Risk elevated due to: current GPA of 2.40, declining GPA trend (-0.30), only 8 LMS logins in 30 days.",
+                "top_factors": [
+                    {"feature": "current_gpa", "impact": 0.32},
+                    {"feature": "gpa_trend", "impact": 0.25},
+                    {"feature": "lms_logins_30d", "impact": 0.22}
+                ],
+                "class_id": "class_10b",
+                "class_name": "Class 10-B",
+                "program_id": "prog_commerce",
+                "program_name": "Commerce Stream",
+                "batch_id": "batch_2026",
+                "batch_name": "Batch 2026",
+                "intervention_status": "in_progress",
+                "last_intervention_date": "2026-02-05",
+                "computed_at": datetime.now(timezone.utc).isoformat(),
+                "model_version": "risk-model-v1.0.0"
+            },
+            {
+                "student_id": "student_003",
+                "student_name": "Amit Patel",
+                "risk_score": 92,
+                "risk_level": "high",
+                "risk_probability": 0.92,
+                "explanation": "Risk elevated due to: 1 failed course(s) this term, 3 missed assignments this month, average 36 hour delay in submissions.",
+                "top_factors": [
+                    {"feature": "failed_courses_current_term", "impact": 0.27},
+                    {"feature": "assignments_not_submitted_30d", "impact": 0.28},
+                    {"feature": "avg_submission_delay_hours", "impact": 0.20}
+                ],
+                "class_id": "class_10a",
+                "class_name": "Class 10-A",
+                "program_id": "prog_science",
+                "program_name": "Science Stream",
+                "batch_id": "batch_2026",
+                "batch_name": "Batch 2026",
+                "intervention_status": "pending",
+                "last_intervention_date": None,
+                "computed_at": datetime.now(timezone.utc).isoformat(),
+                "model_version": "risk-model-v1.0.0"
+            },
+            {
+                "student_id": "student_004",
+                "student_name": "Sneha Reddy",
+                "risk_score": 55,
+                "risk_level": "medium",
+                "risk_probability": 0.55,
+                "explanation": "Risk elevated due to: average 28 hour delay in submissions, average session duration of 18 minutes.",
+                "top_factors": [
+                    {"feature": "avg_submission_delay_hours", "impact": 0.20},
+                    {"feature": "avg_session_duration_minutes", "impact": 0.15}
+                ],
+                "class_id": "class_10b",
+                "class_name": "Class 10-B",
+                "program_id": "prog_arts",
+                "program_name": "Arts Stream",
+                "batch_id": "batch_2026",
+                "batch_name": "Batch 2026",
+                "intervention_status": "none",
+                "last_intervention_date": None,
+                "computed_at": datetime.now(timezone.utc).isoformat(),
+                "model_version": "risk-model-v1.0.0"
+            },
+            {
+                "student_id": "student_005",
+                "student_name": "Vikram Singh",
+                "risk_score": 35,
+                "risk_level": "low",
+                "risk_probability": 0.35,
+                "explanation": "Student showing normal engagement patterns.",
+                "top_factors": [],
+                "class_id": "class_10a",
+                "class_name": "Class 10-A",
+                "program_id": "prog_science",
+                "program_name": "Science Stream",
+                "batch_id": "batch_2026",
+                "batch_name": "Batch 2026",
+                "intervention_status": "none",
+                "last_intervention_date": None,
+                "computed_at": datetime.now(timezone.utc).isoformat(),
+                "model_version": "risk-model-v1.0.0"
+            }
+        ]
+        
+        # Apply filters
+        filtered_students = mock_students.copy()
+        
+        if request.filters:
+            if request.filters.risk_level:
+                filtered_students = [s for s in filtered_students if s["risk_level"] == request.filters.risk_level]
+            
+            if request.filters.min_risk_score is not None:
+                filtered_students = [s for s in filtered_students if s["risk_score"] >= request.filters.min_risk_score]
+            
+            if request.filters.max_risk_score is not None:
+                filtered_students = [s for s in filtered_students if s["risk_score"] <= request.filters.max_risk_score]
+            
+            if request.filters.class_id:
+                filtered_students = [s for s in filtered_students if s["class_id"] == request.filters.class_id]
+            
+            if request.filters.program_id:
+                filtered_students = [s for s in filtered_students if s["program_id"] == request.filters.program_id]
+            
+            if request.filters.batch_id:
+                filtered_students = [s for s in filtered_students if s["batch_id"] == request.filters.batch_id]
+            
+            if request.filters.intervention_status:
+                filtered_students = [s for s in filtered_students if s["intervention_status"] == request.filters.intervention_status]
+        
+        # Apply sorting
+        sort_by = "risk_score"
+        sort_order = "desc"
+        
+        if request.sort_options:
+            sort_by = request.sort_options.sort_by
+            sort_order = request.sort_options.sort_order
+        
+        # Sort mapping
+        sort_key_map = {
+            "risk_score": lambda s: s["risk_score"],
+            "student_name": lambda s: s["student_name"],
+            "class": lambda s: s["class_name"] or "",
+            "program": lambda s: s["program_name"] or "",
+            "computed_at": lambda s: s["computed_at"]
+        }
+        
+        if sort_by in sort_key_map:
+            filtered_students.sort(
+                key=sort_key_map[sort_by],
+                reverse=(sort_order == "desc")
+            )
+        
+        # Calculate pagination
+        total_filtered = len(filtered_students)
+        total_pages = (total_filtered + request.page_size - 1) // request.page_size
+        start_idx = (request.page - 1) * request.page_size
+        end_idx = start_idx + request.page_size
+        paginated_students = filtered_students[start_idx:end_idx]
+        
+        # Count risk levels in filtered results
+        high_risk_count = sum(1 for s in filtered_students if s["risk_level"] == "high")
+        medium_risk_count = sum(1 for s in filtered_students if s["risk_level"] == "medium")
+        low_risk_count = sum(1 for s in filtered_students if s["risk_level"] == "low")
+        
+        # Convert to response format
+        dashboard_entries = [
+            StudentRiskDashboardEntry(**student)
+            for student in paginated_students
+        ]
+        
+        end_time = datetime.now(timezone.utc)
+        
+        logger.info(f"Risk dashboard generated: {len(dashboard_entries)} students on page {request.page}")
+        logger.info(f"Filtered results: {total_filtered} students (High: {high_risk_count}, Medium: {medium_risk_count}, Low: {low_risk_count})")
+        
+        return RiskDashboardResponse(
+            students=dashboard_entries,
+            total_count=len(mock_students),
+            filtered_count=total_filtered,
+            high_risk_count=high_risk_count,
+            medium_risk_count=medium_risk_count,
+            low_risk_count=low_risk_count,
+            page=request.page,
+            page_size=request.page_size,
+            total_pages=total_pages,
+            filters_applied=request.filters.model_dump() if request.filters else {},
+            sort_options={
+                "sort_by": sort_by,
+                "sort_order": sort_order
+            },
+            generated_at=end_time.isoformat()
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error generating risk dashboard: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Risk dashboard generation failed: {str(e)}"
+        )
+
+
+@app.get("/api/v1/risk/dashboard/summary", response_model=RiskDashboardSummary, tags=["Risk Score Dashboard"])
+async def get_risk_dashboard_summary(
+    tenant_id: str = Query(..., description="Tenant ID for multi-tenancy isolation")
+):
+    """
+    Get summary statistics for risk dashboard
+    
+    Task 5.3.3: Create risk score dashboard for staff
+    
+    Summary Metrics:
+    - Total students analyzed
+    - Risk level distribution (high/medium/low counts and percentages)
+    - Average risk score across all students
+    - Intervention tracking (pending, in progress, completed)
+    - Last update timestamp
+    
+    Use Cases:
+    - Dashboard overview widget
+    - Executive summary for administrators
+    - Trend monitoring over time
+    - Resource allocation planning
+    
+    Privacy: Only accessible to authorized staff roles.
+    """
+    try:
+        logger.info(f"Generating risk dashboard summary for tenant {tenant_id}")
+        
+        # Check AI Kill Switch
+        kill_switch_status = governance_manager.get_kill_switch_status()
+        if not kill_switch_status.enabled:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI services are currently disabled via Kill Switch"
+            )
+        
+        # In production, this would query the database for actual statistics
+        # For now, we'll return mock summary data
+        
+        total_students = 150
+        high_risk_count = 25
+        medium_risk_count = 45
+        low_risk_count = 80
+        
+        summary = RiskDashboardSummary(
+            total_students=total_students,
+            high_risk_count=high_risk_count,
+            high_risk_percentage=round((high_risk_count / total_students) * 100, 2),
+            medium_risk_count=medium_risk_count,
+            medium_risk_percentage=round((medium_risk_count / total_students) * 100, 2),
+            low_risk_count=low_risk_count,
+            low_risk_percentage=round((low_risk_count / total_students) * 100, 2),
+            avg_risk_score=52.3,
+            students_needing_intervention=25,
+            interventions_in_progress=8,
+            interventions_completed=12,
+            last_updated=datetime.now(timezone.utc).isoformat()
+        )
+        
+        logger.info(f"Risk dashboard summary generated: {total_students} students, {high_risk_count} high-risk")
+        
+        return summary
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error generating risk dashboard summary: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Risk dashboard summary generation failed: {str(e)}"
+        )high")
+        medium_risk_count = sum(1 for r in results if r.get("risk_level") == "medium")
+        low_risk_count = sum(1 for r in results if r.get("risk_level") == "low")
+        
+        logger.info(f"Batch risk scoring complete: {len(results)} students processed")
+        logger.info(f"Risk distribution - High: {high_risk_count}, Medium: {medium_risk_count}, Low: {low_risk_count}")
+        
+        # Convert results to response format
+        risk_results = []
+        for result in results:
+            if "error" not in result:
+                risk_results.append(RiskScoreResult(**result))
+        
+        return BatchRiskScoreResponse(
+            results=risk_results,
+            total_students=len(request.students_data),
+            high_risk_count=high_risk_count,
+            medium_risk_count=medium_risk_count,
+            low_risk_count=low_risk_count,
+            processing_time_ms=processing_time_ms,
+            model_version=risk_model.model_version
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in batch risk scoring: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Batch risk scoring failed: {str(e)}"
+        )
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(

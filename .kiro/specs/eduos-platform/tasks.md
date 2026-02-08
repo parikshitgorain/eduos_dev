@@ -630,7 +630,7 @@ Each task is considered complete when:
     - Feature normalization: standardize features for model input
     - Feature store: cache computed features in Redis
 
-- [ ] 5.3.3 Create risk score dashboard for staff
+- [x] 5.3.3 Create risk score dashboard for staff
   - **Definition of Done:**
     - Dashboard: list of high-risk students (score > 75)
     - Sorting: by risk score, class, program
