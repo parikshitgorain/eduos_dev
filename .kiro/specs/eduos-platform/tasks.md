@@ -614,7 +614,7 @@ Each task is considered complete when:
 
 ### 5.3 Predictive Academic Risk Engine
 
-- [ ] 5.3.1 Build risk scoring model
+- [x] 5.3.1 Build risk scoring model
   - **Definition of Done:**
     - Model: XGBoost or Logistic Regression
     - Features: attendance rate, assignment latency, LMS login frequency

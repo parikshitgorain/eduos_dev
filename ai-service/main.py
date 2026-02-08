@@ -33,6 +33,9 @@ from explainability import get_explainability_dashboard
 # Import schedule optimizer
 from schedule_optimizer import optimize_schedule
 
+# Import risk scoring model
+from risk_scoring import get_risk_scoring_model
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -1206,6 +1209,253 @@ async def optimize_schedule_endpoint(request: ScheduleOptimizationRequest):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Schedule optimization failed: {str(e)}"
+        )
+
+
+# ============================================================================
+# RISK SCORING ENDPOINTS (Task 5.3.1)
+# ============================================================================
+
+class StudentRiskData(BaseModel):
+    """Student data for risk scoring"""
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
+            "student_id": "student_123",
+            "attendance_rate_30d": 0.72,
+            "attendance_rate_90d": 0.85,
+            "consecutive_absences": 3,
+            "late_arrivals_30d": 5,
+            "assignments_submitted_on_time_30d": 4,
+            "assignments_submitted_late_30d": 2,
+            "assignments_not_submitted_30d": 1,
+            "avg_submission_delay_hours": 18.5,
+            "lms_logins_30d": 12,
+            "avg_session_duration_minutes": 25,
+            "forum_posts_30d": 2,
+            "video_watch_completion_rate": 0.65,
+            "current_gpa": 2.8,
+            "gpa_trend": -0.3,
+            "failed_courses_current_term": 1
+        }
+    })
+    
+    student_id: str
+    
+    # Attendance features
+    attendance_rate_30d: Optional[float] = Field(None, ge=0.0, le=1.0)
+    attendance_rate_90d: Optional[float] = Field(None, ge=0.0, le=1.0)
+    consecutive_absences: Optional[int] = Field(None, ge=0)
+    late_arrivals_30d: Optional[int] = Field(None, ge=0)
+    
+    # Assignment features
+    assignments_submitted_on_time_30d: Optional[int] = Field(None, ge=0)
+    assignments_submitted_late_30d: Optional[int] = Field(None, ge=0)
+    assignments_not_submitted_30d: Optional[int] = Field(None, ge=0)
+    avg_submission_delay_hours: Optional[float] = Field(None, ge=0.0)
+    
+    # LMS engagement features
+    lms_logins_30d: Optional[int] = Field(None, ge=0)
+    avg_session_duration_minutes: Optional[float] = Field(None, ge=0.0)
+    forum_posts_30d: Optional[int] = Field(None, ge=0)
+    video_watch_completion_rate: Optional[float] = Field(None, ge=0.0, le=1.0)
+    
+    # Academic performance features
+    current_gpa: Optional[float] = Field(None, ge=0.0, le=4.0)
+    gpa_trend: Optional[float] = None
+    failed_courses_current_term: Optional[int] = Field(None, ge=0)
+
+
+class RiskScoreResult(BaseModel):
+    """Risk score result for a student"""
+    student_id: str
+    risk_score: int = Field(..., ge=0, le=100, description="Risk score (0-100)")
+    risk_level: str = Field(..., description="Risk level: low, medium, high")
+    risk_probability: float = Field(..., ge=0.0, le=1.0)
+    explanation: str
+    top_factors: List[Dict[str, Any]]
+    shap_values: Dict[str, float]
+    features_used: Dict[str, float]
+    model_version: str
+    computed_at: str
+
+
+class RiskScoreRequest(BaseModel):
+    """Request for single student risk score"""
+    student_data: StudentRiskData
+
+
+class BatchRiskScoreRequest(BaseModel):
+    """Request for batch risk scoring"""
+    students_data: List[StudentRiskData]
+    
+    @field_validator('students_data')
+    @classmethod
+    def validate_students_count(cls, v):
+        if len(v) > 1000:
+            raise ValueError('Maximum 1000 students per batch')
+        if len(v) == 0:
+            raise ValueError('At least one student is required')
+        return v
+
+
+class BatchRiskScoreResponse(BaseModel):
+    """Response for batch risk scoring"""
+    results: List[RiskScoreResult]
+    total_students: int
+    high_risk_count: int
+    medium_risk_count: int
+    low_risk_count: int
+    processing_time_ms: float
+    model_version: str
+
+
+@app.post("/api/v1/risk/compute", response_model=RiskScoreResult, tags=["Risk Scoring"])
+async def compute_risk_score(request: RiskScoreRequest):
+    """
+    Compute academic risk score for a single student
+    
+    Task 5.3.1: Build risk scoring model
+    
+    Features:
+    - XGBoost-based predictive model
+    - Risk score (0-100): 0=low risk, 100=high risk
+    - Natural language explanation
+    - SHAP values for explainability
+    
+    Model considers:
+    - Attendance patterns (30-day and 90-day trends)
+    - Assignment submission behavior
+    - LMS engagement metrics
+    - Academic performance trends
+    
+    Privacy:
+    - Risk scores visible ONLY to authorized staff (Teachers, Counselors, Admins)
+    - Students NEVER see their own risk scores
+    - All access is logged in audit trail
+    
+    ADVISORY MODE: Results require human review before intervention.
+    """
+    try:
+        start_time = datetime.now(timezone.utc)
+        
+        # Check AI Kill Switch
+        kill_switch_status = governance_manager.get_kill_switch_status()
+        if not kill_switch_status.enabled:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI services are currently disabled via Kill Switch"
+            )
+        
+        # Get risk scoring model
+        risk_model = get_risk_scoring_model()
+        
+        # Convert Pydantic model to dict
+        student_data = request.student_data.model_dump()
+        
+        # Compute risk score
+        result = risk_model.compute_risk_score(student_data)
+        
+        end_time = datetime.now(timezone.utc)
+        processing_time_ms = (end_time - start_time).total_seconds() * 1000
+        
+        logger.info(f"Computed risk score for student {result['student_id']}: {result['risk_score']} ({result['risk_level']})")
+        
+        return RiskScoreResult(**result)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error computing risk score: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Risk score computation failed: {str(e)}"
+        )
+
+
+@app.post("/api/v1/risk/batch-compute", response_model=BatchRiskScoreResponse, tags=["Risk Scoring"])
+async def batch_compute_risk_scores(request: BatchRiskScoreRequest):
+    """
+    Compute risk scores for multiple students (nightly batch processing)
+    
+    Task 5.3.1: Build risk scoring model
+    
+    Nightly Batch Inference:
+    - Runs every night at 2:00 AM
+    - Processes all active students
+    - Updates risk scores in database
+    - Generates alerts for high-risk students (score > 75)
+    
+    Batch Processing:
+    - Maximum 1000 students per request
+    - Parallel processing for efficiency
+    - Error handling: continues processing if individual student fails
+    
+    Output:
+    - Risk scores for all students
+    - Summary statistics (high/medium/low risk counts)
+    - Processing time metrics
+    
+    Use Case:
+    - Scheduled nightly batch job
+    - Bulk risk assessment after data updates
+    - Periodic risk monitoring
+    """
+    try:
+        start_time = datetime.now(timezone.utc)
+        
+        # Check AI Kill Switch
+        kill_switch_status = governance_manager.get_kill_switch_status()
+        if not kill_switch_status.enabled:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI services are currently disabled via Kill Switch"
+            )
+        
+        logger.info(f"Starting batch risk scoring for {len(request.students_data)} students")
+        
+        # Get risk scoring model
+        risk_model = get_risk_scoring_model()
+        
+        # Convert Pydantic models to dicts
+        students_data = [student.model_dump() for student in request.students_data]
+        
+        # Batch compute risk scores
+        results = risk_model.batch_compute_risk_scores(students_data)
+        
+        end_time = datetime.now(timezone.utc)
+        processing_time_ms = (end_time - start_time).total_seconds() * 1000
+        
+        # Count risk levels
+        high_risk_count = sum(1 for r in results if r.get("risk_level") == "high")
+        medium_risk_count = sum(1 for r in results if r.get("risk_level") == "medium")
+        low_risk_count = sum(1 for r in results if r.get("risk_level") == "low")
+        
+        logger.info(f"Batch risk scoring complete: {len(results)} students processed")
+        logger.info(f"Risk distribution - High: {high_risk_count}, Medium: {medium_risk_count}, Low: {low_risk_count}")
+        
+        # Convert results to response format
+        risk_results = []
+        for result in results:
+            if "error" not in result:
+                risk_results.append(RiskScoreResult(**result))
+        
+        return BatchRiskScoreResponse(
+            results=risk_results,
+            total_students=len(request.students_data),
+            high_risk_count=high_risk_count,
+            medium_risk_count=medium_risk_count,
+            low_risk_count=low_risk_count,
+            processing_time_ms=processing_time_ms,
+            model_version=risk_model.model_version
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in batch risk scoring: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Batch risk scoring failed: {str(e)}"
         )
 
 
