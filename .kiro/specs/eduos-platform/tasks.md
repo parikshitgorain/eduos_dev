@@ -724,7 +724,7 @@ Each task is considered complete when:
     - Drill-down: click event to see details
     - Export: download timeline as PDF
 
-- [ ] 5.6.2 Implement student record portability
+- [x] 5.6.2 Implement student record portability
   - **Definition of Done:**
     - Export format: JSON-LD (standardized)
     - Export includes: enrollments, grades, attendance, certificates
