@@ -1110,6 +1110,236 @@ class NotificationService {
 
     return { success: true };
   }
+
+  /**
+   * Get engagement analytics for notifications
+   * Metrics: delivery rate, open rate, click rate, response rate
+   */
+  async getEngagementAnalytics(tenantId, filters = {}) {
+    const { startDate, endDate, recipientGroup, notificationType } = filters;
+
+    // Build WHERE clause
+    const conditions = ['n.tenant_id = $1'];
+    const params = [tenantId];
+    let paramIndex = 2;
+
+    if (startDate) {
+      conditions.push(`n.created_at >= $${paramIndex}`);
+      params.push(startDate);
+      paramIndex++;
+    }
+
+    if (endDate) {
+      conditions.push(`n.created_at <= $${paramIndex}`);
+      params.push(endDate);
+      paramIndex++;
+    }
+
+    if (notificationType) {
+      conditions.push(`n.notification_type = $${paramIndex}`);
+      params.push(notificationType);
+      paramIndex++;
+    }
+
+    const whereClause = conditions.join(' AND ');
+
+    // Get overall metrics
+    const metricsResult = await query(
+      `SELECT 
+        COUNT(DISTINCT n.notification_id) as total_sent,
+        COUNT(DISTINCT CASE WHEN a.event = 'delivered' THEN n.notification_id END) as total_delivered,
+        COUNT(DISTINCT CASE WHEN a.event = 'opened' THEN n.notification_id END) as total_opened,
+        COUNT(DISTINCT CASE WHEN a.event = 'clicked' THEN n.notification_id END) as total_clicked,
+        COUNT(DISTINCT CASE WHEN a.event = 'responded' THEN n.notification_id END) as total_responded
+       FROM notifications n
+       LEFT JOIN notification_analytics a ON n.notification_id = a.notification_id
+       WHERE ${whereClause}`,
+      params
+    );
+
+    const metrics = metricsResult.rows[0];
+    const totalSent = parseInt(metrics.total_sent) || 0;
+    const totalDelivered = parseInt(metrics.total_delivered) || 0;
+    const totalOpened = parseInt(metrics.total_opened) || 0;
+    const totalClicked = parseInt(metrics.total_clicked) || 0;
+    const totalResponded = parseInt(metrics.total_responded) || 0;
+
+    // Calculate rates
+    const deliveryRate = totalSent > 0 ? (totalDelivered / totalSent) * 100 : 0;
+    const openRate = totalDelivered > 0 ? (totalOpened / totalDelivered) * 100 : 0;
+    const clickRate = totalOpened > 0 ? (totalClicked / totalOpened) * 100 : 0;
+    const responseRate = totalSent > 0 ? (totalResponded / totalSent) * 100 : 0;
+
+    // Get engagement over time (daily breakdown)
+    const timeSeriesResult = await query(
+      `SELECT 
+        DATE(n.created_at) as date,
+        COUNT(DISTINCT n.notification_id) as sent,
+        COUNT(DISTINCT CASE WHEN a.event = 'delivered' THEN n.notification_id END) as delivered,
+        COUNT(DISTINCT CASE WHEN a.event = 'opened' THEN n.notification_id END) as opened,
+        COUNT(DISTINCT CASE WHEN a.event = 'clicked' THEN n.notification_id END) as clicked
+       FROM notifications n
+       LEFT JOIN notification_analytics a ON n.notification_id = a.notification_id
+       WHERE ${whereClause}
+       GROUP BY DATE(n.created_at)
+       ORDER BY DATE(n.created_at) DESC
+       LIMIT 30`,
+      params
+    );
+
+    // Get engagement by channel
+    const channelResult = await query(
+      `SELECT 
+        n.channel,
+        COUNT(DISTINCT n.notification_id) as sent,
+        COUNT(DISTINCT CASE WHEN a.event = 'delivered' THEN n.notification_id END) as delivered,
+        COUNT(DISTINCT CASE WHEN a.event = 'opened' THEN n.notification_id END) as opened
+       FROM notifications n
+       LEFT JOIN notification_analytics a ON n.notification_id = a.notification_id
+       WHERE ${whereClause}
+       GROUP BY n.channel`,
+      params
+    );
+
+    // Get engagement by notification type
+    const typeResult = await query(
+      `SELECT 
+        n.notification_type,
+        COUNT(DISTINCT n.notification_id) as sent,
+        COUNT(DISTINCT CASE WHEN a.event = 'delivered' THEN n.notification_id END) as delivered,
+        COUNT(DISTINCT CASE WHEN a.event = 'opened' THEN n.notification_id END) as opened
+       FROM notifications n
+       LEFT JOIN notification_analytics a ON n.notification_id = a.notification_id
+       WHERE ${whereClause}
+       GROUP BY n.notification_type
+       ORDER BY COUNT(DISTINCT n.notification_id) DESC
+       LIMIT 10`,
+      params
+    );
+
+    return {
+      summary: {
+        total_sent: totalSent,
+        total_delivered: totalDelivered,
+        total_opened: totalOpened,
+        total_clicked: totalClicked,
+        total_responded: totalResponded,
+        delivery_rate: Math.round(deliveryRate * 100) / 100,
+        open_rate: Math.round(openRate * 100) / 100,
+        click_rate: Math.round(clickRate * 100) / 100,
+        response_rate: Math.round(responseRate * 100) / 100
+      },
+      time_series: timeSeriesResult.rows.map(row => ({
+        date: row.date,
+        sent: parseInt(row.sent),
+        delivered: parseInt(row.delivered),
+        opened: parseInt(row.opened),
+        clicked: parseInt(row.clicked),
+        delivery_rate: parseInt(row.sent) > 0 ? Math.round((parseInt(row.delivered) / parseInt(row.sent)) * 10000) / 100 : 0,
+        open_rate: parseInt(row.delivered) > 0 ? Math.round((parseInt(row.opened) / parseInt(row.delivered)) * 10000) / 100 : 0
+      })),
+      by_channel: channelResult.rows.map(row => ({
+        channel: row.channel,
+        sent: parseInt(row.sent),
+        delivered: parseInt(row.delivered),
+        opened: parseInt(row.opened),
+        delivery_rate: parseInt(row.sent) > 0 ? Math.round((parseInt(row.delivered) / parseInt(row.sent)) * 10000) / 100 : 0,
+        open_rate: parseInt(row.delivered) > 0 ? Math.round((parseInt(row.opened) / parseInt(row.delivered)) * 10000) / 100 : 0
+      })),
+      by_type: typeResult.rows.map(row => ({
+        notification_type: row.notification_type,
+        sent: parseInt(row.sent),
+        delivered: parseInt(row.delivered),
+        opened: parseInt(row.opened),
+        delivery_rate: parseInt(row.sent) > 0 ? Math.round((parseInt(row.delivered) / parseInt(row.sent)) * 10000) / 100 : 0,
+        open_rate: parseInt(row.delivered) > 0 ? Math.round((parseInt(row.opened) / parseInt(row.delivered)) * 10000) / 100 : 0
+      }))
+    };
+  }
+
+  /**
+   * Get engagement analytics by recipient group (segmentation)
+   */
+  async getEngagementBySegment(tenantId, segmentType, filters = {}) {
+    const { startDate, endDate } = filters;
+
+    const conditions = ['n.tenant_id = $1'];
+    const params = [tenantId];
+    let paramIndex = 2;
+
+    if (startDate) {
+      conditions.push(`n.created_at >= $${paramIndex}`);
+      params.push(startDate);
+      paramIndex++;
+    }
+
+    if (endDate) {
+      conditions.push(`n.created_at <= $${paramIndex}`);
+      params.push(endDate);
+      paramIndex++;
+    }
+
+    const whereClause = conditions.join(' AND ');
+
+    // Segment by recipient role or other criteria
+    const segmentResult = await query(
+      `SELECT 
+        n.recipient_id as segment,
+        COUNT(DISTINCT n.notification_id) as sent,
+        COUNT(DISTINCT CASE WHEN a.event = 'delivered' THEN n.notification_id END) as delivered,
+        COUNT(DISTINCT CASE WHEN a.event = 'opened' THEN n.notification_id END) as opened,
+        COUNT(DISTINCT CASE WHEN a.event = 'clicked' THEN n.notification_id END) as clicked
+       FROM notifications n
+       LEFT JOIN notification_analytics a ON n.notification_id = a.notification_id
+       WHERE ${whereClause}
+       GROUP BY n.recipient_id
+       ORDER BY COUNT(DISTINCT n.notification_id) DESC
+       LIMIT 20`,
+      params
+    );
+
+    return segmentResult.rows.map(row => ({
+      segment: row.segment,
+      sent: parseInt(row.sent),
+      delivered: parseInt(row.delivered),
+      opened: parseInt(row.opened),
+      clicked: parseInt(row.clicked),
+      delivery_rate: parseInt(row.sent) > 0 ? Math.round((parseInt(row.delivered) / parseInt(row.sent)) * 10000) / 100 : 0,
+      open_rate: parseInt(row.delivered) > 0 ? Math.round((parseInt(row.opened) / parseInt(row.delivered)) * 10000) / 100 : 0,
+      click_rate: parseInt(row.opened) > 0 ? Math.round((parseInt(row.clicked) / parseInt(row.opened)) * 10000) / 100 : 0
+    }));
+  }
+
+  /**
+   * Export analytics as CSV
+   */
+  async exportAnalytics(tenantId, filters = {}) {
+    const analytics = await this.getEngagementAnalytics(tenantId, filters);
+    
+    // Convert to CSV format
+    const csvRows = [];
+    
+    // Header
+    csvRows.push('Metric,Value');
+    
+    // Summary metrics
+    csvRows.push(`Total Sent,${analytics.summary.total_sent}`);
+    csvRows.push(`Total Delivered,${analytics.summary.total_delivered}`);
+    csvRows.push(`Total Opened,${analytics.summary.total_opened}`);
+    csvRows.push(`Total Clicked,${analytics.summary.total_clicked}`);
+    csvRows.push(`Delivery Rate,${analytics.summary.delivery_rate}%`);
+    csvRows.push(`Open Rate,${analytics.summary.open_rate}%`);
+    csvRows.push(`Click Rate,${analytics.summary.click_rate}%`);
+    csvRows.push('');
+    
+    // Time series data
+    csvRows.push('Date,Sent,Delivered,Opened,Clicked,Delivery Rate,Open Rate');
+    analytics.time_series.forEach(row => {
+      csvRows.push(`${row.date},${row.sent},${row.delivered},${row.opened},${row.clicked},${row.delivery_rate}%,${row.open_rate}%`);
+    });
+    
+    return csvRows.join('\n');
+  }
 }
 
 module.exports = new NotificationService();

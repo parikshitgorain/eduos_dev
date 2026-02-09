@@ -641,4 +641,100 @@ router.post('/unsubscribe/public', async (req, res) => {
   }
 });
 
+/**
+ * @route   GET /api/v1/notifications/analytics
+ * @desc    Get engagement analytics dashboard
+ * @access  Private (Admin)
+ */
+router.get('/analytics', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { start_date, end_date, notification_type, recipient_group } = req.query;
+
+    const filters = {};
+    if (start_date) filters.startDate = start_date;
+    if (end_date) filters.endDate = end_date;
+    if (notification_type) filters.notificationType = notification_type;
+    if (recipient_group) filters.recipientGroup = recipient_group;
+
+    const analytics = await notificationService.getEngagementAnalytics(tenantId, filters);
+
+    res.json({
+      success: true,
+      data: analytics
+    });
+  } catch (error) {
+    console.error('Error getting analytics:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * @route   GET /api/v1/notifications/analytics/segment
+ * @desc    Get engagement analytics by recipient segment
+ * @access  Private (Admin)
+ */
+router.get('/analytics/segment', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { segment_type, start_date, end_date } = req.query;
+
+    if (!segment_type) {
+      return res.status(400).json({
+        success: false,
+        error: 'segment_type is required'
+      });
+    }
+
+    const filters = {};
+    if (start_date) filters.startDate = start_date;
+    if (end_date) filters.endDate = end_date;
+
+    const analytics = await notificationService.getEngagementBySegment(tenantId, segment_type, filters);
+
+    res.json({
+      success: true,
+      data: analytics
+    });
+  } catch (error) {
+    console.error('Error getting segment analytics:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * @route   GET /api/v1/notifications/analytics/export
+ * @desc    Export analytics as CSV
+ * @access  Private (Admin)
+ */
+router.get('/analytics/export', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { start_date, end_date, notification_type } = req.query;
+
+    const filters = {};
+    if (start_date) filters.startDate = start_date;
+    if (end_date) filters.endDate = end_date;
+    if (notification_type) filters.notificationType = notification_type;
+
+    const csv = await notificationService.exportAnalytics(tenantId, filters);
+
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename=notification-analytics.csv');
+    res.send(csv);
+  } catch (error) {
+    console.error('Error exporting analytics:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
 module.exports = router;
