@@ -33,7 +33,7 @@ class NotificationService {
     const result = await query(
       `INSERT INTO notification_templates 
        (template_id, tenant_id, name, type, subject, body, variables, version, status, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10)
        RETURNING *`,
       [uuidv4(), tenantId, name, type, subject, body, JSON.stringify(variables || []), version, 'draft', userId]
     );
@@ -58,7 +58,13 @@ class NotificationService {
 
     // If template is published, create new version
     if (template.status === 'published') {
-      const newVersion = template.version + 1;
+      // Get the highest version number for this template name
+      const maxVersionResult = await query(
+        'SELECT MAX(version) as max_version FROM notification_templates WHERE tenant_id = $1 AND name = $2',
+        [tenantId, template.name]
+      );
+      
+      const newVersion = (maxVersionResult.rows[0].max_version || template.version) + 1;
       
       // Archive old version
       await query(
@@ -70,7 +76,7 @@ class NotificationService {
       const result = await query(
         `INSERT INTO notification_templates 
          (template_id, tenant_id, name, type, subject, body, variables, version, status, created_by, parent_template_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)
          RETURNING *`,
         [
           uuidv4(),
@@ -79,7 +85,7 @@ class NotificationService {
           updates.type || template.type,
           updates.subject || template.subject,
           updates.body || template.body,
-          updates.variables ? JSON.stringify(updates.variables) : template.variables,
+          updates.variables ? JSON.stringify(updates.variables) : JSON.stringify(template.variables),
           newVersion,
           'draft',
           userId,
@@ -97,7 +103,7 @@ class NotificationService {
            type = COALESCE($2, type),
            subject = COALESCE($3, subject),
            body = COALESCE($4, body),
-           variables = COALESCE($5, variables),
+           variables = COALESCE($5::jsonb, variables),
            updated_at = CURRENT_TIMESTAMP
        WHERE template_id = $6 AND tenant_id = $7
        RETURNING *`,
@@ -289,7 +295,7 @@ class NotificationService {
     }
 
     const template = result.rows[0];
-    const templateVars = JSON.parse(template.variables || '[]');
+    const templateVars = Array.isArray(template.variables) ? template.variables : (template.variables || []);
     
     // Use sample data or generate defaults
     const previewData = {};
@@ -365,7 +371,7 @@ class NotificationService {
     }
 
     const template = result.rows[0];
-    const templateVars = JSON.parse(template.variables || '[]');
+    const templateVars = Array.isArray(template.variables) ? template.variables : (template.variables || []);
     const sanitizedVars = {};
 
     for (const [key, value] of Object.entries(variables)) {
@@ -694,15 +700,14 @@ class NotificationService {
    * Check if user has opted out
    */
   async isOptedOut(userId, notificationType) {
-    const optOuts = await db('notification_opt_outs')
-      .where({ user_id: userId })
-      .where(function() {
-        this.where({ channel: 'all' })
-          .orWhere({ notification_type: notificationType })
-          .orWhereNull('notification_type');
-      });
+    const result = await query(
+      `SELECT * FROM notification_opt_outs 
+       WHERE user_id = $1 
+       AND (channel = 'all' OR notification_type = $2 OR notification_type IS NULL)`,
+      [userId, notificationType]
+    );
 
-    return optOuts.length > 0;
+    return result.rows.length > 0;
   }
 
   /**
@@ -737,15 +742,17 @@ class NotificationService {
     // Create audit entry
     await query(
       `INSERT INTO audit_logs 
-       (audit_id, tenant_id, user_id, action, resource_type, resource_id, details, ip_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       (audit_id, tenant_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         uuidv4(),
         tenantId,
-        userId,
+        'notification_preference',
         'notification_opt_out',
         'notification_preference',
         optOutId,
+        'user',
+        userId,
         JSON.stringify({ channel, notification_type: notificationType, reason }),
         null
       ]
@@ -782,15 +789,17 @@ class NotificationService {
     // Create audit entry
     await query(
       `INSERT INTO audit_logs 
-       (audit_id, tenant_id, user_id, action, resource_type, resource_id, details, ip_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       (audit_id, tenant_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         uuidv4(),
         tenantId,
-        userId,
+        'notification_preference',
         'notification_opt_in',
         'notification_preference',
         uuidv4(),
+        'user',
+        userId,
         JSON.stringify({ channel, notification_type: notificationType }),
         null
       ]
@@ -938,15 +947,17 @@ class NotificationService {
     // Create audit entry
     await query(
       `INSERT INTO audit_logs 
-       (audit_id, tenant_id, user_id, action, resource_type, resource_id, details, ip_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       (audit_id, tenant_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         uuidv4(),
         tenantId,
-        userId,
+        'notification_consent',
         consented ? 'consent_granted' : 'consent_revoked',
         'notification_consent',
         consentId,
+        'user',
+        userId,
         JSON.stringify({ notification_type: notificationType, consent_source: consentSource }),
         null
       ]
@@ -998,15 +1009,17 @@ class NotificationService {
     // Create audit entry
     await query(
       `INSERT INTO audit_logs 
-       (audit_id, tenant_id, user_id, action, resource_type, resource_id, details, ip_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       (audit_id, tenant_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         uuidv4(),
         tenantId,
-        userId,
+        'notification_preference',
         'dnd_settings_updated',
         'notification_preference',
         uuidv4(),
+        'user',
+        userId,
         JSON.stringify(dndSettings),
         null
       ]

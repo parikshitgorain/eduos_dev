@@ -152,6 +152,10 @@ app.use('/api/v1', fieldPermissionsRoutes);
 const studentRoutes = require('./routes/students');
 app.use('/api/v1/students', studentRoutes);
 
+// Student timeline routes (require tenant context)
+const studentTimelineRoutes = require('./routes/studentTimeline');
+app.use('/api/v1/students', studentTimelineRoutes);
+
 // Duplicate review queue routes (require tenant context)
 const duplicateReviewQueueRoutes = require('./routes/duplicateReviewQueue');
 app.use('/api/v1/duplicate-review-queue', duplicateReviewQueueRoutes);

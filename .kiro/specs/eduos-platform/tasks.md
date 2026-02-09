@@ -716,7 +716,7 @@ Each task is considered complete when:
 
 ### 5.6 Student Timeline & Academic Continuity
 
-- [ ] 5.6.1 Build chronological timeline UI
+- [x] 5.6.1 Build chronological timeline UI
   - **Definition of Done:**
     - Timeline view: vertical timeline with events
     - Event types: enrollment, assessment, transfer, certificate

@@ -1,5 +1,5 @@
 const notificationService = require('./notificationService');
-const db = require('../config/database');
+const { pool, query } = require('../config/database');
 
 // Integration tests - these test the actual database interactions
 // Run these with a test database
@@ -10,16 +10,37 @@ describe('NotificationService Integration Tests', () => {
   let testTemplateId;
 
   beforeAll(async () => {
-    // Setup test data
-    testTenantId = '00000000-0000-0000-0000-000000000001';
-    testUserId = '00000000-0000-0000-0000-000000000002';
+    // Create test tenant with unique subdomain
+    const uniqueSubdomain = `test-integration-${Date.now()}`;
+    const tenantResult = await query(
+      `INSERT INTO tenants (tenant_id, name, subdomain, tier, status)
+       VALUES (gen_random_uuid(), 'Integration Test Tenant', $1, 'Business', 'active')
+       RETURNING tenant_id`,
+      [uniqueSubdomain]
+    );
+    testTenantId = tenantResult.rows[0].tenant_id;
+
+    // Create test user
+    const userResult = await query(
+      `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, status)
+       VALUES (gen_random_uuid(), $1, 'integration@example.com', 'Integration', 'User', 'active')
+       RETURNING user_id`,
+      [testTenantId]
+    );
+    testUserId = userResult.rows[0].user_id;
   });
 
   afterAll(async () => {
-    // Cleanup
-    if (db.destroy) {
-      await db.destroy();
-    }
+    // Cleanup in correct order
+    await query('DELETE FROM notification_analytics WHERE notification_id IN (SELECT notification_id FROM notifications WHERE tenant_id = $1)', [testTenantId]);
+    await query('DELETE FROM notification_delivery_log WHERE notification_id IN (SELECT notification_id FROM notifications WHERE tenant_id = $1)', [testTenantId]);
+    await query('DELETE FROM notification_opt_outs WHERE tenant_id = $1', [testTenantId]);
+    await query('DELETE FROM notifications WHERE tenant_id = $1', [testTenantId]);
+    await query('DELETE FROM template_approvals WHERE tenant_id = $1', [testTenantId]);
+    await query('DELETE FROM notification_templates WHERE tenant_id = $1', [testTenantId]);
+    await query('DELETE FROM users WHERE tenant_id = $1', [testTenantId]);
+    await query('DELETE FROM tenants WHERE tenant_id = $1', [testTenantId]);
+    await pool.end();
   });
 
   describe('Template Management', () => {
