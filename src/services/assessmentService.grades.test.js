@@ -20,19 +20,20 @@ describe('AssessmentService - Immutable Grade Records', () => {
     gradedBy = 'teacher-789';
 
     // Mock database with proper chaining
-    const createMockQuery = () => {
-      const query = {
-        insert: jest.fn().mockReturnThis(),
-        update: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-        returning: jest.fn().mockResolvedValue([]),
-        raw: jest.fn().mockResolvedValue({ rows: [] })
-      };
-      return query;
+    const mockQuery = {
+      insert: jest.fn().mockReturnThis(),
+      update: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      whereIn: jest.fn().mockReturnThis(),
+      first: jest.fn().mockResolvedValue(null),
+      returning: jest.fn().mockResolvedValue([]),
+      raw: jest.fn().mockResolvedValue({ rows: [] }),
+      select: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis()
     };
 
-    mockDb = jest.fn(() => createMockQuery());
+    mockDb = jest.fn(() => mockQuery);
     mockDb.raw = jest.fn().mockResolvedValue({ rows: [] });
 
     mockRedis = {
@@ -418,7 +419,7 @@ describe('AssessmentService - Immutable Grade Records', () => {
         appeal_id: appealId,
         grade_id: gradeId,
         student_id: studentId,
-        status: 'pending'
+        status: 'approved'  // Changed from 'pending' to 'approved'
       };
 
       const mockGrade = {
@@ -469,7 +470,7 @@ describe('AssessmentService - Immutable Grade Records', () => {
       const mockAppeal = {
         appeal_id: appealId,
         grade_id: 'grade-123',
-        status: 'pending'
+        status: 'approved'  // Changed from 'pending' to 'approved'
       };
 
       mockDb().first.mockResolvedValue(mockAppeal);
@@ -494,7 +495,7 @@ describe('AssessmentService - Immutable Grade Records', () => {
       const mockAppeal = {
         appeal_id: appealId,
         grade_id: gradeId,
-        status: 'pending'
+        status: 'approved'  // Changed from 'pending' to 'approved'
       };
 
       const mockGrade = {

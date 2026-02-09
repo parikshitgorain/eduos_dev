@@ -260,10 +260,11 @@ describe('Assessment Routes - Question Banks', () => {
 
   describe('POST /api/v1/assessments/question-banks/:bankId/publish', () => {
     it('should publish a question bank', async () => {
+      const publishedDate = new Date();
       const mockPublished = {
         bank_id: 'bank-123',
         status: 'published',
-        published_at: new Date()
+        published_at: publishedDate
       };
 
       mockAssessmentService.publishQuestionBank.mockResolvedValue(mockPublished);
@@ -273,7 +274,9 @@ describe('Assessment Routes - Question Banks', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.bank).toEqual(mockPublished);
+      expect(response.body.bank.bank_id).toBe('bank-123');
+      expect(response.body.bank.status).toBe('published');
+      expect(response.body.bank.published_at).toBe(publishedDate.toISOString());
     });
   });
 

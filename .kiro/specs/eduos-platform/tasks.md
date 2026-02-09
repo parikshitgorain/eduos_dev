@@ -682,7 +682,7 @@ Each task is considered complete when:
 
 ### 5.5 Communication & Engagement Platform
 
-- [ ] 5.5.1 Build multi-channel messaging system
+- [x] 5.5.1 Build multi-channel messaging system
   - **Definition of Done:**
     - Channels: Email, SMS, Push Notifications, In-App
     - Message composer: rich text editor with attachments
@@ -690,7 +690,7 @@ Each task is considered complete when:
     - Scheduling: send now or schedule for later
     - Delivery tracking: sent, delivered, read, failed
 
-- [ ] 5.5.2 Create versioned message templates
+- [x] 5.5.2 Create versioned message templates
   - **Definition of Done:**
     - Template types: welcome, reminder, alert, announcement
     - Personalization: variables like {{student_name}}, {{class}}
@@ -698,7 +698,7 @@ Each task is considered complete when:
     - Preview: render template with sample data
     - Approval: templates require admin approval before use
 
-- [ ] 5.5.3 Implement compliance and opt-out management
+- [x] 5.5.3 Implement compliance and opt-out management
   - **Definition of Done:**
     - Opt-out: users can unsubscribe from non-critical messages
     - Do Not Disturb: respect quiet hours (e.g., 10 PM - 8 AM)

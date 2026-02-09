@@ -16,6 +16,19 @@ describe('Assessment Routes - Immutable Grade Records', () => {
   let mockAssessmentService;
 
   beforeEach(() => {
+    // Initialize mock service
+    mockAssessmentService = {
+      createGrade: jest.fn(),
+      finalizeGrade: jest.fn(),
+      verifyGrade: jest.fn(),
+      submitGradeAppeal: jest.fn(),
+      resolveGradeAppeal: jest.fn(),
+      getGradeHistory: jest.fn()
+    };
+
+    // Mock the AssessmentService constructor to return our mock
+    AssessmentService.mockImplementation(() => mockAssessmentService);
+
     // Create Express app
     app = express();
     app.use(express.json());
@@ -27,24 +40,11 @@ describe('Assessment Routes - Immutable Grade Records', () => {
       next();
     });
 
-    // Initialize mock service
-    mockAssessmentService = {
-      createGrade: jest.fn(),
-      finalizeGrade: jest.fn(),
-      verifyGrade: jest.fn(),
-      submitGradeAppeal: jest.fn(),
-      resolveGradeAppeal: jest.fn(),
-      getGradeHistory: jest.fn()
-    };
-
-    // Initialize router with mock service
+    // Initialize router with mock service (this will use the mocked constructor)
     assessmentsRouter.initializeService(
       jest.fn(), // mock db
       jest.fn()  // mock redis
     );
-
-    // Replace the service instance
-    AssessmentService.mockImplementation(() => mockAssessmentService);
 
     app.use('/api/v1/assessments', assessmentsRouter);
   });
@@ -90,13 +90,20 @@ describe('Assessment Routes - Immutable Grade Records', () => {
     });
 
     it('should return 401 if user is not authenticated', async () => {
-      // Remove user from request
-      app.use((req, res, next) => {
-        req.user = null;
+      // Create a new app without authentication
+      const unauthApp = express();
+      unauthApp.use(express.json());
+      
+      // Mock middleware without user
+      unauthApp.use((req, res, next) => {
+        req.tenantId = 'tenant-123';
+        req.user = null; // No authenticated user
         next();
       });
+      
+      unauthApp.use('/api/v1/assessments', assessmentsRouter);
 
-      const response = await request(app)
+      const response = await request(unauthApp)
         .post('/api/v1/assessments/grades')
         .send({
           studentId: 'student-123',

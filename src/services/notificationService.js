@@ -1,0 +1,1115 @@
+const { pool, query, transaction } = require('../config/database');
+const { v4: uuidv4 } = require('uuid');
+
+/**
+ * Notification Service
+ * Handles multi-channel notification delivery with fallback logic
+ */
+
+class NotificationService {
+  constructor() {
+    this.channels = {
+      'push': { priority: 1, provider: 'firebase' },
+      'sms': { priority: 2, provider: 'twilio' },
+      'email': { priority: 3, provider: 'sendgrid' },
+      'in_app': { priority: 4, provider: 'internal' }
+    };
+  }
+
+  /**
+   * Create a notification template
+   */
+  async createTemplate(tenantId, userId, templateData) {
+    const { name, type, subject, body, variables } = templateData;
+
+    // Check if template with same name exists
+    const existing = await query(
+      'SELECT * FROM notification_templates WHERE tenant_id = $1 AND name = $2 AND status = $3',
+      [tenantId, name, 'published']
+    );
+
+    const version = existing.rows.length > 0 ? existing.rows[0].version + 1 : 1;
+
+    const result = await query(
+      `INSERT INTO notification_templates 
+       (template_id, tenant_id, name, type, subject, body, variables, version, status, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [uuidv4(), tenantId, name, type, subject, body, JSON.stringify(variables || []), version, 'draft', userId]
+    );
+
+    return result.rows[0];
+  }
+
+  /**
+   * Update template (creates new version if published)
+   */
+  async updateTemplate(tenantId, templateId, userId, updates) {
+    const existing = await query(
+      'SELECT * FROM notification_templates WHERE template_id = $1 AND tenant_id = $2',
+      [templateId, tenantId]
+    );
+
+    if (existing.rows.length === 0) {
+      throw new Error('Template not found');
+    }
+
+    const template = existing.rows[0];
+
+    // If template is published, create new version
+    if (template.status === 'published') {
+      const newVersion = template.version + 1;
+      
+      // Archive old version
+      await query(
+        'UPDATE notification_templates SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE template_id = $2',
+        ['archived', templateId]
+      );
+
+      // Create new version
+      const result = await query(
+        `INSERT INTO notification_templates 
+         (template_id, tenant_id, name, type, subject, body, variables, version, status, created_by, parent_template_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         RETURNING *`,
+        [
+          uuidv4(),
+          tenantId,
+          updates.name || template.name,
+          updates.type || template.type,
+          updates.subject || template.subject,
+          updates.body || template.body,
+          updates.variables ? JSON.stringify(updates.variables) : template.variables,
+          newVersion,
+          'draft',
+          userId,
+          templateId
+        ]
+      );
+
+      return result.rows[0];
+    }
+
+    // If draft, update in place
+    const result = await query(
+      `UPDATE notification_templates 
+       SET name = COALESCE($1, name),
+           type = COALESCE($2, type),
+           subject = COALESCE($3, subject),
+           body = COALESCE($4, body),
+           variables = COALESCE($5, variables),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE template_id = $6 AND tenant_id = $7
+       RETURNING *`,
+      [
+        updates.name,
+        updates.type,
+        updates.subject,
+        updates.body,
+        updates.variables ? JSON.stringify(updates.variables) : null,
+        templateId,
+        tenantId
+      ]
+    );
+
+    return result.rows[0];
+  }
+
+  /**
+   * Request template approval
+   */
+  async requestApproval(tenantId, templateId, userId) {
+    const template = await query(
+      'SELECT * FROM notification_templates WHERE template_id = $1 AND tenant_id = $2',
+      [templateId, tenantId]
+    );
+
+    if (template.rows.length === 0) {
+      throw new Error('Template not found');
+    }
+
+    if (template.rows[0].status !== 'draft') {
+      throw new Error('Only draft templates can be submitted for approval');
+    }
+
+    const result = await query(
+      'UPDATE notification_templates SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE template_id = $2 RETURNING *',
+      ['pending_approval', templateId]
+    );
+
+    // Create approval request
+    await query(
+      `INSERT INTO template_approvals (approval_id, template_id, tenant_id, requested_by, status)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [uuidv4(), templateId, tenantId, userId, 'pending']
+    );
+
+    return result.rows[0];
+  }
+
+  /**
+   * Approve template
+   */
+  async approveTemplate(tenantId, templateId, userId, comments = null) {
+    const template = await query(
+      'SELECT * FROM notification_templates WHERE template_id = $1 AND tenant_id = $2',
+      [templateId, tenantId]
+    );
+
+    if (template.rows.length === 0) {
+      throw new Error('Template not found');
+    }
+
+    if (template.rows[0].status !== 'pending_approval') {
+      throw new Error('Template is not pending approval');
+    }
+
+    // Update template status
+    const result = await query(
+      'UPDATE notification_templates SET status = $1, published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE template_id = $2 RETURNING *',
+      ['published', templateId]
+    );
+
+    // Update approval record
+    await query(
+      `UPDATE template_approvals 
+       SET status = $1, approved_by = $2, approved_at = CURRENT_TIMESTAMP, comments = $3
+       WHERE template_id = $4 AND status = $5`,
+      ['approved', userId, comments, templateId, 'pending']
+    );
+
+    return result.rows[0];
+  }
+
+  /**
+   * Reject template
+   */
+  async rejectTemplate(tenantId, templateId, userId, reason) {
+    const template = await query(
+      'SELECT * FROM notification_templates WHERE template_id = $1 AND tenant_id = $2',
+      [templateId, tenantId]
+    );
+
+    if (template.rows.length === 0) {
+      throw new Error('Template not found');
+    }
+
+    if (template.rows[0].status !== 'pending_approval') {
+      throw new Error('Template is not pending approval');
+    }
+
+    // Update template status back to draft
+    const result = await query(
+      'UPDATE notification_templates SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE template_id = $2 RETURNING *',
+      ['draft', templateId]
+    );
+
+    // Update approval record
+    await query(
+      `UPDATE template_approvals 
+       SET status = $1, approved_by = $2, approved_at = CURRENT_TIMESTAMP, comments = $3
+       WHERE template_id = $4 AND status = $5`,
+      ['rejected', userId, reason, templateId, 'pending']
+    );
+
+    return result.rows[0];
+  }
+
+  /**
+   * Publish a template (legacy method - now requires approval)
+   */
+  async publishTemplate(tenantId, templateId) {
+    const result = await query(
+      'UPDATE notification_templates SET status = $1, published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE template_id = $2 AND tenant_id = $3 RETURNING *',
+      ['published', templateId, tenantId]
+    );
+
+    return result.rows[0];
+  }
+
+  /**
+   * Get template by ID
+   */
+  async getTemplate(tenantId, templateId) {
+    const result = await query(
+      'SELECT * FROM notification_templates WHERE template_id = $1 AND tenant_id = $2',
+      [templateId, tenantId]
+    );
+    return result.rows[0];
+  }
+
+  /**
+   * List templates
+   */
+  async listTemplates(tenantId, filters = {}) {
+    let sql = 'SELECT * FROM notification_templates WHERE tenant_id = $1';
+    const params = [tenantId];
+    let paramIndex = 2;
+
+    if (filters.status) {
+      sql += ` AND status = $${paramIndex}`;
+      params.push(filters.status);
+      paramIndex++;
+    }
+
+    if (filters.type) {
+      sql += ` AND type = $${paramIndex}`;
+      params.push(filters.type);
+      paramIndex++;
+    }
+
+    sql += ' ORDER BY created_at DESC';
+
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  /**
+   * Get template version history
+   */
+  async getTemplateVersions(tenantId, templateName) {
+    const result = await query(
+      'SELECT * FROM notification_templates WHERE tenant_id = $1 AND name = $2 ORDER BY version DESC',
+      [tenantId, templateName]
+    );
+    return result.rows;
+  }
+
+  /**
+   * Preview template with sample data
+   */
+  async previewTemplate(tenantId, templateId, sampleData = {}) {
+    const result = await query(
+      'SELECT * FROM notification_templates WHERE template_id = $1 AND tenant_id = $2',
+      [templateId, tenantId]
+    );
+
+    if (result.rows.length === 0) {
+      throw new Error('Template not found');
+    }
+
+    const template = result.rows[0];
+    const templateVars = JSON.parse(template.variables || '[]');
+    
+    // Use sample data or generate defaults
+    const previewData = {};
+    for (const varName of templateVars) {
+      previewData[varName] = sampleData[varName] || this.getDefaultSampleValue(varName);
+    }
+
+    // Render with sample data
+    const sanitizedVars = {};
+    for (const [key, value] of Object.entries(previewData)) {
+      if (templateVars.includes(key)) {
+        sanitizedVars[key] = this.sanitizeVariable(value);
+      }
+    }
+
+    let subject = template.subject || '';
+    let body = template.body;
+
+    for (const [key, value] of Object.entries(sanitizedVars)) {
+      const regex = new RegExp(`{{${key}}}`, 'g');
+      subject = subject.replace(regex, value);
+      body = body.replace(regex, value);
+    }
+
+    return {
+      template_id: templateId,
+      template_name: template.name,
+      template_version: template.version,
+      subject,
+      body,
+      sample_data: previewData,
+      variables: templateVars
+    };
+  }
+
+  /**
+   * Get default sample value for a variable
+   */
+  getDefaultSampleValue(varName) {
+    const defaults = {
+      'student_name': 'John Doe',
+      'teacher_name': 'Jane Smith',
+      'course_name': 'Mathematics 101',
+      'class_name': 'Grade 10-A',
+      'assignment_name': 'Algebra Homework',
+      'due_date': '2026-02-15',
+      'grade': 'A',
+      'score': '95',
+      'attendance_rate': '92%',
+      'date': '2026-02-09',
+      'time': '10:00 AM',
+      'amount': '$100.00',
+      'invoice_number': 'INV-2026-02-0001',
+      'event_name': 'Parent-Teacher Meeting',
+      'location': 'Main Auditorium',
+      'message': 'This is a sample message'
+    };
+
+    return defaults[varName] || `[${varName}]`;
+  }
+
+  /**
+   * Render template with variables
+   */
+  async renderTemplate(tenantId, templateId, variables) {
+    const result = await query(
+      'SELECT * FROM notification_templates WHERE template_id = $1 AND tenant_id = $2 AND status = $3',
+      [templateId, tenantId, 'published']
+    );
+
+    if (result.rows.length === 0) {
+      throw new Error('Template not found or not published');
+    }
+
+    const template = result.rows[0];
+    const templateVars = JSON.parse(template.variables || '[]');
+    const sanitizedVars = {};
+
+    for (const [key, value] of Object.entries(variables)) {
+      if (templateVars.includes(key)) {
+        sanitizedVars[key] = this.sanitizeVariable(value);
+      }
+    }
+
+    let subject = template.subject || '';
+    let body = template.body;
+
+    for (const [key, value] of Object.entries(sanitizedVars)) {
+      const regex = new RegExp(`{{${key}}}`, 'g');
+      subject = subject.replace(regex, value);
+      body = body.replace(regex, value);
+    }
+
+    return {
+      subject,
+      body,
+      template_id: templateId,
+      template_version: template.version
+    };
+  }
+
+  /**
+   * Sanitize template variables
+   */
+  sanitizeVariable(value) {
+    if (typeof value === 'string') {
+      // Remove HTML tags
+      value = value.replace(/<[^>]*>/g, '');
+
+      // Escape special characters
+      value = value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#x27;');
+
+      // Limit length
+      if (value.length > 500) {
+        value = value.substring(0, 500) + '...';
+      }
+    }
+
+    return value;
+  }
+
+  /**
+   * Send notification
+   */
+  async sendNotification(tenantId, notificationData) {
+    const {
+      recipient_id,
+      type,
+      priority = 'normal',
+      subject,
+      message,
+      data = {},
+      channels = ['in_app'],
+      scheduled_for = null,
+      created_by = null,
+      template_id = null
+    } = notificationData;
+
+    // Create notification record
+    const notificationId = uuidv4();
+    const result = await query(
+      `INSERT INTO notifications 
+       (notification_id, tenant_id, recipient_id, template_id, type, priority, subject, message, data, channels, scheduled_for, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       RETURNING *`,
+      [
+        notificationId,
+        tenantId,
+        recipient_id,
+        template_id,
+        type,
+        priority,
+        subject,
+        message,
+        JSON.stringify(data),
+        channels,
+        scheduled_for,
+        created_by
+      ]
+    );
+
+    const notification = result.rows[0];
+
+    // If scheduled, don't deliver now
+    if (scheduled_for && new Date(scheduled_for) > new Date()) {
+      return {
+        notification_id: notification.notification_id,
+        status: 'scheduled',
+        scheduled_for
+      };
+    }
+
+    // Deliver immediately
+    const deliveryResult = await this.deliverNotification(notification);
+
+    return {
+      notification_id: notification.notification_id,
+      ...deliveryResult
+    };
+  }
+
+  /**
+   * Deliver notification with fallback logic
+   */
+  async deliverNotification(notification) {
+    const { notification_id, recipient_id, priority, channels, type } = notification;
+
+    // Get user preferences
+    const userResult = await query(
+      'SELECT * FROM users WHERE user_id = $1',
+      [recipient_id]
+    );
+
+    if (userResult.rows.length === 0) {
+      throw new Error('Recipient not found');
+    }
+
+    const user = userResult.rows[0];
+    const preferences = user.notification_preferences || {
+      push: true,
+      sms: true,
+      email: true,
+      in_app: true,
+      do_not_disturb: {
+        enabled: false,
+        start_hour: 22,
+        end_hour: 8
+      }
+    };
+
+    // Check GDPR consent for marketing messages
+    if (this.isMarketingNotification(type)) {
+      const hasConsent = await this.hasConsent(recipient_id, type);
+      if (!hasConsent) {
+        return { status: 'skipped', reason: 'no_consent' };
+      }
+    }
+
+    // Check Do Not Disturb (unless critical)
+    if (priority !== 'critical' && this.isDoNotDisturbActive(preferences.do_not_disturb)) {
+      return { status: 'queued', reason: 'do_not_disturb' };
+    }
+
+    // Check opt-out status
+    if (await this.isOptedOut(recipient_id, type)) {
+      return { status: 'skipped', reason: 'opted_out' };
+    }
+
+    // Determine channel order
+    let channelOrder = channels;
+
+    if (priority === 'critical') {
+      // Critical alerts override user preferences
+      channelOrder = ['push', 'sms', 'email'];
+    } else {
+      // Filter by user preferences
+      channelOrder = channelOrder.filter(ch => preferences[ch]);
+    }
+
+    // Attempt delivery with fallback
+    return await this.deliverWithFallback(notification, channelOrder);
+  }
+
+  /**
+   * Deliver with fallback logic
+   */
+  async deliverWithFallback(notification, channelOrder, attempt = 1) {
+    for (const channel of channelOrder) {
+      try {
+        const result = await this.deliverViaChannel(notification, channel);
+
+        // Log successful delivery
+        await query(
+          `INSERT INTO notification_delivery_log 
+           (log_id, notification_id, channel, attempt, status, provider, provider_response, delivered_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)`,
+          [
+            uuidv4(),
+            notification.notification_id,
+            channel,
+            attempt,
+            'delivered',
+            this.channels[channel].provider,
+            JSON.stringify(result)
+          ]
+        );
+
+        // Track analytics
+        await this.trackEvent(notification.notification_id, 'sent');
+        await this.trackEvent(notification.notification_id, 'delivered');
+
+        return { status: 'delivered', channel };
+
+      } catch (error) {
+        // Log failed delivery
+        await query(
+          `INSERT INTO notification_delivery_log 
+           (log_id, notification_id, channel, attempt, status, provider, error_message)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            uuidv4(),
+            notification.notification_id,
+            channel,
+            attempt,
+            'failed',
+            this.channels[channel].provider,
+            error.message
+          ]
+        );
+
+        // Continue to next channel
+        continue;
+      }
+    }
+
+    // All channels failed
+    return { status: 'failed', attempts: attempt };
+  }
+
+  /**
+   * Deliver via specific channel
+   */
+  async deliverViaChannel(notification, channel) {
+    switch (channel) {
+      case 'push':
+        return await this.sendPushNotification(notification);
+      case 'sms':
+        return await this.sendSMS(notification);
+      case 'email':
+        return await this.sendEmail(notification);
+      case 'in_app':
+        return await this.createInAppNotification(notification);
+      default:
+        throw new Error(`Unknown channel: ${channel}`);
+    }
+  }
+
+  /**
+   * Send push notification (mock implementation)
+   */
+  async sendPushNotification(notification) {
+    // Mock implementation - integrate with Firebase Cloud Messaging
+    return {
+      provider: 'firebase',
+      message_id: uuidv4(),
+      status: 'sent'
+    };
+  }
+
+  /**
+   * Send SMS (mock implementation)
+   */
+  async sendSMS(notification) {
+    // Mock implementation - integrate with Twilio
+    return {
+      provider: 'twilio',
+      message_id: uuidv4(),
+      status: 'sent'
+    };
+  }
+
+  /**
+   * Send email (mock implementation)
+   */
+  async sendEmail(notification) {
+    // Add unsubscribe link for CAN-SPAM compliance
+    let emailBody = notification.message;
+    
+    if (notification.type && notification.recipient_id && notification.tenant_id) {
+      emailBody = this.addUnsubscribeLink(
+        emailBody,
+        notification.recipient_id,
+        notification.type,
+        notification.tenant_id
+      );
+    }
+
+    // Mock implementation - integrate with SendGrid
+    return {
+      provider: 'sendgrid',
+      message_id: uuidv4(),
+      status: 'sent',
+      body: emailBody
+    };
+  }
+
+  /**
+   * Create in-app notification
+   */
+  async createInAppNotification(notification) {
+    // In-app notifications are already stored in the notifications table
+    return {
+      provider: 'internal',
+      notification_id: notification.notification_id,
+      status: 'created'
+    };
+  }
+
+  /**
+   * Check if Do Not Disturb is active
+   */
+  isDoNotDisturbActive(dndSettings) {
+    if (!dndSettings.enabled) return false;
+
+    const now = new Date();
+    const currentHour = now.getHours();
+
+    if (dndSettings.start_hour < dndSettings.end_hour) {
+      return currentHour >= dndSettings.start_hour && currentHour < dndSettings.end_hour;
+    } else {
+      // Overnight DND (e.g., 22:00 - 08:00)
+      return currentHour >= dndSettings.start_hour || currentHour < dndSettings.end_hour;
+    }
+  }
+
+  /**
+   * Check if user has opted out
+   */
+  async isOptedOut(userId, notificationType) {
+    const optOuts = await db('notification_opt_outs')
+      .where({ user_id: userId })
+      .where(function() {
+        this.where({ channel: 'all' })
+          .orWhere({ notification_type: notificationType })
+          .orWhereNull('notification_type');
+      });
+
+    return optOuts.length > 0;
+  }
+
+  /**
+   * Handle opt-out
+   */
+  async handleOptOut(tenantId, userId, channel, notificationType = null, reason = null) {
+    const optOutId = uuidv4();
+    
+    await query(
+      `INSERT INTO notification_opt_outs 
+       (opt_out_id, user_id, tenant_id, channel, notification_type, reason, opted_out_at)
+       VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
+       ON CONFLICT (user_id, channel, COALESCE(notification_type, ''))
+       DO UPDATE SET opted_out_at = CURRENT_TIMESTAMP, reason = EXCLUDED.reason`,
+      [optOutId, userId, tenantId, channel, notificationType, reason]
+    );
+
+    // Update user preferences
+    if (channel !== 'all') {
+      await query(
+        `UPDATE users 
+         SET notification_preferences = jsonb_set(
+           COALESCE(notification_preferences, '{}'::jsonb),
+           '{${channel}}',
+           'false'::jsonb
+         )
+         WHERE user_id = $1`,
+        [userId]
+      );
+    }
+
+    // Create audit entry
+    await query(
+      `INSERT INTO audit_logs 
+       (audit_id, tenant_id, user_id, action, resource_type, resource_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        uuidv4(),
+        tenantId,
+        userId,
+        'notification_opt_out',
+        'notification_preference',
+        optOutId,
+        JSON.stringify({ channel, notification_type: notificationType, reason }),
+        null
+      ]
+    );
+
+    return { success: true, channel, opt_out_id: optOutId };
+  }
+
+  /**
+   * Handle opt-in
+   */
+  async handleOptIn(tenantId, userId, channel, notificationType = null) {
+    await query(
+      `DELETE FROM notification_opt_outs 
+       WHERE user_id = $1 AND tenant_id = $2 AND channel = $3 
+       AND (notification_type = $4 OR ($4 IS NULL AND notification_type IS NULL))`,
+      [userId, tenantId, channel, notificationType]
+    );
+
+    // Update user preferences
+    if (channel !== 'all') {
+      await query(
+        `UPDATE users 
+         SET notification_preferences = jsonb_set(
+           COALESCE(notification_preferences, '{}'::jsonb),
+           '{${channel}}',
+           'true'::jsonb
+         )
+         WHERE user_id = $1`,
+        [userId]
+      );
+    }
+
+    // Create audit entry
+    await query(
+      `INSERT INTO audit_logs 
+       (audit_id, tenant_id, user_id, action, resource_type, resource_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        uuidv4(),
+        tenantId,
+        userId,
+        'notification_opt_in',
+        'notification_preference',
+        uuidv4(),
+        JSON.stringify({ channel, notification_type: notificationType }),
+        null
+      ]
+    );
+
+    return { success: true, channel };
+  }
+
+  /**
+   * Track analytics event
+   */
+  async trackEvent(notificationId, event, metadata = {}) {
+    await query(
+      `INSERT INTO notification_analytics (analytics_id, notification_id, event, metadata, timestamp)
+       VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)`,
+      [uuidv4(), notificationId, event, JSON.stringify(metadata)]
+    );
+  }
+
+  /**
+   * Generate unsubscribe token
+   */
+  generateUnsubscribeToken(userId, notificationType) {
+    const crypto = require('crypto');
+    const secret = process.env.UNSUBSCRIBE_SECRET || 'default-secret-change-in-production';
+    const data = `${userId}:${notificationType}:${secret}`;
+    return crypto.createHash('sha256').update(data).digest('hex');
+  }
+
+  /**
+   * Verify unsubscribe token
+   */
+  verifyUnsubscribeToken(userId, notificationType, token) {
+    const expectedToken = this.generateUnsubscribeToken(userId, notificationType);
+    return token === expectedToken;
+  }
+
+  /**
+   * Add unsubscribe link to email body (CAN-SPAM compliance)
+   */
+  addUnsubscribeLink(emailBody, userId, notificationType, tenantId) {
+    const baseUrl = process.env.APP_URL || 'https://eduos.com';
+    const token = this.generateUnsubscribeToken(userId, notificationType);
+    const unsubscribeUrl = `${baseUrl}/unsubscribe?user=${userId}&type=${notificationType}&token=${token}&tenant=${tenantId}`;
+    
+    const footer = `
+      <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 30px 0;">
+      <div style="font-size: 12px; color: #666; text-align: center; padding: 20px;">
+        <p>
+          If you no longer wish to receive these notifications, you can 
+          <a href="${unsubscribeUrl}" style="color: #0066cc; text-decoration: underline;">unsubscribe here</a>.
+        </p>
+        <p style="margin-top: 10px;">
+          This email was sent to you because you are registered with our educational platform.
+        </p>
+      </div>
+    `;
+    
+    return emailBody + footer;
+  }
+
+  /**
+   * Handle public unsubscribe (no authentication required)
+   */
+  async handlePublicUnsubscribe(userId, notificationType, token, tenantId, reason = null) {
+    // Verify token
+    if (!this.verifyUnsubscribeToken(userId, notificationType, token)) {
+      throw new Error('Invalid unsubscribe token');
+    }
+
+    // Get user to verify tenant
+    const userResult = await query(
+      'SELECT * FROM users WHERE user_id = $1 AND tenant_id = $2',
+      [userId, tenantId]
+    );
+
+    if (userResult.rows.length === 0) {
+      throw new Error('User not found');
+    }
+
+    // Determine channel based on notification type
+    const channel = this.getChannelForNotificationType(notificationType);
+
+    // Handle opt-out
+    return await this.handleOptOut(tenantId, userId, channel, notificationType, reason || 'User unsubscribed via email link');
+  }
+
+  /**
+   * Get channel for notification type
+   */
+  getChannelForNotificationType(notificationType) {
+    // Map notification types to channels
+    const typeChannelMap = {
+      'marketing': 'email',
+      'newsletter': 'email',
+      'promotional': 'email',
+      'alert': 'push',
+      'reminder': 'sms',
+      'announcement': 'email'
+    };
+
+    return typeChannelMap[notificationType] || 'email';
+  }
+
+  /**
+   * Get user opt-out preferences
+   */
+  async getUserOptOutPreferences(tenantId, userId) {
+    const result = await query(
+      `SELECT channel, notification_type, reason, opted_out_at 
+       FROM notification_opt_outs 
+       WHERE user_id = $1 AND tenant_id = $2
+       ORDER BY opted_out_at DESC`,
+      [userId, tenantId]
+    );
+
+    return result.rows;
+  }
+
+  /**
+   * Check if notification type requires consent (GDPR)
+   */
+  isMarketingNotification(notificationType) {
+    const marketingTypes = ['marketing', 'newsletter', 'promotional', 'survey'];
+    return marketingTypes.includes(notificationType);
+  }
+
+  /**
+   * Track consent for marketing messages (GDPR compliance)
+   */
+  async trackConsent(tenantId, userId, notificationType, consented, consentSource = 'user_action') {
+    const consentId = uuidv4();
+    
+    await query(
+      `INSERT INTO notification_consents 
+       (consent_id, tenant_id, user_id, notification_type, consented, consent_source, consent_date)
+       VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
+       ON CONFLICT (user_id, notification_type)
+       DO UPDATE SET consented = EXCLUDED.consented, 
+                     consent_source = EXCLUDED.consent_source,
+                     consent_date = CURRENT_TIMESTAMP`,
+      [consentId, tenantId, userId, notificationType, consented, consentSource]
+    );
+
+    // Create audit entry
+    await query(
+      `INSERT INTO audit_logs 
+       (audit_id, tenant_id, user_id, action, resource_type, resource_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        uuidv4(),
+        tenantId,
+        userId,
+        consented ? 'consent_granted' : 'consent_revoked',
+        'notification_consent',
+        consentId,
+        JSON.stringify({ notification_type: notificationType, consent_source: consentSource }),
+        null
+      ]
+    );
+
+    return { success: true, consent_id: consentId };
+  }
+
+  /**
+   * Check if user has consented to marketing messages
+   */
+  async hasConsent(userId, notificationType) {
+    const result = await query(
+      `SELECT consented FROM notification_consents 
+       WHERE user_id = $1 AND notification_type = $2`,
+      [userId, notificationType]
+    );
+
+    if (result.rows.length === 0) {
+      // No explicit consent recorded - default to false for marketing
+      return !this.isMarketingNotification(notificationType);
+    }
+
+    return result.rows[0].consented;
+  }
+
+  /**
+   * Update Do Not Disturb settings
+   */
+  async updateDoNotDisturb(tenantId, userId, dndSettings) {
+    const { enabled, start_hour, end_hour } = dndSettings;
+
+    // Validate hours
+    if (start_hour < 0 || start_hour > 23 || end_hour < 0 || end_hour > 23) {
+      throw new Error('Invalid hour values. Must be between 0 and 23');
+    }
+
+    await query(
+      `UPDATE users 
+       SET notification_preferences = jsonb_set(
+         COALESCE(notification_preferences, '{}'::jsonb),
+         '{do_not_disturb}',
+         $1::jsonb
+       )
+       WHERE user_id = $2 AND tenant_id = $3`,
+      [JSON.stringify({ enabled, start_hour, end_hour }), userId, tenantId]
+    );
+
+    // Create audit entry
+    await query(
+      `INSERT INTO audit_logs 
+       (audit_id, tenant_id, user_id, action, resource_type, resource_id, details, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        uuidv4(),
+        tenantId,
+        userId,
+        'dnd_settings_updated',
+        'notification_preference',
+        uuidv4(),
+        JSON.stringify(dndSettings),
+        null
+      ]
+    );
+
+    return { success: true, settings: dndSettings };
+  }
+
+  /**
+   * Get user notification preferences
+   */
+  async getUserPreferences(tenantId, userId) {
+    const result = await query(
+      'SELECT notification_preferences FROM users WHERE user_id = $1 AND tenant_id = $2',
+      [userId, tenantId]
+    );
+
+    if (result.rows.length === 0) {
+      throw new Error('User not found');
+    }
+
+    const preferences = result.rows[0].notification_preferences || {
+      push: true,
+      sms: true,
+      email: true,
+      in_app: true,
+      do_not_disturb: {
+        enabled: false,
+        start_hour: 22,
+        end_hour: 8
+      }
+    };
+
+    // Get opt-outs
+    const optOuts = await this.getUserOptOutPreferences(tenantId, userId);
+
+    // Get consents
+    const consents = await query(
+      `SELECT notification_type, consented, consent_date 
+       FROM notification_consents 
+       WHERE user_id = $1
+       ORDER BY consent_date DESC`,
+      [userId]
+    );
+
+    return {
+      preferences,
+      opt_outs: optOuts,
+      consents: consents.rows
+    };
+  }
+
+  /**
+   * Get notification metrics
+   */
+  async getMetrics(tenantId, startDate, endDate) {
+    const result = await query(
+      `SELECT * FROM get_notification_metrics($1, $2, $3)`,
+      [tenantId, startDate, endDate]
+    );
+
+    return result.rows[0];
+  }
+
+  /**
+   * Get user notifications
+   */
+  async getUserNotifications(tenantId, userId, filters = {}) {
+    let sql = 'SELECT * FROM notifications WHERE tenant_id = $1 AND recipient_id = $2';
+    const params = [tenantId, userId];
+    let paramIndex = 3;
+
+    if (filters.type) {
+      sql += ` AND type = $${paramIndex}`;
+      params.push(filters.type);
+      paramIndex++;
+    }
+
+    if (filters.priority) {
+      sql += ` AND priority = $${paramIndex}`;
+      params.push(filters.priority);
+      paramIndex++;
+    }
+
+    const limit = filters.limit || 50;
+    const offset = filters.offset || 0;
+
+    sql += ` ORDER BY created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    params.push(limit, offset);
+
+    const result = await query(sql, params);
+    return result.rows;
+  }
+
+  /**
+   * Mark notification as read
+   */
+  async markAsRead(tenantId, notificationId, userId) {
+    // Track opened event
+    await this.trackEvent(notificationId, 'opened', { user_id: userId });
+
+    return { success: true };
+  }
+}
+
+module.exports = new NotificationService();

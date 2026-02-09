@@ -9,37 +9,28 @@ describe('AssessmentService - Question Banks', () => {
   let assessmentService;
   let mockDb;
   let mockRedis;
+  let mockQuery;
 
   beforeEach(() => {
-    // Create a function that returns the mock query builder
-    mockDb = jest.fn(() => ({
+    // Create a single mock query builder that all calls will use
+    mockQuery = {
       insert: jest.fn().mockReturnThis(),
       update: jest.fn().mockReturnThis(),
       delete: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
-      first: jest.fn(),
-      returning: jest.fn(),
+      whereIn: jest.fn().mockReturnThis(),
+      first: jest.fn().mockResolvedValue(null),
+      returning: jest.fn().mockResolvedValue([]),
       orderBy: jest.fn().mockReturnThis(),
-      count: jest.fn(),
+      count: jest.fn().mockResolvedValue([{ count: '0' }]),
       join: jest.fn().mockReturnThis(),
-      select: jest.fn(),
-      raw: jest.fn()
-    }));
+      select: jest.fn().mockResolvedValue([]),
+      raw: jest.fn().mockResolvedValue({ rows: [] })
+    };
 
-    // Add methods directly to mockDb for chaining
-    Object.assign(mockDb, {
-      insert: jest.fn().mockReturnThis(),
-      update: jest.fn().mockReturnThis(),
-      delete: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      first: jest.fn(),
-      returning: jest.fn(),
-      orderBy: jest.fn().mockReturnThis(),
-      count: jest.fn(),
-      join: jest.fn().mockReturnThis(),
-      select: jest.fn(),
-      raw: jest.fn()
-    });
+    // mockDb returns the same query object for all calls
+    mockDb = jest.fn(() => mockQuery);
+    mockDb.raw = jest.fn().mockResolvedValue({ rows: [] });
 
     mockRedis = {
       get: jest.fn(),
@@ -72,11 +63,11 @@ describe('AssessmentService - Question Banks', () => {
         created_at: new Date()
       };
 
-      mockDb.returning.mockResolvedValue([mockBank]);
+      mockQuery.returning.mockResolvedValue([mockBank]);
 
       const result = await assessmentService.createQuestionBank(tenantId, bankData, createdBy);
 
-      expect(mockDb.insert).toHaveBeenCalledWith(
+      expect(mockQuery.insert).toHaveBeenCalledWith(
         expect.objectContaining({
           tenant_id: tenantId,
           name: bankData.name,
@@ -90,7 +81,7 @@ describe('AssessmentService - Question Banks', () => {
     });
 
     it('should set version to 1 for new banks', async () => {
-      mockDb.returning.mockResolvedValue([{ version: 1 }]);
+      mockQuery.returning.mockResolvedValue([{ version: 1 }]);
 
       const result = await assessmentService.createQuestionBank(
         'tenant-123',
@@ -133,8 +124,8 @@ describe('AssessmentService - Question Banks', () => {
         ...questionData
       };
 
-      mockDb.first.mockResolvedValueOnce(mockBank);
-      mockDb.returning.mockResolvedValue([mockQuestion]);
+      mockQuery.first.mockResolvedValueOnce(mockBank);
+      mockQuery.returning.mockResolvedValue([mockQuestion]);
 
       const result = await assessmentService.addQuestionToBank(
         tenantId,
@@ -143,7 +134,7 @@ describe('AssessmentService - Question Banks', () => {
         createdBy
       );
 
-      expect(mockDb.insert).toHaveBeenCalled();
+      expect(mockQuery.insert).toHaveBeenCalled();
       expect(result).toEqual(mockQuestion);
     });
 
@@ -153,7 +144,7 @@ describe('AssessmentService - Question Banks', () => {
         status: 'published'
       };
 
-      mockDb.first.mockResolvedValue(mockBank);
+      mockQuery.first.mockResolvedValue(mockBank);
 
       await expect(
         assessmentService.addQuestionToBank(
@@ -166,7 +157,7 @@ describe('AssessmentService - Question Banks', () => {
     });
 
     it('should throw error when bank not found', async () => {
-      mockDb.first.mockResolvedValue(null);
+      mockQuery.first.mockResolvedValue(null);
 
       await expect(
         assessmentService.addQuestionToBank(
@@ -198,13 +189,13 @@ describe('AssessmentService - Question Banks', () => {
         published_at: new Date()
       };
 
-      mockDb.first.mockResolvedValue(mockBank);
-      mockDb.count.mockResolvedValue([{ count: '5' }]);
-      mockDb.returning.mockResolvedValue([mockPublishedBank]);
+      mockQuery.first.mockResolvedValue(mockBank);
+      mockQuery.count.mockResolvedValue([{ count: '5' }]);
+      mockQuery.returning.mockResolvedValue([mockPublishedBank]);
 
       const result = await assessmentService.publishQuestionBank(tenantId, bankId, publishedBy);
 
-      expect(mockDb.update).toHaveBeenCalledWith(
+      expect(mockQuery.update).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'published',
           published_by: publishedBy
@@ -219,8 +210,8 @@ describe('AssessmentService - Question Banks', () => {
         status: 'draft'
       };
 
-      mockDb.first.mockResolvedValue(mockBank);
-      mockDb.count.mockResolvedValue([{ count: '0' }]);
+      mockQuery.first.mockResolvedValue(mockBank);
+      mockQuery.count.mockResolvedValue([{ count: '0' }]);
 
       await expect(
         assessmentService.publishQuestionBank('tenant-123', 'bank-123', 'user-123')
@@ -233,7 +224,7 @@ describe('AssessmentService - Question Banks', () => {
         status: 'published'
       };
 
-      mockDb.first.mockResolvedValue(mockBank);
+      mockQuery.first.mockResolvedValue(mockBank);
 
       await expect(
         assessmentService.publishQuestionBank('tenant-123', 'bank-123', 'user-123')
@@ -247,13 +238,13 @@ describe('AssessmentService - Question Banks', () => {
         version: 1
       };
 
-      mockDb.first.mockResolvedValue(mockBank);
-      mockDb.count.mockResolvedValue([{ count: '5' }]);
-      mockDb.returning.mockResolvedValue([{ ...mockBank, status: 'published' }]);
+      mockQuery.first.mockResolvedValue(mockBank);
+      mockQuery.count.mockResolvedValue([{ count: '5' }]);
+      mockQuery.returning.mockResolvedValue([{ ...mockBank, status: 'published' }]);
 
       await assessmentService.publishQuestionBank('tenant-123', 'bank-123', 'user-123');
 
-      expect(mockDb.insert).toHaveBeenCalledWith(
+      expect(mockQuery.insert).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'question_bank_published',
           entity_type: 'question_bank'
@@ -299,10 +290,21 @@ describe('AssessmentService - Question Banks', () => {
         status: 'draft'
       };
 
-      mockDb.first.mockResolvedValue(mockBank);
-      mockDb.where.mockReturnThis();
-      mockDb.orderBy.mockResolvedValue(mockQuestions);
-      mockDb.returning.mockResolvedValue([mockNewBank]);
+      mockQuery.first.mockResolvedValue(mockBank);
+      // For the questions query: db('questions').where({...})
+      // We need a separate mock for this specific query
+      const questionsQuery = {
+        where: jest.fn().mockResolvedValue(mockQuestions),
+        insert: jest.fn().mockReturnThis(),
+        returning: jest.fn().mockResolvedValue([])
+      };
+      mockDb.mockImplementation((table) => {
+        if (table === 'questions') {
+          return questionsQuery;
+        }
+        return mockQuery;
+      });
+      mockQuery.returning.mockResolvedValue([mockNewBank]);
 
       const result = await assessmentService.createBankVersion(tenantId, bankId, createdBy);
 
@@ -324,15 +326,26 @@ describe('AssessmentService - Question Banks', () => {
         { question_id: 'q3', question_text: 'Q3' }
       ];
 
-      mockDb.first.mockResolvedValue(mockBank);
-      mockDb.where.mockReturnThis();
-      mockDb.orderBy.mockResolvedValue(mockQuestions);
-      mockDb.returning.mockResolvedValue([{ bank_id: 'bank-456', version: 2 }]);
+      mockQuery.first.mockResolvedValue(mockBank);
+      // For the questions query: db('questions').where({...})
+      const questionsQuery = {
+        where: jest.fn().mockResolvedValue(mockQuestions),
+        insert: jest.fn().mockReturnThis(),
+        returning: jest.fn().mockResolvedValue([])
+      };
+      mockDb.mockImplementation((table) => {
+        if (table === 'questions') {
+          return questionsQuery;
+        }
+        return mockQuery;
+      });
+      mockQuery.returning.mockResolvedValue([{ bank_id: 'bank-456', version: 2 }]);
 
       await assessmentService.createBankVersion('tenant-123', 'bank-123', 'user-123');
 
-      // Should insert new bank + 3 questions
-      expect(mockDb.insert).toHaveBeenCalledTimes(4);
+      // Should insert new bank (1 time) + 3 questions (3 times)
+      expect(mockQuery.insert).toHaveBeenCalledTimes(1); // Bank insert
+      expect(questionsQuery.insert).toHaveBeenCalledTimes(3); // Question inserts
     });
 
     it('should throw error when creating version from draft bank', async () => {
@@ -341,7 +354,7 @@ describe('AssessmentService - Question Banks', () => {
         status: 'draft'
       };
 
-      mockDb.first.mockResolvedValue(mockBank);
+      mockQuery.first.mockResolvedValue(mockBank);
 
       await expect(
         assessmentService.createBankVersion('tenant-123', 'bank-123', 'user-123')
@@ -361,8 +374,8 @@ describe('AssessmentService - Question Banks', () => {
         { is_correct: true, time_spent_seconds: 35 }
       ];
 
-      mockDb.count.mockResolvedValue([{ times_used: '10' }]);
-      mockDb.select.mockResolvedValue(mockResponses);
+      mockQuery.count.mockResolvedValue([{ times_used: '10' }]);
+      mockQuery.select.mockResolvedValue(mockResponses);
 
       const result = await assessmentService.getQuestionAnalytics(tenantId, questionId);
 
@@ -379,8 +392,8 @@ describe('AssessmentService - Question Banks', () => {
     });
 
     it('should handle questions with no responses', async () => {
-      mockDb.count.mockResolvedValue([{ times_used: '0' }]);
-      mockDb.select.mockResolvedValue([]);
+      mockQuery.count.mockResolvedValue([{ times_used: '0' }]);
+      mockQuery.select.mockResolvedValue([]);
 
       const result = await assessmentService.getQuestionAnalytics('tenant-123', 'question-123');
 
@@ -459,8 +472,8 @@ describe('AssessmentService - Question Banks', () => {
         status: 'draft'
       };
 
-      mockDb.returning.mockResolvedValue([mockBank]);
-      mockDb.first.mockResolvedValue(mockBank);
+      mockQuery.returning.mockResolvedValue([mockBank]);
+      mockQuery.first.mockResolvedValue(mockBank);
 
       const result = await assessmentService.importQuestionBank(tenantId, importData, importedBy);
 
@@ -483,8 +496,9 @@ describe('AssessmentService - Question Banks', () => {
         { question_id: 'q5', question_text: 'Q5', options: null, tags: null }
       ];
 
-      mockDb.where.mockReturnThis();
-      mockDb.orderBy.mockResolvedValue(mockQuestions);
+      mockQuery.where.mockReturnThis();
+      // Make mockQuery thenable so `await query` works
+      mockQuery.then = jest.fn((resolve) => resolve(mockQuestions));
 
       const result = await assessmentService.selectRandomQuestions(tenantId, bankId, count);
 
@@ -498,8 +512,8 @@ describe('AssessmentService - Question Banks', () => {
         { question_id: 'q2', difficulty: 'easy' }
       ];
 
-      mockDb.where.mockReturnThis();
-      mockDb.orderBy.mockResolvedValue(mockQuestions);
+      mockQuery.where.mockReturnThis();
+      mockQuery.then = jest.fn((resolve) => resolve(mockQuestions));
 
       await assessmentService.selectRandomQuestions(
         'tenant-123',
@@ -508,7 +522,7 @@ describe('AssessmentService - Question Banks', () => {
         { difficulty: 'easy' }
       );
 
-      expect(mockDb.where).toHaveBeenCalledWith({ difficulty: 'easy' });
+      expect(mockQuery.where).toHaveBeenCalledWith({ difficulty: 'easy' });
     });
 
     it('should return fewer questions if bank has less than requested', async () => {
@@ -517,8 +531,8 @@ describe('AssessmentService - Question Banks', () => {
         { question_id: 'q2', options: null, tags: null }
       ];
 
-      mockDb.where.mockReturnThis();
-      mockDb.orderBy.mockResolvedValue(mockQuestions);
+      mockQuery.where.mockReturnThis();
+      mockQuery.then = jest.fn((resolve) => resolve(mockQuestions));
 
       const result = await assessmentService.selectRandomQuestions('tenant-123', 'bank-123', 10);
 
@@ -555,8 +569,8 @@ describe('AssessmentService - Question Banks', () => {
         points: questionData.points
       };
 
-      mockDb.first.mockResolvedValueOnce(mockQuestion).mockResolvedValueOnce(mockBank);
-      mockDb.returning.mockResolvedValue([mockUpdated]);
+      mockQuery.first.mockResolvedValueOnce(mockQuestion).mockResolvedValueOnce(mockBank);
+      mockQuery.returning.mockResolvedValue([mockUpdated]);
 
       const result = await assessmentService.updateQuestion(
         tenantId,
@@ -580,7 +594,7 @@ describe('AssessmentService - Question Banks', () => {
         status: 'published'
       };
 
-      mockDb.first.mockResolvedValueOnce(mockQuestion).mockResolvedValueOnce(mockBank);
+      mockQuery.first.mockResolvedValueOnce(mockQuestion).mockResolvedValueOnce(mockBank);
 
       await expect(
         assessmentService.updateQuestion(
@@ -609,11 +623,11 @@ describe('AssessmentService - Question Banks', () => {
         status: 'draft'
       };
 
-      mockDb.first.mockResolvedValueOnce(mockQuestion).mockResolvedValueOnce(mockBank);
+      mockQuery.first.mockResolvedValueOnce(mockQuestion).mockResolvedValueOnce(mockBank);
 
       const result = await assessmentService.deleteQuestion(tenantId, questionId, deletedBy);
 
-      expect(mockDb.delete).toHaveBeenCalled();
+      expect(mockQuery.delete).toHaveBeenCalled();
       expect(result.success).toBe(true);
     });
 
@@ -628,7 +642,7 @@ describe('AssessmentService - Question Banks', () => {
         status: 'published'
       };
 
-      mockDb.first.mockResolvedValueOnce(mockQuestion).mockResolvedValueOnce(mockBank);
+      mockQuery.first.mockResolvedValueOnce(mockQuestion).mockResolvedValueOnce(mockBank);
 
       await expect(
         assessmentService.deleteQuestion('tenant-123', 'question-123', 'user-123')
@@ -647,11 +661,11 @@ describe('AssessmentService - Question Banks', () => {
         status: 'published'
       };
 
-      mockDb.first.mockResolvedValue(mockBank);
+      mockQuery.first.mockResolvedValue(mockBank);
 
       const result = await assessmentService.archiveQuestionBank(tenantId, bankId, archivedBy);
 
-      expect(mockDb.update).toHaveBeenCalledWith(
+      expect(mockQuery.update).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'archived',
           archived_by: archivedBy
@@ -670,8 +684,8 @@ describe('AssessmentService - Question Banks', () => {
         { bank_id: 'bank-2', name: 'Bank 2', subject: 'Science' }
       ];
 
-      mockDb.orderBy.mockResolvedValue(mockBanks);
-      mockDb.count.mockResolvedValue([{ count: '5' }]);
+      mockQuery.orderBy.mockResolvedValue(mockBanks);
+      mockQuery.count.mockResolvedValue([{ count: '5' }]);
 
       const result = await assessmentService.getQuestionBanks(tenantId);
 
@@ -680,21 +694,21 @@ describe('AssessmentService - Question Banks', () => {
     });
 
     it('should filter by subject', async () => {
-      mockDb.orderBy.mockResolvedValue([]);
-      mockDb.count.mockResolvedValue([{ count: '0' }]);
+      mockQuery.orderBy.mockResolvedValue([]);
+      mockQuery.count.mockResolvedValue([{ count: '0' }]);
 
       await assessmentService.getQuestionBanks('tenant-123', { subject: 'Mathematics' });
 
-      expect(mockDb.where).toHaveBeenCalledWith({ subject: 'Mathematics' });
+      expect(mockQuery.where).toHaveBeenCalledWith({ subject: 'Mathematics' });
     });
 
     it('should filter by status', async () => {
-      mockDb.orderBy.mockResolvedValue([]);
-      mockDb.count.mockResolvedValue([{ count: '0' }]);
+      mockQuery.orderBy.mockResolvedValue([]);
+      mockQuery.count.mockResolvedValue([{ count: '0' }]);
 
       await assessmentService.getQuestionBanks('tenant-123', { status: 'published' });
 
-      expect(mockDb.where).toHaveBeenCalledWith({ status: 'published' });
+      expect(mockQuery.where).toHaveBeenCalledWith({ status: 'published' });
     });
   });
 });

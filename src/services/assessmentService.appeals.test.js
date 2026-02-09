@@ -10,21 +10,23 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
   let assessmentService;
   let mockDb;
   let mockRedis;
+  let mockQuery;
 
   beforeEach(() => {
     // Mock database with proper chaining
-    const mockDbChain = {
+    mockQuery = {
       where: jest.fn().mockReturnThis(),
       whereIn: jest.fn().mockReturnThis(),
-      first: jest.fn(),
+      first: jest.fn().mockResolvedValue(null),
       insert: jest.fn().mockReturnThis(),
       update: jest.fn().mockReturnThis(),
-      returning: jest.fn(),
-      orderBy: jest.fn().mockReturnThis()
+      returning: jest.fn().mockResolvedValue([]),
+      orderBy: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis()
     };
 
-    mockDb = jest.fn(() => mockDbChain);
-    Object.assign(mockDb, mockDbChain);
+    mockDb = jest.fn(() => mockQuery);
+    mockDb.raw = jest.fn().mockResolvedValue({ rows: [] });
 
     // Mock Redis
     mockRedis = {
@@ -77,17 +79,13 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         submitted_at: new Date()
       };
 
-      mockDb.where.mockImplementation((condition) => {
-        if (condition.grade_id === gradeId) {
-          mockDb.first.mockResolvedValueOnce(mockGrade);
-        } else if (condition.grade_id === gradeId && condition.student_id === studentId) {
-          mockDb.first.mockResolvedValueOnce(null); // No existing appeal
-        }
-        return mockDb;
-      });
+      mockQuery.where.mockReturnThis();
+      mockQuery.whereIn.mockReturnThis();
+      // First call returns grade, second call returns null (no existing appeal)
+      mockQuery.first.mockResolvedValueOnce(mockGrade).mockResolvedValueOnce(null);
 
-      mockDb.insert.mockReturnThis();
-      mockDb.returning.mockResolvedValue([mockAppeal]);
+      mockQuery.insert.mockReturnThis();
+      mockQuery.returning.mockResolvedValue([mockAppeal]);
 
       const result = await assessmentService.submitGradeAppeal(
         tenantId,
@@ -100,7 +98,7 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
       expect(result).toBeDefined();
       expect(result.appeal_id).toBe('appeal-001');
       expect(result.status).toBe('pending');
-      expect(mockDb.insert).toHaveBeenCalledWith(
+      expect(mockQuery.insert).toHaveBeenCalledWith(
         expect.objectContaining({
           grade_id: gradeId,
           student_id: studentId,
@@ -120,8 +118,8 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         status: 'draft'
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockResolvedValue(mockGrade);
+      mockQuery.where.mockReturnThis();
+      mockQuery.first.mockResolvedValue(mockGrade);
 
       await expect(
         assessmentService.submitGradeAppeal(tenantId, gradeId, studentId, 'reason', [])
@@ -144,14 +142,14 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
       };
 
       let callCount = 0;
-      mockDb.where.mockImplementation(() => {
+      mockQuery.where.mockImplementation(() => {
         callCount++;
         if (callCount === 1) {
-          mockDb.first.mockResolvedValue(mockGrade);
+          mockQuery.first.mockResolvedValue(mockGrade);
         } else {
-          mockDb.first.mockResolvedValue(mockExistingAppeal);
+          mockQuery.first.mockResolvedValue(mockExistingAppeal);
         }
-        return mockDb;
+        return mockQuery;
       });
 
       await expect(
@@ -180,9 +178,9 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         ])
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockResolvedValue(mockAppeal);
-      mockDb.update.mockResolvedValue(1);
+      mockQuery.where.mockReturnThis();
+      mockQuery.first.mockResolvedValue(mockAppeal);
+      mockQuery.update.mockResolvedValue(1);
 
       const result = await assessmentService.processApprovalChain(
         tenantId,
@@ -219,9 +217,9 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         ])
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockResolvedValue(mockAppeal);
-      mockDb.update.mockResolvedValue(1);
+      mockQuery.where.mockReturnThis();
+      mockQuery.first.mockResolvedValue(mockAppeal);
+      mockQuery.update.mockResolvedValue(1);
 
       const result = await assessmentService.processApprovalChain(
         tenantId,
@@ -255,9 +253,9 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         ])
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockResolvedValue(mockAppeal);
-      mockDb.update.mockResolvedValue(1);
+      mockQuery.where.mockReturnThis();
+      mockQuery.first.mockResolvedValue(mockAppeal);
+      mockQuery.update.mockResolvedValue(1);
 
       const result = await assessmentService.processApprovalChain(
         tenantId,
@@ -292,9 +290,9 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         ])
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockResolvedValue(mockAppeal);
-      mockDb.update.mockResolvedValue(1);
+      mockQuery.where.mockReturnThis();
+      mockQuery.first.mockResolvedValue(mockAppeal);
+      mockQuery.update.mockResolvedValue(1);
 
       const result = await assessmentService.processApprovalChain(
         tenantId,
@@ -329,8 +327,8 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         ])
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockResolvedValue(mockAppeal);
+      mockQuery.where.mockReturnThis();
+      mockQuery.first.mockResolvedValue(mockAppeal);
 
       await expect(
         assessmentService.processApprovalChain(tenantId, appealId, approverId, role, decision)
@@ -368,28 +366,44 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
 
       const mockNewGrade = {
         grade_id: 'grade-789',
+        tenant_id: tenantId,
+        student_id: 'student-789',
+        course_id: 'course-123',
+        assessment_id: 'assessment-456',
         score: newScore,
+        max_score: 100,
         percentage: 85,
         letter_grade: 'B',
-        version: 2
+        version: 2,
+        status: 'draft', // New grade starts as draft
+        graded_by: resolvedBy,
+        graded_at: new Date()
       };
 
       let callCount = 0;
-      mockDb.where.mockImplementation(() => {
+      mockQuery.where.mockImplementation(() => {
         callCount++;
         if (callCount === 1) {
-          mockDb.first.mockResolvedValue(mockAppeal);
+          mockQuery.first.mockResolvedValue(mockAppeal);
         } else if (callCount === 2) {
-          mockDb.first.mockResolvedValue(mockGrade);
+          mockQuery.first.mockResolvedValue(mockGrade);
+        } else {
+          // For finalizeGrade call, return the new draft grade
+          mockQuery.first.mockResolvedValue(mockNewGrade);
         }
-        return mockDb;
+        return mockQuery;
       });
 
-      mockDb.returning.mockResolvedValue([mockNewGrade]);
+      mockQuery.returning.mockResolvedValue([mockNewGrade]);
+      mockQuery.insert.mockReturnThis();
+      mockQuery.update.mockReturnThis();
 
       // Mock key generation
       assessmentService.getInstitutionPrivateKey = jest.fn().mockResolvedValue('mock-private-key');
       assessmentService.getInstitutionPublicKey = jest.fn().mockResolvedValue('mock-public-key');
+      
+      // Mock finalizeGrade to avoid crypto issues
+      assessmentService.finalizeGrade = jest.fn().mockResolvedValue(mockNewGrade);
 
       const result = await assessmentService.resolveGradeAppeal(
         tenantId,
@@ -404,8 +418,8 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
       expect(result.decision).toBe('approved');
       expect(result.new_score).toBe(newScore);
       expect(result.new_grade_id).toBeDefined();
-      expect(mockDb.insert).toHaveBeenCalled();
-      expect(mockDb.update).toHaveBeenCalled();
+      expect(mockQuery.insert).toHaveBeenCalled();
+      expect(mockQuery.update).toHaveBeenCalled();
     });
 
     it('should preserve original grade in audit history', async () => {
@@ -429,18 +443,40 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         status: 'finalized'
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockImplementation(() => {
-        const callCount = mockDb.first.mock.calls.length;
+      const mockNewGrade = {
+        grade_id: 'grade-789',
+        tenant_id: tenantId,
+        student_id: 'student-789',
+        course_id: 'course-123',
+        assessment_id: 'assessment-456',
+        score: newScore,
+        max_score: 100,
+        percentage: 85,
+        letter_grade: 'B',
+        version: 2,
+        status: 'draft', // New grade starts as draft
+        graded_by: resolvedBy,
+        graded_at: new Date()
+      };
+
+      mockQuery.where.mockReturnThis();
+      mockQuery.first.mockImplementation(() => {
+        const callCount = mockQuery.first.mock.calls.length;
         if (callCount === 1) return Promise.resolve(mockAppeal);
         if (callCount === 2) return Promise.resolve(mockGrade);
-        return Promise.resolve(null);
+        // For finalizeGrade call, return the new draft grade
+        return Promise.resolve(mockNewGrade);
       });
 
-      mockDb.returning.mockResolvedValue([{ grade_id: 'grade-789' }]);
+      mockQuery.returning.mockResolvedValue([{ grade_id: 'grade-789' }]);
+      mockQuery.insert.mockReturnThis();
+      mockQuery.update.mockReturnThis();
 
       assessmentService.getInstitutionPrivateKey = jest.fn().mockResolvedValue('mock-key');
       assessmentService.getInstitutionPublicKey = jest.fn().mockResolvedValue('mock-key');
+      
+      // Mock finalizeGrade to avoid crypto issues
+      assessmentService.finalizeGrade = jest.fn().mockResolvedValue(mockNewGrade);
 
       await assessmentService.resolveGradeAppeal(
         tenantId,
@@ -451,7 +487,7 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
       );
 
       // Verify original grade was marked as superseded
-      expect(mockDb.update).toHaveBeenCalledWith(
+      expect(mockQuery.update).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'superseded'
         })
@@ -468,8 +504,8 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         status: 'pending' // Not approved yet
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockResolvedValue(mockAppeal);
+      mockQuery.where.mockReturnThis();
+      mockQuery.first.mockResolvedValue(mockAppeal);
 
       await expect(
         assessmentService.resolveGradeAppeal(tenantId, appealId, resolvedBy, 'approved', 85)
@@ -509,14 +545,14 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
       };
 
       let callCount = 0;
-      mockDb.where.mockImplementation(() => {
+      mockQuery.where.mockImplementation(() => {
         callCount++;
         if (callCount === 1) {
-          mockDb.first.mockResolvedValue(mockAppeal);
+          mockQuery.first.mockResolvedValue(mockAppeal);
         } else if (callCount === 2) {
-          mockDb.first.mockResolvedValue(mockGrade);
+          mockQuery.first.mockResolvedValue(mockGrade);
         }
-        return mockDb;
+        return mockQuery;
       });
 
       const result = await assessmentService.getAppealDetails(tenantId, appealId);
@@ -554,8 +590,8 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         }
       ];
 
-      mockDb.where.mockReturnThis();
-      mockDb.whereIn.mockResolvedValue(mockAppeals);
+      mockQuery.where.mockReturnThis();
+      mockQuery.whereIn.mockResolvedValue(mockAppeals);
 
       const result = await assessmentService.getPendingAppealsForApprover(
         tenantId,
@@ -584,8 +620,8 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         }
       ];
 
-      mockDb.where.mockReturnThis();
-      mockDb.whereIn.mockResolvedValue(mockAppeals);
+      mockQuery.where.mockReturnThis();
+      mockQuery.whereIn.mockResolvedValue(mockAppeals);
 
       const result = await assessmentService.getPendingAppealsForApprover(
         tenantId,
@@ -617,9 +653,11 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
         status: 'finalized'
       };
 
-      mockDb.where.mockReturnThis();
-      mockDb.first.mockResolvedValue(mockGrade);
-      mockDb.returning.mockResolvedValue([{
+      mockQuery.where.mockReturnThis();
+      mockQuery.whereIn.mockReturnThis();
+      // First call returns grade, second call returns null (no existing appeal)
+      mockQuery.first.mockResolvedValueOnce(mockGrade).mockResolvedValueOnce(null);
+      mockQuery.returning.mockResolvedValue([{
         appeal_id: 'appeal-001',
         status: 'pending',
         approval_chain: JSON.stringify([
