@@ -26,7 +26,7 @@ describe('Accessibility Routes', () => {
         pageUrl: '/dashboard',
         violations: [],
         warnings: [],
-        passes: [],
+        passes: [{ type: 'color-contrast', message: 'Pass' }],
         score: 100
       };
 
@@ -37,33 +37,41 @@ describe('Accessibility Routes', () => {
         .send({
           page: {
             url: '/dashboard',
-            textElements: []
+            textElements: [
+              { selector: '.title', color: '#000000', backgroundColor: '#FFFFFF', size: 'large' }
+            ]
           }
         });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.audit).toEqual(mockAuditResults);
+      expect(accessibilityService.runAccessibilityAudit).toHaveBeenCalledWith({
+        url: '/dashboard',
+        textElements: [
+          { selector: '.title', color: '#000000', backgroundColor: '#FFFFFF', size: 'large' }
+        ]
+      });
     });
 
-    it('should return 400 if page configuration is missing', async () => {
+    it('should return 400 if page is missing', async () => {
       const response = await request(app)
         .post('/api/v1/accessibility/audit')
         .send({});
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Page configuration');
+      expect(response.body.error).toBe('Page configuration with URL is required');
     });
 
     it('should return 400 if page URL is missing', async () => {
       const response = await request(app)
         .post('/api/v1/accessibility/audit')
         .send({
-          page: {}
+          page: { textElements: [] }
         });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('URL is required');
+      expect(response.body.error).toBe('Page configuration with URL is required');
     });
 
     it('should handle service errors', async () => {
@@ -76,7 +84,8 @@ describe('Accessibility Routes', () => {
         });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toContain('Failed to run accessibility audit');
+      expect(response.body.error).toBe('Failed to run accessibility audit');
+      expect(response.body.message).toBe('Audit failed');
     });
   });
 
@@ -103,9 +112,10 @@ describe('Accessibility Routes', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.contrast).toEqual(mockResult);
+      expect(accessibilityService.checkColorContrast).toHaveBeenCalledWith('#000000', '#FFFFFF', 'normal');
     });
 
-    it('should return 400 if foreground color is missing', async () => {
+    it('should return 400 if foreground is missing', async () => {
       const response = await request(app)
         .post('/api/v1/accessibility/check-contrast')
         .send({
@@ -113,10 +123,10 @@ describe('Accessibility Routes', () => {
         });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Foreground and background colors are required');
+      expect(response.body.error).toBe('Foreground and background colors are required');
     });
 
-    it('should return 400 if background color is missing', async () => {
+    it('should return 400 if background is missing', async () => {
       const response = await request(app)
         .post('/api/v1/accessibility/check-contrast')
         .send({
@@ -124,7 +134,7 @@ describe('Accessibility Routes', () => {
         });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Foreground and background colors are required');
+      expect(response.body.error).toBe('Foreground and background colors are required');
     });
 
     it('should handle invalid color format', async () => {
@@ -140,7 +150,31 @@ describe('Accessibility Routes', () => {
         });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Failed to check color contrast');
+      expect(response.body.error).toBe('Failed to check color contrast');
+      expect(response.body.message).toBe('Invalid hex color format');
+    });
+
+    it('should work without textSize parameter', async () => {
+      const mockResult = {
+        ratio: 21,
+        required: 4.5,
+        passes: true,
+        level: 'AA',
+        recommendation: null
+      };
+
+      accessibilityService.checkColorContrast.mockReturnValue(mockResult);
+
+      const response = await request(app)
+        .post('/api/v1/accessibility/check-contrast')
+        .send({
+          foreground: '#000000',
+          background: '#FFFFFF'
+        });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(accessibilityService.checkColorContrast).toHaveBeenCalledWith('#000000', '#FFFFFF', undefined);
     });
   });
 
@@ -160,8 +194,8 @@ describe('Accessibility Routes', () => {
           component: {
             tabindex: 0,
             interactive: true,
-            onKeyPress: true,
-            focusStyle: {}
+            onKeyPress: 'handleKeyPress',
+            focusStyle: { outline: '2px solid blue' }
           }
         });
 
@@ -176,22 +210,44 @@ describe('Accessibility Routes', () => {
         .send({});
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Component configuration is required');
+      expect(response.body.error).toBe('Component configuration is required');
+    });
+
+    it('should handle validation failures', async () => {
+      const mockResult = {
+        passes: false,
+        issues: ['Missing tabindex attribute', 'Missing focus indicator styles'],
+        recommendation: 'Add keyboard navigation support'
+      };
+
+      accessibilityService.validateKeyboardNavigation.mockReturnValue(mockResult);
+
+      const response = await request(app)
+        .post('/api/v1/accessibility/validate-keyboard')
+        .send({
+          component: { interactive: true }
+        });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.validation.passes).toBe(false);
+      expect(response.body.validation.issues).toHaveLength(2);
     });
 
     it('should handle service errors', async () => {
       accessibilityService.validateKeyboardNavigation.mockImplementation(() => {
-        throw new Error('Validation failed');
+        throw new Error('Validation error');
       });
 
       const response = await request(app)
         .post('/api/v1/accessibility/validate-keyboard')
         .send({
-          component: {}
+          component: { tabindex: 0 }
         });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toContain('Failed to validate keyboard navigation');
+      expect(response.body.error).toBe('Failed to validate keyboard navigation');
+      expect(response.body.message).toBe('Validation error');
     });
   });
 
@@ -210,7 +266,7 @@ describe('Accessibility Routes', () => {
         .send({
           element: {
             type: 'button',
-            ariaLabel: 'Submit'
+            ariaLabel: 'Submit form'
           }
         });
 
@@ -225,27 +281,49 @@ describe('Accessibility Routes', () => {
         .send({});
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Element configuration is required');
+      expect(response.body.error).toBe('Element configuration is required');
+    });
+
+    it('should handle compatibility failures', async () => {
+      const mockResult = {
+        passes: false,
+        issues: ['Button missing aria-label or text content'],
+        recommendation: 'Add screen reader support'
+      };
+
+      accessibilityService.checkScreenReaderCompatibility.mockReturnValue(mockResult);
+
+      const response = await request(app)
+        .post('/api/v1/accessibility/check-screen-reader')
+        .send({
+          element: { type: 'button' }
+        });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.compatibility.passes).toBe(false);
+      expect(response.body.compatibility.issues).toHaveLength(1);
     });
 
     it('should handle service errors', async () => {
       accessibilityService.checkScreenReaderCompatibility.mockImplementation(() => {
-        throw new Error('Check failed');
+        throw new Error('Compatibility check failed');
       });
 
       const response = await request(app)
         .post('/api/v1/accessibility/check-screen-reader')
         .send({
-          element: {}
+          element: { type: 'img' }
         });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toContain('Failed to check screen reader compatibility');
+      expect(response.body.error).toBe('Failed to check screen reader compatibility');
+      expect(response.body.message).toBe('Compatibility check failed');
     });
   });
 
   describe('POST /api/v1/accessibility/reports', () => {
-    it('should generate and store compliance report', async () => {
+    it('should generate and store compliance report successfully', async () => {
       const mockReport = {
         tenant_id: 'tenant-123',
         wcag_level: 'AA',
@@ -253,7 +331,11 @@ describe('Accessibility Routes', () => {
         compliance_status: 'Compliant'
       };
 
-      const mockStoredReport = { ...mockReport, id: 1 };
+      const mockStoredReport = {
+        ...mockReport,
+        id: 1,
+        generated_at: '2026-02-10T10:00:00Z'
+      };
 
       accessibilityService.generateComplianceReport.mockResolvedValue(mockReport);
       accessibilityService.storeComplianceReport.mockResolvedValue(mockStoredReport);
@@ -273,20 +355,69 @@ describe('Accessibility Routes', () => {
       expect(response.status).toBe(201);
       expect(response.body.success).toBe(true);
       expect(response.body.report).toEqual(mockStoredReport);
+      expect(accessibilityService.generateComplianceReport).toHaveBeenCalledWith('tenant-123', {
+        score: 95,
+        violations: [],
+        warnings: [],
+        passes: []
+      });
+      expect(accessibilityService.storeComplianceReport).toHaveBeenCalledWith(mockReport);
     });
 
-    it('should return 400 if tenant ID is missing', async () => {
+    it('should use tenant_id from req.user if available', async () => {
+      const mockReport = {
+        tenant_id: 'tenant-456',
+        wcag_level: 'AA',
+        overall_score: 90,
+        compliance_status: 'Compliant'
+      };
+
+      const mockStoredReport = { ...mockReport, id: 2 };
+
+      accessibilityService.generateComplianceReport.mockResolvedValue(mockReport);
+      accessibilityService.storeComplianceReport.mockResolvedValue(mockStoredReport);
+
+      // Create a custom app with middleware that sets req.user
+      const testApp = express();
+      testApp.use(express.json());
+      testApp.use((req, res, next) => {
+        req.user = { tenant_id: 'tenant-456' };
+        next();
+      });
+      testApp.use('/api/v1/accessibility', accessibilityRoutes);
+
+      const response = await request(testApp)
+        .post('/api/v1/accessibility/reports')
+        .send({
+          auditResults: {
+            score: 90,
+            violations: [],
+            warnings: [],
+            passes: []
+          }
+        });
+
+      expect(response.status).toBe(201);
+      expect(accessibilityService.generateComplianceReport).toHaveBeenCalledWith('tenant-456', expect.any(Object));
+    });
+
+    it('should return 400 if tenant_id is missing', async () => {
       const response = await request(app)
         .post('/api/v1/accessibility/reports')
         .send({
-          auditResults: {}
+          auditResults: {
+            score: 95,
+            violations: [],
+            warnings: [],
+            passes: []
+          }
         });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Tenant ID is required');
+      expect(response.body.error).toBe('Tenant ID is required');
     });
 
-    it('should return 400 if audit results are missing', async () => {
+    it('should return 400 if auditResults is missing', async () => {
       const response = await request(app)
         .post('/api/v1/accessibility/reports')
         .send({
@@ -294,26 +425,32 @@ describe('Accessibility Routes', () => {
         });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Audit results are required');
+      expect(response.body.error).toBe('Audit results are required');
     });
 
     it('should handle service errors', async () => {
-      accessibilityService.generateComplianceReport.mockRejectedValue(new Error('Generation failed'));
+      accessibilityService.generateComplianceReport.mockRejectedValue(new Error('Report generation failed'));
 
       const response = await request(app)
         .post('/api/v1/accessibility/reports')
         .send({
           tenant_id: 'tenant-123',
-          auditResults: {}
+          auditResults: {
+            score: 95,
+            violations: [],
+            warnings: [],
+            passes: []
+          }
         });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toContain('Failed to generate compliance report');
+      expect(response.body.error).toBe('Failed to generate compliance report');
+      expect(response.body.message).toBe('Report generation failed');
     });
   });
 
   describe('GET /api/v1/accessibility/reports', () => {
-    it('should retrieve compliance reports', async () => {
+    it('should retrieve compliance reports successfully', async () => {
       const mockReports = [
         { id: 1, tenant_id: 'tenant-123', overall_score: 95 },
         { id: 2, tenant_id: 'tenant-123', overall_score: 90 }
@@ -329,38 +466,82 @@ describe('Accessibility Routes', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.reports).toEqual(mockReports);
       expect(response.body.count).toBe(2);
+      expect(accessibilityService.getComplianceReports).toHaveBeenCalledWith('tenant-123', {});
+    });
+
+    it('should use tenant_id from req.user if available', async () => {
+      const mockReports = [{ id: 1, tenant_id: 'tenant-456', overall_score: 95 }];
+
+      accessibilityService.getComplianceReports.mockResolvedValue(mockReports);
+
+      // Create a custom app with middleware that sets req.user
+      const testApp = express();
+      testApp.use(express.json());
+      testApp.use((req, res, next) => {
+        req.user = { tenant_id: 'tenant-456' };
+        next();
+      });
+      testApp.use('/api/v1/accessibility', accessibilityRoutes);
+
+      const response = await request(testApp)
+        .get('/api/v1/accessibility/reports');
+
+      expect(response.status).toBe(200);
+      expect(accessibilityService.getComplianceReports).toHaveBeenCalledWith('tenant-456', {});
     });
 
     it('should support pagination parameters', async () => {
-      accessibilityService.getComplianceReports.mockResolvedValue([]);
+      const mockReports = [{ id: 3, tenant_id: 'tenant-123', overall_score: 85 }];
 
-      await request(app)
+      accessibilityService.getComplianceReports.mockResolvedValue(mockReports);
+
+      const response = await request(app)
         .get('/api/v1/accessibility/reports')
-        .query({ tenant_id: 'tenant-123', limit: '20', offset: '10' });
+        .query({
+          tenant_id: 'tenant-123',
+          limit: '20',
+          offset: '10'
+        });
 
-      expect(accessibilityService.getComplianceReports).toHaveBeenCalledWith(
-        'tenant-123',
-        { limit: 20, offset: 10 }
-      );
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(accessibilityService.getComplianceReports).toHaveBeenCalledWith('tenant-123', {
+        limit: 20,
+        offset: 10
+      });
     });
 
-    it('should return 400 if tenant ID is missing', async () => {
+    it('should return 400 if tenant_id is missing', async () => {
       const response = await request(app)
         .get('/api/v1/accessibility/reports');
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('Tenant ID is required');
+      expect(response.body.error).toBe('Tenant ID is required');
     });
 
     it('should handle service errors', async () => {
-      accessibilityService.getComplianceReports.mockRejectedValue(new Error('Retrieval failed'));
+      accessibilityService.getComplianceReports.mockRejectedValue(new Error('Database error'));
 
       const response = await request(app)
         .get('/api/v1/accessibility/reports')
         .query({ tenant_id: 'tenant-123' });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toContain('Failed to retrieve compliance reports');
+      expect(response.body.error).toBe('Failed to retrieve compliance reports');
+      expect(response.body.message).toBe('Database error');
+    });
+
+    it('should return empty array if no reports found', async () => {
+      accessibilityService.getComplianceReports.mockResolvedValue([]);
+
+      const response = await request(app)
+        .get('/api/v1/accessibility/reports')
+        .query({ tenant_id: 'tenant-123' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.reports).toEqual([]);
+      expect(response.body.count).toBe(0);
     });
   });
 });
