@@ -15,6 +15,7 @@ class RecommendationType(str, Enum):
     RISK_PREDICTION = "risk_prediction"
     ANOMALY_DETECTION = "anomaly_detection"
     SCHEDULE_OPTIMIZATION = "schedule_optimization"
+    OTHER = "other"
 
 
 class ApprovalStatus(str, Enum):

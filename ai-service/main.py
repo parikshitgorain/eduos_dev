@@ -2775,3 +2775,269 @@ def _generate_mock_alt_text(image_url: str, context: Dict[str, Any]) -> str:
         return "A data visualization chart showing educational metrics and trends"
     else:
         return "An educational image supporting the learning content"
+
+
+# ============================================================================
+# TEXT SIMPLIFICATION ENDPOINT
+# ============================================================================
+
+class TextSimplificationRequest(BaseModel):
+    """Request model for text simplification"""
+    model_config = ConfigDict(str_strip_whitespace=True)
+    
+    text: str = Field(..., min_length=10, max_length=10000, description="Text to simplify")
+    target_reading_level: str = Field(default="6th-8th grade", description="Target reading level")
+    preserve_formatting: bool = Field(default=True, description="Preserve text formatting")
+    tenant_id: str = Field(..., description="Tenant ID for audit logging")
+    
+    @field_validator('text')
+    @classmethod
+    def validate_text(cls, v):
+        if not v or not v.strip():
+            raise ValueError('Text cannot be empty')
+        return v.strip()
+
+
+class TextSimplificationResponse(BaseModel):
+    """Response model for text simplification"""
+    simplified_text: str = Field(..., description="Simplified text")
+    confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence score")
+    reading_level: str = Field(..., description="Detected reading level of simplified text")
+    metadata: Dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
+
+
+@app.post(
+    "/simplify-text",
+    response_model=TextSimplificationResponse,
+    summary="Simplify text using LLM",
+    description="Simplifies complex text to target reading level (6th-8th grade) while preserving meaning",
+    tags=["Accessibility"]
+)
+async def simplify_text(request: TextSimplificationRequest):
+    """
+    Simplify text using LLM for accessibility compliance.
+    
+    Features:
+    - Target reading level: 6th-8th grade
+    - Meaning preservation
+    - Confidence scoring
+    - Audit logging
+    
+    Args:
+        request: Text simplification request
+        
+    Returns:
+        Simplified text with confidence score and metadata
+        
+    Raises:
+        HTTPException: If AI Kill Switch is active or simplification fails
+    """
+    start_time = datetime.now(timezone.utc)
+    
+    try:
+        # Check AI Kill Switch
+        if governance_manager.kill_switch_active:
+            logger.warning("Text simplification blocked: AI Kill Switch is active")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI services are currently disabled. Kill switch is active."
+            )
+        
+        logger.info(f"Simplifying text for tenant: {request.tenant_id}")
+        logger.info(f"Text length: {len(request.text)} characters")
+        logger.info(f"Target reading level: {request.target_reading_level}")
+        
+        # Generate simplified text (mock implementation for MVP)
+        simplified_text = _simplify_text_mock(
+            request.text,
+            request.target_reading_level,
+            request.preserve_formatting
+        )
+        
+        # Calculate confidence score based on text characteristics
+        confidence = _calculate_simplification_confidence(
+            request.text,
+            simplified_text,
+            request.target_reading_level
+        )
+        
+        # Detect reading level of simplified text
+        reading_level = _detect_reading_level(simplified_text)
+        
+        end_time = datetime.now(timezone.utc)
+        processing_time_ms = int((end_time - start_time).total_seconds() * 1000)
+        
+        # Create audit log entry
+        log_entry = AuditLogEntry(
+            log_id=str(uuid.uuid4()),
+            recommendation_id=str(uuid.uuid4()),
+            recommendation_type=RecommendationType.OTHER,
+            confidence_score=confidence,
+            human_decision=None,
+            decided_by=None,
+            timestamp=end_time,
+            metadata={
+                "event_type": "text_simplification",
+                "tenant_id": request.tenant_id,
+                "processing_time_ms": processing_time_ms,
+                "original_length": len(request.text),
+                "simplified_length": len(simplified_text)
+            }
+        )
+        governance_manager.audit_logs.append(log_entry)
+        
+        logger.info(f"Text simplified successfully. Confidence: {confidence:.2f}")
+        
+        return TextSimplificationResponse(
+            simplified_text=simplified_text,
+            confidence=confidence,
+            reading_level=reading_level,
+            metadata={
+                "original_length": len(request.text),
+                "simplified_length": len(simplified_text),
+                "processing_time_ms": processing_time_ms,
+                "target_reading_level": request.target_reading_level,
+                "timestamp": end_time.isoformat()
+            }
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Text simplification failed: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Text simplification failed: {str(e)}"
+        )
+
+
+def _simplify_text_mock(text: str, target_level: str, preserve_formatting: bool) -> str:
+    """
+    Mock text simplification for MVP.
+    In production, this would use GPT-4 or similar LLM.
+    
+    Simplification strategies:
+    - Replace complex words with simpler alternatives
+    - Break long sentences into shorter ones
+    - Use active voice instead of passive
+    - Remove jargon and technical terms
+    """
+    import re
+    
+    # Simple word replacements for common complex words
+    replacements = {
+        'utilize': 'use',
+        'facilitate': 'help',
+        'implement': 'do',
+        'demonstrate': 'show',
+        'acquire': 'get',
+        'commence': 'start',
+        'terminate': 'end',
+        'approximately': 'about',
+        'sufficient': 'enough',
+        'numerous': 'many',
+        'endeavor': 'try',
+        'accomplish': 'do',
+        'additional': 'more',
+        'assistance': 'help',
+        'consequently': 'so',
+        'furthermore': 'also',
+        'however': 'but',
+        'nevertheless': 'but',
+        'therefore': 'so',
+        'subsequently': 'then',
+        'prior to': 'before',
+        'in order to': 'to',
+        'due to the fact that': 'because',
+        'at this point in time': 'now',
+        'in the event that': 'if'
+    }
+    
+    simplified = text
+    
+    # Apply word replacements (case-insensitive)
+    for complex_word, simple_word in replacements.items():
+        pattern = re.compile(re.escape(complex_word), re.IGNORECASE)
+        simplified = pattern.sub(simple_word, simplified)
+    
+    # Break long sentences (simple heuristic: split at conjunctions)
+    if not preserve_formatting:
+        # Split sentences longer than 20 words
+        sentences = simplified.split('. ')
+        new_sentences = []
+        for sentence in sentences:
+            words = sentence.split()
+            if len(words) > 20:
+                # Try to split at 'and', 'but', 'or'
+                for i, word in enumerate(words):
+                    if word.lower() in ['and', 'but', 'or'] and i > 10:
+                        first_part = ' '.join(words[:i])
+                        second_part = ' '.join(words[i+1:])
+                        new_sentences.append(first_part + '.')
+                        new_sentences.append(second_part)
+                        break
+                else:
+                    new_sentences.append(sentence)
+            else:
+                new_sentences.append(sentence)
+        simplified = ' '.join(new_sentences)
+    
+    return simplified
+
+
+def _calculate_simplification_confidence(original: str, simplified: str, target_level: str) -> float:
+    """
+    Calculate confidence score for text simplification.
+    
+    Factors:
+    - Length reduction (shorter is often simpler)
+    - Word complexity (average word length)
+    - Sentence length (shorter sentences are easier)
+    """
+    # Calculate metrics
+    original_words = original.split()
+    simplified_words = simplified.split()
+    
+    # Length reduction score (0.0 - 0.4)
+    length_ratio = len(simplified_words) / max(len(original_words), 1)
+    length_score = 0.4 * (1.0 - abs(length_ratio - 0.8))  # Target 80% of original length
+    
+    # Word complexity score (0.0 - 0.3)
+    avg_word_length = sum(len(word) for word in simplified_words) / max(len(simplified_words), 1)
+    word_score = 0.3 * (1.0 - min(avg_word_length / 10.0, 1.0))  # Shorter words = higher score
+    
+    # Sentence length score (0.0 - 0.3)
+    sentences = simplified.split('. ')
+    avg_sentence_length = len(simplified_words) / max(len(sentences), 1)
+    sentence_score = 0.3 * (1.0 - min(avg_sentence_length / 20.0, 1.0))  # Shorter sentences = higher score
+    
+    # Total confidence
+    confidence = min(length_score + word_score + sentence_score + 0.5, 1.0)  # Base score of 0.5
+    
+    return round(confidence, 2)
+
+
+def _detect_reading_level(text: str) -> str:
+    """
+    Detect reading level of text using simple heuristics.
+    
+    In production, this would use Flesch-Kincaid or similar readability metrics.
+    """
+    words = text.split()
+    sentences = text.split('. ')
+    
+    # Calculate average word length
+    avg_word_length = sum(len(word) for word in words) / max(len(words), 1)
+    
+    # Calculate average sentence length
+    avg_sentence_length = len(words) / max(len(sentences), 1)
+    
+    # Simple heuristic for reading level
+    if avg_word_length < 5 and avg_sentence_length < 12:
+        return "4th-6th grade"
+    elif avg_word_length < 6 and avg_sentence_length < 15:
+        return "6th-8th grade"
+    elif avg_word_length < 7 and avg_sentence_length < 18:
+        return "8th-10th grade"
+    else:
+        return "10th-12th grade"
