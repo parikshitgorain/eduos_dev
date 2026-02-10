@@ -85,7 +85,19 @@ database/
    ├── 027_scheduling_system.sql              # Scheduling conflict detection ✅
    ├── 027_scheduling_system_rollback.sql     # Scheduling system rollback
    ├── 028_schedule_proposals.sql             # AI schedule optimization proposals ✅
-   └── 028_schedule_proposals_rollback.sql    # Schedule proposals rollback
+   ├── 028_schedule_proposals_rollback.sql    # Schedule proposals rollback
+   ├── 029_schedule_notifications.sql         # Schedule change notifications ✅
+   ├── 029_schedule_notifications_rollback.sql # Schedule notifications rollback
+   ├── 030_assessment_system.sql              # Assessment and examination system ✅
+   ├── 030_assessment_system_rollback.sql     # Assessment system rollback
+   ├── 031_immutable_grade_records.sql        # Immutable grade records ✅
+   ├── 031_immutable_grade_records_rollback.sql # Grade records rollback
+   ├── 032_multi_channel_messaging.sql        # Multi-channel messaging ✅
+   ├── 032_multi_channel_messaging_rollback.sql # Messaging rollback
+   ├── 033_student_record_portability.sql     # Student record portability ✅
+   ├── 033_student_record_portability_rollback.sql # Record portability rollback
+   ├── 034_credential_verification.sql        # Cryptographic credential verification ✅
+   └── 034_credential_verification_rollback.sql # Credential verification rollback
 ├── tests/                              # Test suites
 │   └── rls_isolation.test.sql         # RLS isolation tests
 └── docs/                               # Documentation
@@ -362,6 +374,18 @@ database/
     - Conflict type tracking (room, teacher, batch)
     - Conflict severity levels
     - Resolution status
+    - RLS-protected
+
+### Phase 5: Advanced Features - Student Timeline & Credentials (Task 5.6.3) ✅
+
+44. **credential_verifications** - Cryptographic credential verification
+    - RSA-2048 digital signatures for academic credentials
+    - Milestone tracking (graduation, certificate_completion, diploma_award)
+    - Public verification API with QR code support
+    - Optional blockchain anchoring for Enterprise tier
+    - Immutable credential records with cryptographic integrity
+    - SHA-256 hashing for credential data
+    - Revocation support for compromised credentials
     - RLS-protected
 
 ### Security Features
