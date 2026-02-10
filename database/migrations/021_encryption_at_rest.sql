@@ -18,9 +18,11 @@ CREATE TABLE IF NOT EXISTS encryption_keys (
   key_fingerprint VARCHAR(64) NOT NULL,
   is_active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  rotated_at TIMESTAMP,
-  CONSTRAINT unique_active_key UNIQUE (is_active) WHERE is_active = true
+  rotated_at TIMESTAMP
 );
+
+-- Create partial unique index to ensure only one active key
+CREATE UNIQUE INDEX IF NOT EXISTS unique_active_key ON encryption_keys(is_active) WHERE is_active = true;
 
 -- Add comment
 COMMENT ON TABLE encryption_keys IS 'Tracks encryption key versions and rotation history';

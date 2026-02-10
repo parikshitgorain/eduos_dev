@@ -1,78 +1,153 @@
 -- Migration 020: Tamper-Evident Audit Log System
--- Description: Implements SHA-256 hash chain for tamper-evident audit logging
+-- Description: Extends audit_logs table with SHA-256 hash chain for tamper-evident logging
 -- Author: EduOS Platform Team
 -- Date: 2026-02-07
+-- Task: 4.2.1 - Implement tamper-evident audit logging
+-- Dependencies: 002_tenant_provisioning.sql (creates base audit_logs table)
 
 -- ============================================================================
--- AUDIT LOG TABLES
+-- EXTEND AUDIT_LOGS TABLE
+-- ============================================================================
+-- Migration 002 created the base audit_logs table. This migration extends it
+-- with hash chain columns and additional context fields for comprehensive auditing.
 -- ============================================================================
 
--- Main audit log table with hash chain
-CREATE TABLE IF NOT EXISTS audit_logs (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    
-    -- Event details
-    event_type VARCHAR(100) NOT NULL, -- login, logout, data_access, data_modification, permission_change, etc.
-    action VARCHAR(100) NOT NULL, -- create, read, update, delete, grant, revoke, etc.
-    resource_type VARCHAR(100), -- student, payment, invoice, user, role, etc.
-    resource_id UUID, -- ID of the affected resource
-    
-    -- User context
-    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
-    user_email VARCHAR(255),
-    user_role VARCHAR(100),
-    ip_address INET,
-    user_agent TEXT,
-    
-    -- Request context
-    request_id UUID, -- For correlating multiple audit entries
-    session_id UUID,
-    
-    -- Event data
-    event_data JSONB NOT NULL DEFAULT '{}', -- Structured event details
-    old_values JSONB, -- Previous values for updates
-    new_values JSONB, -- New values for updates
-    
-    -- Hash chain for tamper-evidence
-    previous_hash VARCHAR(64), -- SHA-256 hash of previous entry (NULL for genesis block)
-    current_hash VARCHAR(64) NOT NULL, -- SHA-256 hash of this entry
-    
-    -- Metadata
-    severity VARCHAR(20) DEFAULT 'info', -- debug, info, warning, error, critical
-    status VARCHAR(20) DEFAULT 'success', -- success, failure, pending
-    error_message TEXT,
-    
-    -- Timestamps
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    
-    -- Constraints
-    CONSTRAINT audit_logs_severity_check CHECK (severity IN ('debug', 'info', 'warning', 'error', 'critical')),
-    CONSTRAINT audit_logs_status_check CHECK (status IN ('success', 'failure', 'pending'))
-);
+-- Add new columns to existing audit_logs table
+DO $$
+BEGIN
+  -- Rename audit_id to id for consistency (if not already done)
+  IF EXISTS (SELECT 1 FROM information_schema.columns 
+             WHERE table_name = 'audit_logs' AND column_name = 'audit_id') THEN
+    ALTER TABLE audit_logs RENAME COLUMN audit_id TO id;
+  END IF;
 
--- Indexes for performance
-CREATE INDEX idx_audit_logs_tenant_id ON audit_logs(tenant_id);
-CREATE INDEX idx_audit_logs_user_id ON audit_logs(user_id);
-CREATE INDEX idx_audit_logs_event_type ON audit_logs(event_type);
-CREATE INDEX idx_audit_logs_action ON audit_logs(action);
-CREATE INDEX idx_audit_logs_resource ON audit_logs(resource_type, resource_id);
-CREATE INDEX idx_audit_logs_created_at ON audit_logs(created_at DESC);
-CREATE INDEX idx_audit_logs_request_id ON audit_logs(request_id);
-CREATE INDEX idx_audit_logs_session_id ON audit_logs(session_id);
-CREATE INDEX idx_audit_logs_severity ON audit_logs(severity);
+  -- Add action column (rename from event_action if exists, or skip if action already exists)
+  IF EXISTS (SELECT 1 FROM information_schema.columns 
+             WHERE table_name = 'audit_logs' AND column_name = 'event_action') 
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                     WHERE table_name = 'audit_logs' AND column_name = 'action') THEN
+    ALTER TABLE audit_logs RENAME COLUMN event_action TO action;
+  ELSIF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                    WHERE table_name = 'audit_logs' AND column_name = 'action') THEN
+    ALTER TABLE audit_logs ADD COLUMN action VARCHAR(100);
+  END IF;
 
--- Composite index for common queries
-CREATE INDEX idx_audit_logs_tenant_user_date ON audit_logs(tenant_id, user_id, created_at DESC);
-CREATE INDEX idx_audit_logs_tenant_event_date ON audit_logs(tenant_id, event_type, created_at DESC);
+  -- Add user_id column (if not exists)
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'user_id') THEN
+    ALTER TABLE audit_logs ADD COLUMN user_id UUID REFERENCES users(user_id) ON DELETE SET NULL;
+  END IF;
 
--- Enable Row-Level Security
+  -- Add user context columns
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'user_email') THEN
+    ALTER TABLE audit_logs ADD COLUMN user_email VARCHAR(255);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'user_role') THEN
+    ALTER TABLE audit_logs ADD COLUMN user_role VARCHAR(100);
+  END IF;
+
+  -- Add request context columns
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'request_id') THEN
+    ALTER TABLE audit_logs ADD COLUMN request_id UUID;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'session_id') THEN
+    ALTER TABLE audit_logs ADD COLUMN session_id UUID;
+  END IF;
+
+  -- Rename details to event_data for consistency
+  IF EXISTS (SELECT 1 FROM information_schema.columns 
+             WHERE table_name = 'audit_logs' AND column_name = 'details') THEN
+    ALTER TABLE audit_logs RENAME COLUMN details TO event_data;
+  ELSIF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                    WHERE table_name = 'audit_logs' AND column_name = 'event_data') THEN
+    ALTER TABLE audit_logs ADD COLUMN event_data JSONB DEFAULT '{}';
+  END IF;
+
+  -- Add old_values and new_values columns for tracking changes
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'old_values') THEN
+    ALTER TABLE audit_logs ADD COLUMN old_values JSONB;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'new_values') THEN
+    ALTER TABLE audit_logs ADD COLUMN new_values JSONB;
+  END IF;
+
+  -- Add hash chain columns for tamper-evidence
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'previous_hash') THEN
+    ALTER TABLE audit_logs ADD COLUMN previous_hash VARCHAR(64);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'current_hash') THEN
+    ALTER TABLE audit_logs ADD COLUMN current_hash VARCHAR(64);
+  END IF;
+
+  -- Add metadata columns
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'severity') THEN
+    ALTER TABLE audit_logs ADD COLUMN severity VARCHAR(20) DEFAULT 'info';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'status') THEN
+    ALTER TABLE audit_logs ADD COLUMN status VARCHAR(20) DEFAULT 'success';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'error_message') THEN
+    ALTER TABLE audit_logs ADD COLUMN error_message TEXT;
+  END IF;
+
+  -- Add CHECK constraints
+  ALTER TABLE audit_logs DROP CONSTRAINT IF EXISTS audit_logs_severity_check;
+  ALTER TABLE audit_logs ADD CONSTRAINT audit_logs_severity_check 
+    CHECK (severity IN ('debug', 'info', 'warning', 'error', 'critical'));
+
+  ALTER TABLE audit_logs DROP CONSTRAINT IF EXISTS audit_logs_status_check;
+  ALTER TABLE audit_logs ADD CONSTRAINT audit_logs_status_check 
+    CHECK (status IN ('success', 'failure', 'pending'));
+
+  RAISE NOTICE 'Extended audit_logs table with hash chain and context columns';
+END $$;
+
+-- Create indexes for performance (using IF NOT EXISTS to avoid conflicts)
+CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_id ON audit_logs(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON audit_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_event_type ON audit_logs(event_type);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_resource ON audit_logs(resource_type, resource_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_request_id ON audit_logs(request_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_session_id ON audit_logs(session_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_severity ON audit_logs(severity);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON audit_logs(actor_type, actor_id);
+
+-- Composite indexes for common queries
+CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_user_date ON audit_logs(tenant_id, user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_event_date ON audit_logs(tenant_id, event_type, created_at DESC);
+
+-- Enable Row-Level Security (should already be enabled, but ensure it)
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+
+-- Drop old policies if they exist
+DROP POLICY IF EXISTS audit_logs_tenant_isolation ON audit_logs;
+DROP POLICY IF EXISTS audit_logs_system_insert ON audit_logs;
+DROP POLICY IF EXISTS audit_logs_immutable_update ON audit_logs;
+DROP POLICY IF EXISTS audit_logs_immutable_delete ON audit_logs;
 
 -- RLS Policy: Users can only view audit logs for their tenant
 CREATE POLICY audit_logs_tenant_isolation ON audit_logs
     FOR SELECT
-    USING (tenant_id = current_setting('app.current_tenant_id', TRUE)::UUID);
+    USING (tenant_id::text = current_setting('app.current_tenant_id', TRUE));
 
 -- RLS Policy: Only system can insert audit logs (prevent tampering)
 CREATE POLICY audit_logs_system_insert ON audit_logs
@@ -102,7 +177,7 @@ CREATE OR REPLACE FUNCTION compute_audit_hash(
     p_user_id UUID,
     p_event_data JSONB,
     p_previous_hash VARCHAR,
-    p_created_at TIMESTAMP WITH TIME ZONE
+    p_created_at TIMESTAMPTZ
 ) RETURNS VARCHAR(64) AS $$
 DECLARE
     v_hash_input TEXT;
@@ -171,13 +246,15 @@ CREATE OR REPLACE FUNCTION create_audit_log(
     p_new_values JSONB DEFAULT NULL,
     p_severity VARCHAR DEFAULT 'info',
     p_status VARCHAR DEFAULT 'success',
-    p_error_message TEXT DEFAULT NULL
+    p_error_message TEXT DEFAULT NULL,
+    p_actor_type VARCHAR DEFAULT 'user',
+    p_actor_id UUID DEFAULT NULL
 ) RETURNS UUID AS $$
 DECLARE
     v_id UUID;
     v_previous_hash VARCHAR(64);
     v_current_hash VARCHAR(64);
-    v_created_at TIMESTAMP WITH TIME ZONE;
+    v_created_at TIMESTAMPTZ;
 BEGIN
     -- Get current timestamp
     v_created_at := CURRENT_TIMESTAMP;
@@ -220,6 +297,8 @@ BEGIN
         severity,
         status,
         error_message,
+        actor_type,
+        actor_id,
         created_at
     ) VALUES (
         p_tenant_id,
@@ -242,6 +321,8 @@ BEGIN
         p_severity,
         p_status,
         p_error_message,
+        p_actor_type,
+        p_actor_id,
         v_created_at
     ) RETURNING id INTO v_id;
     
@@ -252,21 +333,21 @@ $$ LANGUAGE plpgsql;
 -- Function to verify audit log integrity
 CREATE OR REPLACE FUNCTION verify_audit_chain(
     p_tenant_id UUID,
-    p_start_date TIMESTAMP WITH TIME ZONE DEFAULT NULL,
-    p_end_date TIMESTAMP WITH TIME ZONE DEFAULT NULL
+    p_start_date TIMESTAMPTZ DEFAULT NULL,
+    p_end_date TIMESTAMPTZ DEFAULT NULL
 ) RETURNS TABLE (
     is_valid BOOLEAN,
     total_entries BIGINT,
     invalid_entries BIGINT,
     first_invalid_id UUID,
-    first_invalid_created_at TIMESTAMP WITH TIME ZONE,
+    first_invalid_created_at TIMESTAMPTZ,
     error_message TEXT
 ) AS $$
 DECLARE
     v_total_entries BIGINT := 0;
     v_invalid_entries BIGINT := 0;
     v_first_invalid_id UUID := NULL;
-    v_first_invalid_created_at TIMESTAMP WITH TIME ZONE := NULL;
+    v_first_invalid_created_at TIMESTAMPTZ := NULL;
     v_error_message TEXT := NULL;
     v_previous_hash VARCHAR(64) := NULL;
     v_computed_hash VARCHAR(64);
@@ -288,6 +369,11 @@ BEGIN
             AND (p_end_date IS NULL OR created_at <= p_end_date)
         ORDER BY created_at ASC, id ASC
     LOOP
+        -- Skip entries without hash (legacy entries)
+        IF v_record.current_hash IS NULL THEN
+            CONTINUE;
+        END IF;
+        
         -- Verify previous hash matches
         IF v_record.previous_hash IS DISTINCT FROM v_previous_hash THEN
             v_invalid_entries := v_invalid_entries + 1;
@@ -343,7 +429,7 @@ $$ LANGUAGE plpgsql STABLE;
 -- Table to store retention policies per tenant
 CREATE TABLE IF NOT EXISTS audit_retention_policies (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     
     -- Retention settings
     retention_days INTEGER NOT NULL DEFAULT 2555, -- 7 years default
@@ -353,8 +439,8 @@ CREATE TABLE IF NOT EXISTS audit_retention_policies (
     tier VARCHAR(20) NOT NULL DEFAULT 'basic',
     
     -- Metadata
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     
     CONSTRAINT audit_retention_policies_tier_check CHECK (tier IN ('basic', 'business', 'enterprise')),
     CONSTRAINT audit_retention_policies_unique_tenant UNIQUE (tenant_id)
@@ -366,7 +452,7 @@ ALTER TABLE audit_retention_policies ENABLE ROW LEVEL SECURITY;
 -- RLS Policy
 CREATE POLICY audit_retention_policies_tenant_isolation ON audit_retention_policies
     FOR ALL
-    USING (tenant_id = current_setting('app.current_tenant_id', TRUE)::UUID);
+    USING (tenant_id::text = current_setting('app.current_tenant_id', TRUE));
 
 -- Function to set retention policy based on tier
 CREATE OR REPLACE FUNCTION set_audit_retention_policy(
@@ -411,8 +497,34 @@ COMMENT ON FUNCTION get_last_audit_hash IS 'Gets the last audit log hash for a t
 -- ============================================================================
 
 -- Grant execute permissions on functions
-GRANT EXECUTE ON FUNCTION create_audit_log TO authenticated;
-GRANT EXECUTE ON FUNCTION verify_audit_chain TO authenticated;
-GRANT EXECUTE ON FUNCTION compute_audit_hash TO authenticated;
-GRANT EXECUTE ON FUNCTION get_last_audit_hash TO authenticated;
-GRANT EXECUTE ON FUNCTION set_audit_retention_policy TO authenticated;
+GRANT EXECUTE ON FUNCTION create_audit_log TO eduos_app;
+GRANT EXECUTE ON FUNCTION verify_audit_chain TO eduos_app;
+GRANT EXECUTE ON FUNCTION compute_audit_hash TO eduos_app;
+GRANT EXECUTE ON FUNCTION get_last_audit_hash TO eduos_app;
+GRANT EXECUTE ON FUNCTION set_audit_retention_policy TO eduos_app;
+
+-- ============================================================================
+-- VERIFICATION
+-- ============================================================================
+
+DO $$
+BEGIN
+  -- Verify audit_logs table has hash columns
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'audit_logs' AND column_name = 'current_hash') THEN
+    RAISE EXCEPTION 'Migration failed: current_hash column not added to audit_logs table';
+  END IF;
+
+  -- Verify audit_retention_policies table exists
+  IF NOT EXISTS (SELECT 1 FROM information_schema.tables 
+                 WHERE table_name = 'audit_retention_policies') THEN
+    RAISE EXCEPTION 'Migration failed: audit_retention_policies table not created';
+  END IF;
+
+  RAISE NOTICE 'Migration 020 completed successfully';
+  RAISE NOTICE '✓ Extended audit_logs table with hash chain columns';
+  RAISE NOTICE '✓ audit_retention_policies table created';
+  RAISE NOTICE '✓ Hash chain functions created';
+  RAISE NOTICE '✓ Audit verification functions created';
+  RAISE NOTICE '✓ RLS policies configured for immutability';
+END $$;

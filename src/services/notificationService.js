@@ -432,6 +432,7 @@ class NotificationService {
       priority = 'normal',
       subject,
       message,
+      body,
       data = {},
       channels = ['in_app'],
       scheduled_for = null,
@@ -439,11 +440,14 @@ class NotificationService {
       template_id = null
     } = notificationData;
 
+    // Use body if provided, otherwise use message (for backward compatibility)
+    const notificationBody = body || message;
+
     // Create notification record
     const notificationId = uuidv4();
     const result = await query(
       `INSERT INTO notifications 
-       (notification_id, tenant_id, recipient_id, template_id, type, priority, subject, message, data, channels, scheduled_for, created_by)
+       (notification_id, tenant_id, recipient_id, template_id, type, priority, subject, body, data, channels, scheduled_for, created_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING *`,
       [
@@ -454,7 +458,7 @@ class NotificationService {
         type,
         priority,
         subject,
-        message,
+        notificationBody,
         JSON.stringify(data),
         channels,
         scheduled_for,
@@ -683,7 +687,7 @@ class NotificationService {
    * Check if Do Not Disturb is active
    */
   isDoNotDisturbActive(dndSettings) {
-    if (!dndSettings.enabled) return false;
+    if (!dndSettings || !dndSettings.enabled) return false;
 
     const now = new Date();
     const currentHour = now.getHours();
@@ -742,11 +746,12 @@ class NotificationService {
     // Create audit entry
     await query(
       `INSERT INTO audit_logs 
-       (audit_id, tenant_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, details, ip_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, event_data, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         uuidv4(),
         tenantId,
+        userId,
         'notification_preference',
         'notification_opt_out',
         'notification_preference',
@@ -789,11 +794,12 @@ class NotificationService {
     // Create audit entry
     await query(
       `INSERT INTO audit_logs 
-       (audit_id, tenant_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, details, ip_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, event_data, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         uuidv4(),
         tenantId,
+        userId,
         'notification_preference',
         'notification_opt_in',
         'notification_preference',
@@ -947,11 +953,12 @@ class NotificationService {
     // Create audit entry
     await query(
       `INSERT INTO audit_logs 
-       (audit_id, tenant_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, details, ip_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, event_data, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         uuidv4(),
         tenantId,
+        userId,
         'notification_consent',
         consented ? 'consent_granted' : 'consent_revoked',
         'notification_consent',
@@ -1009,11 +1016,12 @@ class NotificationService {
     // Create audit entry
     await query(
       `INSERT INTO audit_logs 
-       (audit_id, tenant_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, details, ip_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, actor_type, actor_id, event_data, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         uuidv4(),
         tenantId,
+        userId,
         'notification_preference',
         'dnd_settings_updated',
         'notification_preference',

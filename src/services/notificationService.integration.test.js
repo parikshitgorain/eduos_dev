@@ -110,7 +110,7 @@ describe('NotificationService Integration Tests', () => {
         type: 'test',
         priority: 'normal',
         subject: 'Test Notification',
-        message: 'This is a test notification',
+        body: 'This is a test notification',
         channels: ['in_app']
       };
 
@@ -129,7 +129,8 @@ describe('NotificationService Integration Tests', () => {
       const notificationData = {
         recipient_id: testUserId,
         type: 'test',
-        message: 'Scheduled notification',
+        subject: 'Scheduled notification',
+        body: 'This notification is scheduled for future delivery',
         scheduled_for: futureDate
       };
 
@@ -178,7 +179,14 @@ describe('NotificationService Integration Tests', () => {
 
   describe('Analytics', () => {
     it('should track events', async () => {
-      const notificationId = '00000000-0000-0000-0000-000000000003';
+      // Create a real notification first
+      const notificationResult = await query(
+        `INSERT INTO notifications (notification_id, tenant_id, type, recipient_id, subject, body, status)
+         VALUES (gen_random_uuid(), $1, 'test', $2, 'Test Subject', 'Test message', 'sent')
+         RETURNING notification_id`,
+        [testTenantId, testUserId]
+      );
+      const notificationId = notificationResult.rows[0].notification_id;
 
       await notificationService.trackEvent(notificationId, 'sent');
       await notificationService.trackEvent(notificationId, 'delivered');
@@ -215,7 +223,14 @@ describe('NotificationService Integration Tests', () => {
     });
 
     it('should mark notification as read', async () => {
-      const notificationId = '00000000-0000-0000-0000-000000000004';
+      // Create a real notification first
+      const notificationResult = await query(
+        `INSERT INTO notifications (notification_id, tenant_id, type, recipient_id, subject, body, status)
+         VALUES (gen_random_uuid(), $1, 'test', $2, 'Test Subject', 'Test message', 'sent')
+         RETURNING notification_id`,
+        [testTenantId, testUserId]
+      );
+      const notificationId = notificationResult.rows[0].notification_id;
 
       const result = await notificationService.markAsRead(
         testTenantId,

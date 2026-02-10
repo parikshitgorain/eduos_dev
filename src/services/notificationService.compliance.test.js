@@ -21,16 +21,16 @@ describe('NotificationService - Compliance and Opt-Out Management', () => {
 
     // Create test users
     const user1Result = await query(
-      `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, role)
+      `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, roles)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING user_id`,
-      [uuidv4(), testTenantId, 'user1@test.com', 'Test', 'User1', 'student']
+      [uuidv4(), testTenantId, 'user1@test.com', 'Test', 'User1', ['student']]
     );
     testUserId = user1Result.rows[0].user_id;
 
     const user2Result = await query(
-      `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, role)
+      `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, roles)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING user_id`,
-      [uuidv4(), testTenantId, 'user2@test.com', 'Test', 'User2', 'student']
+      [uuidv4(), testTenantId, 'user2@test.com', 'Test', 'User2', ['student']]
     );
     testUser2Id = user2Result.rows[0].user_id;
   });
@@ -244,9 +244,9 @@ describe('NotificationService - Compliance and Opt-Out Management', () => {
       // Create new user without consent
       const newUserId = uuidv4();
       await query(
-        `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, role)
+        `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, roles)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        [newUserId, testTenantId, 'newuser@test.com', 'New', 'User', 'student']
+        [newUserId, testTenantId, 'newuser@test.com', 'New', 'User', ['student']]
       );
 
       const hasConsent = await notificationService.hasConsent(newUserId, 'marketing');
@@ -439,8 +439,8 @@ describe('NotificationService - Compliance and Opt-Out Management', () => {
 
       const auditLog = await query(
         `SELECT * FROM audit_logs 
-         WHERE user_id = $1 AND action = $2 
-         ORDER BY timestamp DESC LIMIT 1`,
+         WHERE user_id = $1 AND event_action = $2 
+         ORDER BY created_at DESC LIMIT 1`,
         [testUserId, 'notification_opt_out']
       );
 
@@ -459,8 +459,8 @@ describe('NotificationService - Compliance and Opt-Out Management', () => {
 
       const auditLog = await query(
         `SELECT * FROM audit_logs 
-         WHERE user_id = $1 AND action = $2 
-         ORDER BY timestamp DESC LIMIT 1`,
+         WHERE user_id = $1 AND event_action = $2 
+         ORDER BY created_at DESC LIMIT 1`,
         [testUserId, 'consent_granted']
       );
 

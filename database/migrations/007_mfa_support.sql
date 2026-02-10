@@ -101,7 +101,7 @@ CREATE POLICY tenant_isolation_tenant_mfa_policy ON tenant_mfa_policy
 -- ============================================================================
 
 -- Add MFA-related columns to users table if they don't exist
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'mfa_enabled') THEN
     ALTER TABLE users ADD COLUMN mfa_enabled BOOLEAN DEFAULT FALSE;
@@ -110,7 +110,7 @@ BEGIN
   IF NOT EXISTS (SELECT FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'mfa_enforced_at') THEN
     ALTER TABLE users ADD COLUMN mfa_enforced_at TIMESTAMPTZ;
   END IF;
-END $;
+END $$;
 
 -- ============================================================================
 -- FUNCTIONS
@@ -130,7 +130,7 @@ CREATE TRIGGER update_tenant_mfa_policy_updated_at
 
 -- Function to check if MFA is required for a user
 CREATE OR REPLACE FUNCTION is_mfa_required(p_user_id UUID, p_tenant_id UUID)
-RETURNS BOOLEAN AS $
+RETURNS BOOLEAN AS $$
 DECLARE
   v_policy_required BOOLEAN;
   v_user_roles TEXT[];
@@ -172,7 +172,7 @@ BEGIN
   
   RETURN FALSE;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- ============================================================================
 -- COMMENTS
@@ -197,11 +197,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON tenant_mfa_policy TO eduos_app;
 -- ============================================================================
 
 -- Log migration completion
-DO $
+DO $$
 BEGIN
   RAISE NOTICE 'Migration 007: MFA Support - COMPLETED';
   RAISE NOTICE 'Created tables: mfa_settings, mfa_recovery_attempts, tenant_mfa_policy';
   RAISE NOTICE 'Added MFA columns to users table';
   RAISE NOTICE 'Created function: is_mfa_required';
   RAISE NOTICE 'Enabled Row-Level Security on all tables';
-END $;
+END $$;

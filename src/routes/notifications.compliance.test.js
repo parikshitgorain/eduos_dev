@@ -37,9 +37,9 @@ describe('Notifications API - Compliance Routes', () => {
 
     // Create test user
     const userResult = await query(
-      `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, role)
+      `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, roles)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING user_id`,
-      [uuidv4(), testTenantId, 'apiuser@test.com', 'API', 'User', 'student']
+      [uuidv4(), testTenantId, 'apiuser@test.com', 'API', 'User', ['student']]
     );
     testUserId = userResult.rows[0].user_id;
   });

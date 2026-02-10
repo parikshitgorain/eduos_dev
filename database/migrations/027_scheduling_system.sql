@@ -11,7 +11,7 @@
 
 CREATE TABLE IF NOT EXISTS rooms (
     room_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     room_name VARCHAR(255) NOT NULL,
     room_code VARCHAR(50) NOT NULL,
     building VARCHAR(255),
@@ -29,8 +29,8 @@ CREATE TABLE IF NOT EXISTS rooms (
 );
 
 -- Index for tenant-based queries
-CREATE INDEX idx_rooms_tenant_id ON rooms(tenant_id);
-CREATE INDEX idx_rooms_active ON rooms(tenant_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_rooms_tenant_id ON rooms(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_rooms_active ON rooms(tenant_id, is_active);
 
 -- ============================================================================
 -- 2. TEACHERS TABLE (Simplified - may reference existing users table)
@@ -39,7 +39,7 @@ CREATE INDEX idx_rooms_active ON rooms(tenant_id, is_active);
 
 CREATE TABLE IF NOT EXISTS teachers (
     teacher_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     user_id UUID, -- Reference to users table if exists
     teacher_code VARCHAR(50) NOT NULL,
     first_name VARCHAR(255) NOT NULL,
@@ -57,8 +57,8 @@ CREATE TABLE IF NOT EXISTS teachers (
 );
 
 -- Index for tenant-based queries
-CREATE INDEX idx_teachers_tenant_id ON teachers(tenant_id);
-CREATE INDEX idx_teachers_active ON teachers(tenant_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_teachers_tenant_id ON teachers(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_teachers_active ON teachers(tenant_id, is_active);
 
 -- ============================================================================
 -- 3. SUBJECTS TABLE
@@ -67,7 +67,7 @@ CREATE INDEX idx_teachers_active ON teachers(tenant_id, is_active);
 
 CREATE TABLE IF NOT EXISTS subjects (
     subject_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     subject_code VARCHAR(50) NOT NULL,
     subject_name VARCHAR(255) NOT NULL,
     description TEXT,
@@ -81,34 +81,48 @@ CREATE TABLE IF NOT EXISTS subjects (
 );
 
 -- Index for tenant-based queries
-CREATE INDEX idx_subjects_tenant_id ON subjects(tenant_id);
-CREATE INDEX idx_subjects_active ON subjects(tenant_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_subjects_tenant_id ON subjects(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_subjects_active ON subjects(tenant_id, is_active);
 
 -- ============================================================================
 -- 4. BATCHES TABLE (Reference to existing hierarchy)
 -- ============================================================================
--- Note: This may already exist in the hierarchy system
--- If it exists, we'll reference it. If not, we create a simplified version.
+-- Note: Batches table already exists from migration 008 (hierarchy system)
+-- We'll extend it with scheduling-specific columns if needed
 
-CREATE TABLE IF NOT EXISTS batches (
-    batch_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    batch_code VARCHAR(50) NOT NULL,
-    batch_name VARCHAR(255) NOT NULL,
-    program_id UUID, -- Reference to program in hierarchy
-    academic_year VARCHAR(20),
-    semester VARCHAR(20),
-    student_count INTEGER DEFAULT 0,
-    is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    
-    CONSTRAINT unique_batch_code_per_tenant UNIQUE (tenant_id, batch_code)
-);
+DO $$
+BEGIN
+  -- Add is_active column if it doesn't exist (migration 008 uses 'status' instead)
+  -- We'll keep both for compatibility
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'batches' AND column_name = 'is_active') THEN
+    ALTER TABLE batches ADD COLUMN is_active BOOLEAN DEFAULT true;
+  END IF;
 
--- Index for tenant-based queries
-CREATE INDEX idx_batches_tenant_id ON batches(tenant_id);
-CREATE INDEX idx_batches_active ON batches(tenant_id, is_active);
+  -- Add academic_year if it doesn't exist
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'batches' AND column_name = 'academic_year') THEN
+    ALTER TABLE batches ADD COLUMN academic_year VARCHAR(20);
+  END IF;
+
+  -- Add semester if it doesn't exist
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'batches' AND column_name = 'semester') THEN
+    ALTER TABLE batches ADD COLUMN semester VARCHAR(20);
+  END IF;
+
+  -- Add student_count if it doesn't exist
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'batches' AND column_name = 'student_count') THEN
+    ALTER TABLE batches ADD COLUMN student_count INTEGER DEFAULT 0;
+  END IF;
+
+  RAISE NOTICE 'Extended batches table with scheduling columns';
+END $$;
+
+-- Index for tenant-based queries (using IF NOT EXISTS since migration 008 created some)
+CREATE INDEX IF NOT EXISTS idx_batches_tenant_id ON batches(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_batches_active ON batches(tenant_id, is_active);
 
 -- ============================================================================
 -- 5. SCHEDULE_SLOTS TABLE
@@ -117,7 +131,7 @@ CREATE INDEX idx_batches_active ON batches(tenant_id, is_active);
 
 CREATE TABLE IF NOT EXISTS schedule_slots (
     slot_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     
     -- Resource references
     room_id UUID NOT NULL REFERENCES rooms(room_id) ON DELETE CASCADE,
@@ -154,12 +168,12 @@ CREATE TABLE IF NOT EXISTS schedule_slots (
 );
 
 -- Indexes for conflict detection queries
-CREATE INDEX idx_schedule_slots_tenant_id ON schedule_slots(tenant_id);
-CREATE INDEX idx_schedule_slots_room ON schedule_slots(tenant_id, room_id, day_of_week, start_time, end_time);
-CREATE INDEX idx_schedule_slots_teacher ON schedule_slots(tenant_id, teacher_id, day_of_week, start_time, end_time);
-CREATE INDEX idx_schedule_slots_batch ON schedule_slots(tenant_id, batch_id, day_of_week, start_time, end_time);
-CREATE INDEX idx_schedule_slots_date_range ON schedule_slots(tenant_id, effective_from, effective_to);
-CREATE INDEX idx_schedule_slots_status ON schedule_slots(tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_schedule_slots_tenant_id ON schedule_slots(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_schedule_slots_room ON schedule_slots(tenant_id, room_id, day_of_week, start_time, end_time);
+CREATE INDEX IF NOT EXISTS idx_schedule_slots_teacher ON schedule_slots(tenant_id, teacher_id, day_of_week, start_time, end_time);
+CREATE INDEX IF NOT EXISTS idx_schedule_slots_batch ON schedule_slots(tenant_id, batch_id, day_of_week, start_time, end_time);
+CREATE INDEX IF NOT EXISTS idx_schedule_slots_date_range ON schedule_slots(tenant_id, effective_from, effective_to);
+CREATE INDEX IF NOT EXISTS idx_schedule_slots_status ON schedule_slots(tenant_id, status);
 
 -- ============================================================================
 -- 6. SCHEDULE_OVERRIDES TABLE
@@ -168,7 +182,7 @@ CREATE INDEX idx_schedule_slots_status ON schedule_slots(tenant_id, status);
 
 CREATE TABLE IF NOT EXISTS schedule_overrides (
     override_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     slot_id UUID NOT NULL REFERENCES schedule_slots(slot_id) ON DELETE CASCADE,
     
     -- Override details
@@ -198,10 +212,10 @@ CREATE TABLE IF NOT EXISTS schedule_overrides (
 );
 
 -- Indexes for override queries
-CREATE INDEX idx_schedule_overrides_tenant_id ON schedule_overrides(tenant_id);
-CREATE INDEX idx_schedule_overrides_slot_id ON schedule_overrides(slot_id);
-CREATE INDEX idx_schedule_overrides_date ON schedule_overrides(tenant_id, override_date);
-CREATE INDEX idx_schedule_overrides_status ON schedule_overrides(tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_schedule_overrides_tenant_id ON schedule_overrides(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_schedule_overrides_slot_id ON schedule_overrides(slot_id);
+CREATE INDEX IF NOT EXISTS idx_schedule_overrides_date ON schedule_overrides(tenant_id, override_date);
+CREATE INDEX IF NOT EXISTS idx_schedule_overrides_status ON schedule_overrides(tenant_id, status);
 
 -- ============================================================================
 -- 7. SCHEDULE_CONFLICTS TABLE
@@ -210,7 +224,7 @@ CREATE INDEX idx_schedule_overrides_status ON schedule_overrides(tenant_id, stat
 
 CREATE TABLE IF NOT EXISTS schedule_conflicts (
     conflict_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     
     -- Conflict details
     conflict_type VARCHAR(50) NOT NULL, -- 'room_double_booking', 'teacher_double_booking', 'batch_double_booking', 'time_overlap'
@@ -237,10 +251,10 @@ CREATE TABLE IF NOT EXISTS schedule_conflicts (
 );
 
 -- Indexes for conflict queries
-CREATE INDEX idx_schedule_conflicts_tenant_id ON schedule_conflicts(tenant_id);
-CREATE INDEX idx_schedule_conflicts_status ON schedule_conflicts(tenant_id, status);
-CREATE INDEX idx_schedule_conflicts_type ON schedule_conflicts(tenant_id, conflict_type);
-CREATE INDEX idx_schedule_conflicts_slots ON schedule_conflicts(slot_id_1, slot_id_2);
+CREATE INDEX IF NOT EXISTS idx_schedule_conflicts_tenant_id ON schedule_conflicts(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_schedule_conflicts_status ON schedule_conflicts(tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_schedule_conflicts_type ON schedule_conflicts(tenant_id, conflict_type);
+CREATE INDEX IF NOT EXISTS idx_schedule_conflicts_slots ON schedule_conflicts(slot_id_1, slot_id_2);
 
 -- ============================================================================
 -- 8. CONFLICT DETECTION FUNCTION
@@ -396,36 +410,43 @@ ALTER TABLE schedule_overrides ENABLE ROW LEVEL SECURITY;
 ALTER TABLE schedule_conflicts ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies for rooms
+DROP POLICY IF EXISTS rooms_tenant_isolation ON rooms;
 CREATE POLICY rooms_tenant_isolation ON rooms
     FOR ALL
     USING (tenant_id = current_setting('app.current_tenant_id')::UUID);
 
 -- RLS Policies for teachers
+DROP POLICY IF EXISTS teachers_tenant_isolation ON teachers;
 CREATE POLICY teachers_tenant_isolation ON teachers
     FOR ALL
     USING (tenant_id = current_setting('app.current_tenant_id')::UUID);
 
 -- RLS Policies for subjects
+DROP POLICY IF EXISTS subjects_tenant_isolation ON subjects;
 CREATE POLICY subjects_tenant_isolation ON subjects
     FOR ALL
     USING (tenant_id = current_setting('app.current_tenant_id')::UUID);
 
--- RLS Policies for batches
+-- RLS Policies for batches (drop and recreate to ensure correct policy)
+DROP POLICY IF EXISTS batches_tenant_isolation ON batches;
 CREATE POLICY batches_tenant_isolation ON batches
     FOR ALL
     USING (tenant_id = current_setting('app.current_tenant_id')::UUID);
 
 -- RLS Policies for schedule_slots
+DROP POLICY IF EXISTS schedule_slots_tenant_isolation ON schedule_slots;
 CREATE POLICY schedule_slots_tenant_isolation ON schedule_slots
     FOR ALL
     USING (tenant_id = current_setting('app.current_tenant_id')::UUID);
 
 -- RLS Policies for schedule_overrides
+DROP POLICY IF EXISTS schedule_overrides_tenant_isolation ON schedule_overrides;
 CREATE POLICY schedule_overrides_tenant_isolation ON schedule_overrides
     FOR ALL
     USING (tenant_id = current_setting('app.current_tenant_id')::UUID);
 
 -- RLS Policies for schedule_conflicts
+DROP POLICY IF EXISTS schedule_conflicts_tenant_isolation ON schedule_conflicts;
 CREATE POLICY schedule_conflicts_tenant_isolation ON schedule_conflicts
     FOR ALL
     USING (tenant_id = current_setting('app.current_tenant_id')::UUID);
@@ -444,24 +465,32 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Apply triggers to all tables
+DROP TRIGGER IF EXISTS update_rooms_updated_at ON rooms;
 CREATE TRIGGER update_rooms_updated_at BEFORE UPDATE ON rooms
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_teachers_updated_at ON teachers;
 CREATE TRIGGER update_teachers_updated_at BEFORE UPDATE ON teachers
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_subjects_updated_at ON subjects;
 CREATE TRIGGER update_subjects_updated_at BEFORE UPDATE ON subjects
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+-- Trigger for batches (drop and recreate to ensure it exists)
+DROP TRIGGER IF EXISTS update_batches_updated_at ON batches;
 CREATE TRIGGER update_batches_updated_at BEFORE UPDATE ON batches
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_schedule_slots_updated_at ON schedule_slots;
 CREATE TRIGGER update_schedule_slots_updated_at BEFORE UPDATE ON schedule_slots
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_schedule_overrides_updated_at ON schedule_overrides;
 CREATE TRIGGER update_schedule_overrides_updated_at BEFORE UPDATE ON schedule_overrides
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_schedule_conflicts_updated_at ON schedule_conflicts;
 CREATE TRIGGER update_schedule_conflicts_updated_at BEFORE UPDATE ON schedule_conflicts
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 

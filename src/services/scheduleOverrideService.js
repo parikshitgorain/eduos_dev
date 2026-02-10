@@ -99,9 +99,9 @@ class ScheduleOverrideService {
 
       // Log the override creation
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, details)
-         VALUES ($1, $2, 'create_schedule_override', 'schedule_override', $3, $4)`,
-        [tenant_id, created_by, override.override_id, JSON.stringify({
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [require('uuid').v4(), tenant_id, created_by, 'schedule', 'create_schedule_override', 'schedule_override', override.override_id, JSON.stringify({
           override_type,
           override_date,
           original_slot: originalSlot,
@@ -173,9 +173,9 @@ class ScheduleOverrideService {
 
       // Log the approval
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, details)
-         VALUES ($1, $2, 'approve_schedule_override', 'schedule_override', $3, $4)`,
-        [tenant_id, approved_by, override_id, JSON.stringify({
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [require('uuid').v4(), tenant_id, approved_by, 'schedule', 'approve_schedule_override', 'schedule_override', override_id, JSON.stringify({
           override_type: override.override_type,
           override_date: override.override_date
         })]
@@ -245,9 +245,9 @@ class ScheduleOverrideService {
 
       // Log the rejection
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, details)
-         VALUES ($1, $2, 'reject_schedule_override', 'schedule_override', $3, $4)`,
-        [tenant_id, rejected_by, override_id, JSON.stringify({
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [require('uuid').v4(), tenant_id, rejected_by, 'schedule', 'reject_schedule_override', 'schedule_override', override_id, JSON.stringify({
           override_type: override.override_type,
           override_date: override.override_date,
           rejection_reason
@@ -531,9 +531,9 @@ class ScheduleOverrideService {
 
       // Log the cancellation
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, details)
-         VALUES ($1, $2, 'cancel_schedule_override', 'schedule_override', $3, $4)`,
-        [tenant_id, cancelled_by, override_id, JSON.stringify({
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [require('uuid').v4(), tenant_id, cancelled_by, 'schedule', 'cancel_schedule_override', 'schedule_override', override_id, JSON.stringify({
           override_type: override.override_type,
           override_date: override.override_date,
           cancellation_reason

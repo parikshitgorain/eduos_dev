@@ -8,7 +8,7 @@
 
 CREATE TABLE IF NOT EXISTS accessibility_reports (
   id SERIAL PRIMARY KEY,
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   wcag_level VARCHAR(10) NOT NULL DEFAULT 'AA',
   overall_score INTEGER NOT NULL CHECK (overall_score >= 0 AND overall_score <= 100),
   total_violations INTEGER NOT NULL DEFAULT 0,
@@ -46,7 +46,7 @@ CREATE POLICY accessibility_reports_tenant_isolation ON accessibility_reports
 CREATE TABLE IF NOT EXISTS accessibility_audit_details (
   id SERIAL PRIMARY KEY,
   report_id INTEGER NOT NULL REFERENCES accessibility_reports(id) ON DELETE CASCADE,
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   page_url TEXT NOT NULL,
   violation_type VARCHAR(50) NOT NULL,
   element_selector TEXT,

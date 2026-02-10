@@ -162,9 +162,9 @@ class MFAService {
 
       // Log audit event
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, details)
-         VALUES ($1, $2, 'mfa_enabled', 'user', $2, '{"method": "totp"}')`,
-        [tenantId, userId]
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [require('uuid').v4(), tenantId, userId, 'mfa', 'mfa_enabled', 'user', userId, JSON.stringify({method: 'totp'})]
       );
 
       await client.query('COMMIT');
@@ -220,9 +220,9 @@ class MFAService {
 
       // Log audit event
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, details)
-         VALUES ($1, $2, 'mfa_disabled', 'user', $2, '{}')`,
-        [tenantId, userId]
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [require('uuid').v4(), tenantId, userId, 'mfa', 'mfa_disabled', 'user', userId, JSON.stringify({})]
       );
 
       await client.query('COMMIT');
@@ -338,9 +338,9 @@ class MFAService {
 
       // Log audit event
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, details)
-         VALUES ($1, $2, 'mfa_backup_codes_regenerated', 'user', $2, '{}')`,
-        [tenantId, userId]
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [require('uuid').v4(), tenantId, userId, 'mfa', 'mfa_backup_codes_regenerated', 'user', userId, JSON.stringify({})]
       );
 
       await client.query('COMMIT');
@@ -461,9 +461,9 @@ class MFAService {
 
       // Log audit event
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, details)
-         VALUES ($1, NULL, 'mfa_policy_updated', 'tenant', $1, $2)`,
-        [tenantId, JSON.stringify(policy)]
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data)
+         VALUES ($1, $2, NULL, $3, $4, $5, $6, $7)`,
+        [require('uuid').v4(), tenantId, 'mfa', 'mfa_policy_updated', 'tenant', tenantId, JSON.stringify(policy)]
       );
 
       await client.query('COMMIT');

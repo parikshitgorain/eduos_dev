@@ -19,9 +19,9 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TABLE IF NOT EXISTS invoices (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-  payment_id UUID REFERENCES payments(id) ON DELETE SET NULL,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
+  student_id UUID NOT NULL REFERENCES students(student_id) ON DELETE CASCADE,
+  payment_id UUID REFERENCES payments(payment_id) ON DELETE SET NULL,
   
   -- Invoice Number (Sequential per tenant per month)
   invoice_number VARCHAR(50) NOT NULL, -- Format: INV-{YYYY}-{MM}-{NNNN}
@@ -100,7 +100,7 @@ GRANT SELECT, INSERT, UPDATE ON invoices TO eduos_app;
 
 CREATE TABLE IF NOT EXISTS invoice_sequences (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   invoice_year INTEGER NOT NULL,
   invoice_month INTEGER NOT NULL CHECK (invoice_month BETWEEN 1 AND 12),
   next_sequence INTEGER NOT NULL DEFAULT 1 CHECK (next_sequence > 0),
@@ -145,7 +145,7 @@ RETURNS TABLE (
   invoice_year INTEGER,
   invoice_month INTEGER,
   invoice_sequence INTEGER
-) AS $
+) AS $$
 DECLARE
   v_year INTEGER;
   v_month INTEGER;
@@ -181,7 +181,7 @@ BEGIN
   -- Return the generated invoice number
   RETURN QUERY SELECT v_invoice_number, v_year, v_month, v_sequence;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- ============================================================================
 -- FUNCTION: Detect Invoice Sequence Gaps
@@ -198,7 +198,7 @@ RETURNS TABLE (
   year INTEGER,
   month INTEGER,
   missing_sequence INTEGER
-) AS $
+) AS $$
 DECLARE
   v_year INTEGER;
   v_month INTEGER;
@@ -232,7 +232,7 @@ BEGIN
       AND i.invoice_sequence = sr.seq
   );
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- ============================================================================
 -- UPDATED_AT TRIGGER
@@ -240,12 +240,12 @@ $ LANGUAGE plpgsql;
 -- Automatically update updated_at timestamp
 
 CREATE OR REPLACE FUNCTION update_invoices_updated_at()
-RETURNS TRIGGER AS $
+RETURNS TRIGGER AS $$
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 CREATE TRIGGER invoices_updated_at_trigger
   BEFORE UPDATE ON invoices
@@ -277,7 +277,7 @@ COMMENT ON FUNCTION detect_invoice_gaps IS 'Detects gaps in invoice sequence num
 -- VERIFICATION
 -- ============================================================================
 
-DO $
+DO $$
 BEGIN
   -- Verify tables exist
   IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'invoices') THEN
@@ -323,4 +323,4 @@ BEGIN
   RAISE NOTICE '✓ detect_invoice_gaps function created';
   RAISE NOTICE '✓ Indexes created for performance';
   RAISE NOTICE '✓ Sequential numbering constraints in place';
-END $;
+END $$;

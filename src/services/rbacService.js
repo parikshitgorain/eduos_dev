@@ -152,12 +152,12 @@ class RBACService {
 
       // Log the role assignment
       await query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, event_type, event_action, actor_type, actor_id, resource_type, resource_id, details)
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, actor_type, actor_id, resource_type, resource_id, event_data)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
+          require('uuid').v4(),
           tenantId,
           assignedBy,
-          'role_assigned',
           'rbac',
           'role_assigned',
           'user',
@@ -213,12 +213,12 @@ class RBACService {
 
       // Log the role removal
       await query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, event_type, event_action, actor_type, actor_id, resource_type, resource_id, details)
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, actor_type, actor_id, resource_type, resource_id, event_data)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
+          require('uuid').v4(),
           tenantId,
           removedBy,
-          'role_removed',
           'rbac',
           'role_removed',
           'user',

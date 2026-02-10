@@ -117,7 +117,7 @@ RETURNS TABLE (
   action VARCHAR,
   role_name VARCHAR,
   hierarchy_level INTEGER
-) AS $
+) AS $$
 DECLARE
   v_role_id UUID;
   v_parent_role_id UUID;
@@ -173,7 +173,7 @@ BEGIN
   JOIN permissions p ON rp.permission_id = p.permission_id
   ORDER BY tur.hierarchy_level ASC, p.resource_type, p.action;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- Function to check if a user has a specific permission
 CREATE OR REPLACE FUNCTION user_has_permission(
@@ -181,7 +181,7 @@ CREATE OR REPLACE FUNCTION user_has_permission(
   p_tenant_id UUID,
   p_permission_name VARCHAR
 )
-RETURNS BOOLEAN AS $
+RETURNS BOOLEAN AS $$
 DECLARE
   v_has_permission BOOLEAN;
 BEGIN
@@ -193,7 +193,7 @@ BEGIN
 
   RETURN v_has_permission;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- Function to get field-level permissions for a user
 CREATE OR REPLACE FUNCTION get_user_field_permissions(
@@ -205,7 +205,7 @@ RETURNS TABLE (
   field_name VARCHAR,
   can_read BOOLEAN,
   can_write BOOLEAN
-) AS $
+) AS $$
 BEGIN
   RETURN QUERY
   SELECT DISTINCT ON (fp.field_name)
@@ -221,7 +221,7 @@ BEGIN
     AND fp.resource_type = p_resource_type
   ORDER BY fp.field_name, r.hierarchy_level ASC;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- Trigger to automatically update updated_at on field_permissions table
 CREATE TRIGGER update_field_permissions_updated_at
@@ -287,7 +287,7 @@ ON CONFLICT (permission_name) DO NOTHING;
 
 -- Function to create default roles for a tenant
 CREATE OR REPLACE FUNCTION create_default_roles(p_tenant_id UUID)
-RETURNS VOID AS $
+RETURNS VOID AS $$
 DECLARE
   v_super_admin_role_id UUID;
   v_institute_admin_role_id UUID;
@@ -410,7 +410,7 @@ BEGIN
 
   RAISE NOTICE 'Created default roles for tenant %', p_tenant_id;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- ============================================================================
 -- GRANTS
@@ -439,10 +439,10 @@ COMMENT ON FUNCTION create_default_roles IS 'Create default role hierarchy for a
 -- MIGRATION COMPLETE
 -- ============================================================================
 
-DO $
+DO $$
 BEGIN
   RAISE NOTICE 'Migration 006: Hierarchical RBAC - COMPLETED';
   RAISE NOTICE 'Created tables: permissions, role_permissions, user_roles, field_permissions';
   RAISE NOTICE 'Created functions: get_user_permissions, user_has_permission, get_user_field_permissions, create_default_roles';
   RAISE NOTICE 'Role hierarchy: SuperAdmin → InstituteAdmin → CenterAdmin → Teacher → Student';
-END $;
+END $$;

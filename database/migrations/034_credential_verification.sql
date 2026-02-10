@@ -16,7 +16,7 @@
 
 CREATE TABLE IF NOT EXISTS credential_signing_keys (
   id SERIAL PRIMARY KEY,
-  tenant_id VARCHAR(255) NOT NULL,
+  tenant_id UUID NOT NULL,
   public_key TEXT NOT NULL,
   private_key TEXT NOT NULL, -- Encrypted in production
   is_active BOOLEAN DEFAULT true,
@@ -34,7 +34,7 @@ CREATE INDEX idx_credential_keys_active ON credential_signing_keys(tenant_id, is
 ALTER TABLE credential_signing_keys ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation_credential_keys ON credential_signing_keys
-  USING (tenant_id = current_setting('app.current_tenant', true)::VARCHAR);
+  USING (tenant_id::TEXT = current_setting('app.current_tenant', true));
 
 -- ============================================================================
 -- VERIFIABLE CREDENTIALS TABLE
@@ -44,8 +44,8 @@ CREATE POLICY tenant_isolation_credential_keys ON credential_signing_keys
 CREATE TABLE IF NOT EXISTS verifiable_credentials (
   id SERIAL PRIMARY KEY,
   credential_id UUID UNIQUE NOT NULL,
-  student_id VARCHAR(255) NOT NULL,
-  tenant_id VARCHAR(255) NOT NULL,
+  student_id UUID NOT NULL,
+  tenant_id UUID NOT NULL,
   credential_type VARCHAR(50) NOT NULL, -- 'graduation', 'certificate', 'transcript'
   credential_data JSONB NOT NULL,
   signature TEXT NOT NULL, -- RSA-2048 signature (base64)
@@ -59,7 +59,9 @@ CREATE TABLE IF NOT EXISTS verifiable_credentials (
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW(),
   CONSTRAINT fk_verifiable_cred_tenant FOREIGN KEY (tenant_id) 
-    REFERENCES tenants(tenant_id) ON DELETE CASCADE
+    REFERENCES tenants(tenant_id) ON DELETE CASCADE,
+  CONSTRAINT fk_verifiable_cred_student FOREIGN KEY (student_id)
+    REFERENCES students(student_id) ON DELETE CASCADE
 );
 
 -- Indexes
@@ -74,7 +76,7 @@ CREATE INDEX idx_verifiable_cred_revoked ON verifiable_credentials(is_revoked, t
 ALTER TABLE verifiable_credentials ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation_verifiable_cred ON verifiable_credentials
-  USING (tenant_id = current_setting('app.current_tenant', true)::VARCHAR);
+  USING (tenant_id::TEXT = current_setting('app.current_tenant', true));
 
 -- ============================================================================
 -- CREDENTIAL VERIFICATIONS TABLE
@@ -168,7 +170,7 @@ CREATE TRIGGER trigger_update_credential_timestamp
 
 -- Function to get credential verification statistics
 CREATE OR REPLACE FUNCTION get_credential_verification_stats(
-  p_tenant_id VARCHAR,
+  p_tenant_id UUID,
   p_days INTEGER DEFAULT 30
 )
 RETURNS TABLE (
@@ -244,12 +246,12 @@ COMMENT ON COLUMN credential_blockchain_anchors.blockchain_hash IS 'SHA-256 hash
 -- ============================================================================
 
 -- Grant permissions (adjust based on your role structure)
-GRANT SELECT, INSERT, UPDATE ON credential_signing_keys TO authenticated_users;
-GRANT SELECT, INSERT, UPDATE ON verifiable_credentials TO authenticated_users;
-GRANT SELECT, INSERT ON credential_verifications TO authenticated_users;
-GRANT SELECT, INSERT ON credential_blockchain_anchors TO authenticated_users;
-GRANT SELECT ON credential_types TO authenticated_users;
-GRANT SELECT ON credential_summary TO authenticated_users;
+GRANT SELECT, INSERT, UPDATE ON credential_signing_keys TO eduos_app;
+GRANT SELECT, INSERT, UPDATE ON verifiable_credentials TO eduos_app;
+GRANT SELECT, INSERT ON credential_verifications TO eduos_app;
+GRANT SELECT, INSERT ON credential_blockchain_anchors TO eduos_app;
+GRANT SELECT ON credential_types TO eduos_app;
+GRANT SELECT ON credential_summary TO eduos_app;
 
 -- Grant sequence permissions
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated_users;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO eduos_app;

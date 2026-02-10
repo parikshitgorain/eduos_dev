@@ -62,6 +62,10 @@ describe('Authentication Routes', () => {
     // Clean up test data
     await query('DELETE FROM users WHERE tenant_id = $1', [testTenantId]);
     await query('DELETE FROM tenants WHERE tenant_id = $1', [testTenantId]);
+    
+    // Close database pool
+    const { pool } = require('../config/database');
+    await pool.end();
   });
 
   describe('GET /.well-known/openid-configuration', () => {
@@ -285,13 +289,13 @@ describe('Authentication Routes', () => {
       // Verify audit log was created
       const auditResult = await query(
         `SELECT * FROM audit_logs 
-         WHERE tenant_id = $1 AND user_id = $2 AND action = 'user_logout'
+         WHERE tenant_id = $1 AND user_id = $2 AND event_action = 'logout'
          ORDER BY created_at DESC LIMIT 1`,
         [testTenantId, testUserId]
       );
 
       expect(auditResult.rowCount).toBeGreaterThan(0);
-      expect(auditResult.rows[0].action).toBe('user_logout');
+      expect(auditResult.rows[0].event_action).toBe('logout');
     });
   });
 
@@ -977,7 +981,7 @@ describe('Authentication Routes', () => {
       // Verify audit log was created
       const auditLog = await query(
         `SELECT * FROM audit_logs 
-         WHERE user_id = $1 AND action = 'user_logout' 
+         WHERE user_id = $1 AND event_action = 'logout' 
          ORDER BY created_at DESC LIMIT 1`,
         [testUserId]
       );

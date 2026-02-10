@@ -19,10 +19,10 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TABLE IF NOT EXISTS refund_requests (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   
   -- Payment/Invoice Reference
-  payment_id UUID REFERENCES payments(id) ON DELETE CASCADE,
+  payment_id UUID REFERENCES payments(payment_id) ON DELETE CASCADE,
   invoice_id UUID REFERENCES invoices(id) ON DELETE CASCADE,
   
   -- Refund Details
@@ -98,7 +98,7 @@ GRANT SELECT, INSERT, UPDATE ON refund_requests TO eduos_app;
 
 CREATE TABLE IF NOT EXISTS refund_approval_history (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   refund_request_id UUID NOT NULL REFERENCES refund_requests(id) ON DELETE CASCADE,
   
   -- Approval Details
@@ -136,7 +136,7 @@ GRANT SELECT, INSERT ON refund_approval_history TO eduos_app;
 
 CREATE TABLE IF NOT EXISTS credit_notes (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   
   -- References
   invoice_id UUID NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
@@ -201,7 +201,7 @@ RETURNS TABLE (
   credit_note_year INTEGER,
   credit_note_month INTEGER,
   credit_note_sequence INTEGER
-) AS $
+) AS $$
 DECLARE
   v_year INTEGER;
   v_month INTEGER;
@@ -228,11 +228,11 @@ BEGIN
   
   RETURN QUERY SELECT v_credit_note_number, v_year, v_month, v_sequence;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- Function to check if refund amount is valid
 CREATE OR REPLACE FUNCTION validate_refund_amount()
-RETURNS TRIGGER AS $
+RETURNS TRIGGER AS $$
 DECLARE
   v_payment_amount INTEGER;
   v_invoice_amount INTEGER;
@@ -283,7 +283,7 @@ BEGIN
   
   RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 -- Trigger to validate refund amount
 CREATE TRIGGER validate_refund_amount_trigger
@@ -296,12 +296,12 @@ CREATE TRIGGER validate_refund_amount_trigger
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION update_refund_requests_updated_at()
-RETURNS TRIGGER AS $
+RETURNS TRIGGER AS $$
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 CREATE TRIGGER refund_requests_updated_at_trigger
   BEFORE UPDATE ON refund_requests
@@ -309,12 +309,12 @@ CREATE TRIGGER refund_requests_updated_at_trigger
   EXECUTE FUNCTION update_refund_requests_updated_at();
 
 CREATE OR REPLACE FUNCTION update_credit_notes_updated_at()
-RETURNS TRIGGER AS $
+RETURNS TRIGGER AS $$
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 CREATE TRIGGER credit_notes_updated_at_trigger
   BEFORE UPDATE ON credit_notes
@@ -343,7 +343,7 @@ COMMENT ON COLUMN credit_notes.credit_amount IS 'Amount in smallest currency uni
 -- VERIFICATION
 -- ============================================================================
 
-DO $
+DO $$
 BEGIN
   -- Verify tables exist
   IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'refund_requests') THEN
@@ -387,4 +387,4 @@ BEGIN
   RAISE NOTICE '✓ Indexes created for performance';
   RAISE NOTICE '✓ Approval chain workflow implemented';
   RAISE NOTICE '✓ Refund amount validation in place';
-END $;
+END $$;

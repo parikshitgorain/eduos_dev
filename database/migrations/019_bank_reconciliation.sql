@@ -13,7 +13,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Bank accounts table
 CREATE TABLE IF NOT EXISTS bank_accounts (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   account_name VARCHAR(255) NOT NULL,
   account_number VARCHAR(100) NOT NULL,
   bank_name VARCHAR(255) NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS bank_accounts (
 -- Bank reconciliation sessions table
 CREATE TABLE IF NOT EXISTS bank_reconciliation_sessions (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   bank_account_id UUID NOT NULL REFERENCES bank_accounts(id) ON DELETE CASCADE,
   statement_date DATE NOT NULL,
   statement_file_name VARCHAR(500),
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS bank_reconciliation_sessions (
 -- Bank transactions table (parsed from uploaded statements)
 CREATE TABLE IF NOT EXISTS bank_transactions (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   reconciliation_session_id UUID NOT NULL REFERENCES bank_reconciliation_sessions(id) ON DELETE CASCADE,
   bank_account_id UUID NOT NULL REFERENCES bank_accounts(id) ON DELETE CASCADE,
   transaction_date DATE NOT NULL,
@@ -68,10 +68,10 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
 -- Reconciliation matches table
 CREATE TABLE IF NOT EXISTS reconciliation_matches (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   reconciliation_session_id UUID NOT NULL REFERENCES bank_reconciliation_sessions(id) ON DELETE CASCADE,
   bank_transaction_id UUID NOT NULL REFERENCES bank_transactions(id) ON DELETE CASCADE,
-  payment_id UUID REFERENCES payments(id) ON DELETE CASCADE,
+  payment_id UUID REFERENCES payments(payment_id) ON DELETE CASCADE,
   match_type VARCHAR(50) NOT NULL, -- matched, discrepancy, unmatched_bank, unmatched_system, manual_match
   match_confidence DECIMAL(5, 2), -- 0.00 to 100.00
   amount_difference DECIMAL(15, 2) DEFAULT 0,
@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS reconciliation_matches (
 -- Reconciliation discrepancies table
 CREATE TABLE IF NOT EXISTS reconciliation_discrepancies (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   reconciliation_session_id UUID NOT NULL REFERENCES bank_reconciliation_sessions(id) ON DELETE CASCADE,
   reconciliation_match_id UUID NOT NULL REFERENCES reconciliation_matches(id) ON DELETE CASCADE,
   discrepancy_type VARCHAR(100) NOT NULL, -- amount_mismatch, date_mismatch, missing_payment, duplicate_entry

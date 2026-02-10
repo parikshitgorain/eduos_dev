@@ -132,12 +132,12 @@ router.post('/api/v1/auth/login', async (req, res) => {
     
     // Log successful login
     await query(
-      `INSERT INTO audit_logs (tenant_id, user_id, action, event_type, event_action, actor_type, actor_id, resource_type, details)
+      `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, actor_type, actor_id, resource_type, event_data)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
+        require('uuid').v4(),
         user.tenant_id,
         user.user_id,
-        'user_login',
         'authentication',
         'login',
         'user',
@@ -524,12 +524,12 @@ router.get('/:provider/callback', async (req, res) => {
 
     // Log authentication event
     await query(
-      `INSERT INTO audit_logs (tenant_id, user_id, action, event_type, event_action, actor_type, actor_id, resource_type, details)
+      `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, actor_type, actor_id, resource_type, event_data)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
+        require('uuid').v4(),
         userInfo.tenantId,
         userId,
-        'user_login',
         'authentication',
         'login',
         'user',
@@ -695,12 +695,12 @@ router.post('/logout', async (req, res) => {
 
       // Log logout event
       await query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, event_type, event_action, actor_type, actor_id, resource_type, details)
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, actor_type, actor_id, resource_type, event_data)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [
+          require('uuid').v4(),
           decoded.tenant_id,
           decoded.sub,
-          'user_logout',
           'authentication',
           'logout',
           'user',

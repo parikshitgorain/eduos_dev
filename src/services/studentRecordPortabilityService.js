@@ -187,11 +187,13 @@ class StudentRecordPortabilityService {
 
     // Log export in audit trail
     await db.query(
-      `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, metadata, timestamp)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+      `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
       [
+        require('uuid').v4(),
         tenantId,
         exportedBy,
+        'student_record',
         'EXPORT_STUDENT_RECORD',
         'student',
         studentId,
@@ -316,11 +318,13 @@ class StudentRecordPortabilityService {
 
       // Log import in audit trail
       await client.query(
-        `INSERT INTO audit_logs (tenant_id, user_id, action, resource_type, resource_id, metadata, timestamp)
-         VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+        `INSERT INTO audit_logs (id, tenant_id, user_id, event_type, event_action, resource_type, resource_id, event_data, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
         [
+          require('uuid').v4(),
           tenantId,
           importedBy,
+          'student_record',
           'IMPORT_STUDENT_RECORD',
           'student',
           studentId,

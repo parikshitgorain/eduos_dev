@@ -23,11 +23,24 @@ async function runMigrations() {
   try {
     console.log('Starting database migrations...');
     
+    // Bootstrap: Create schema_migrations table if it doesn't exist
+    // This allows the migration system to track which migrations have been applied
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version VARCHAR(50) PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        description TEXT
+      );
+    `);
+    console.log('✓ Schema migrations table ready');
+    
     // Get list of migration files
     const migrationsDir = path.join(__dirname, 'migrations');
     const files = fs.readdirSync(migrationsDir)
       .filter(f => f.endsWith('.sql') && !f.includes('rollback'))
       .sort();
+    
+    console.log(`Found ${files.length} migration files\n`);
     
     for (const file of files) {
       const version = file.split('_')[0];
@@ -54,10 +67,11 @@ async function runMigrations() {
       console.log(`✓ Migration ${file} completed successfully`);
     }
     
-    console.log('\nAll migrations completed successfully!');
+    console.log('\n✅ All migrations completed successfully!');
     
   } catch (error) {
-    console.error('Migration failed:', error);
+    console.error('\n❌ Migration failed:', error.message);
+    console.error('\nError details:', error);
     process.exit(1);
   } finally {
     client.release();

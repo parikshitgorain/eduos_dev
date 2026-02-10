@@ -94,12 +94,12 @@ CREATE POLICY conflicts_tenant_isolation ON sync_conflicts
   USING (tenant_id = current_setting('app.current_tenant_id', TRUE)::UUID);
 
 -- ============================================================================
--- SESSIONS TABLE (Reference)
+-- CLASS_SESSIONS TABLE (Reference)
 -- ============================================================================
 -- Stores session/class information for attendance tracking
 -- This is a simplified version - full implementation would be more complex
 
-CREATE TABLE IF NOT EXISTS sessions (
+CREATE TABLE IF NOT EXISTS class_sessions (
   -- Primary identifiers
   session_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id UUID NOT NULL,
@@ -122,16 +122,16 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 -- Indexes
-CREATE INDEX idx_sessions_tenant ON sessions(tenant_id);
-CREATE INDEX idx_sessions_batch ON sessions(batch_id);
-CREATE INDEX idx_sessions_date ON sessions(session_date);
-CREATE INDEX idx_sessions_status ON sessions(status);
+CREATE INDEX idx_class_sessions_tenant ON class_sessions(tenant_id);
+CREATE INDEX idx_class_sessions_batch ON class_sessions(batch_id);
+CREATE INDEX idx_class_sessions_date ON class_sessions(session_date);
+CREATE INDEX idx_class_sessions_status ON class_sessions(status);
 
 -- Enable Row-Level Security (RLS)
-ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE class_sessions ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policy: Users can only access sessions for their tenant
-CREATE POLICY sessions_tenant_isolation ON sessions
+CREATE POLICY class_sessions_tenant_isolation ON class_sessions
   FOR ALL
   USING (tenant_id = current_setting('app.current_tenant_id', TRUE)::UUID);
 
@@ -154,9 +154,9 @@ CREATE TRIGGER update_attendance_records_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
 
--- Trigger for sessions
-CREATE TRIGGER update_sessions_updated_at
-  BEFORE UPDATE ON sessions
+-- Trigger for class_sessions
+CREATE TRIGGER update_class_sessions_updated_at
+  BEFORE UPDATE ON class_sessions
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
 
@@ -174,4 +174,4 @@ COMMENT ON TABLE sync_conflicts IS 'Logs conflicts detected during attendance sy
 COMMENT ON COLUMN sync_conflicts.resolution_rule IS 'Rule used to resolve conflict (e.g., earliest_client_timestamp)';
 COMMENT ON COLUMN sync_conflicts.conflict_details IS 'Full JSON details of conflict resolution';
 
-COMMENT ON TABLE sessions IS 'Stores session/class information for attendance tracking';
+COMMENT ON TABLE class_sessions IS 'Stores session/class information for attendance tracking';

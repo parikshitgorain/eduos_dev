@@ -144,7 +144,7 @@ WHERE verification_required = true;
 
 -- Index for payment lookups by tenant and status
 CREATE INDEX IF NOT EXISTS idx_payments_tenant_status 
-ON payments(tenant_id, payment_status, created_at);
+ON payments(tenant_id, status, created_at);
 
 -- Index for payment lookups by student
 CREATE INDEX IF NOT EXISTS idx_payments_student 

@@ -1,6 +1,6 @@
--- Migration: Multi-Channel Messaging System
+-- Migration: Multi-Channel Messaging System - Template Support
 -- Version: 032
--- Description: Implements multi-channel notification system with Email, SMS, Push, and In-App channels
+-- Description: Adds versioned message templates and approval workflow to existing notification system
 -- Author: EduOS Platform Team
 -- Date: 2026-02-09
 
@@ -62,34 +62,21 @@ CREATE POLICY template_approvals_tenant_isolation ON template_approvals
     USING (tenant_id = current_setting('app.current_tenant_id')::uuid);
 
 -- =====================================================================================
--- NOTIFICATIONS TABLE
+-- EXTEND EXISTING NOTIFICATIONS TABLE
 -- =====================================================================================
-CREATE TABLE IF NOT EXISTS notifications (
-    notification_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
-    recipient_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    template_id UUID REFERENCES notification_templates(template_id),
-    type VARCHAR(100) NOT NULL,
-    priority VARCHAR(50) NOT NULL DEFAULT 'normal', -- 'low', 'normal', 'high', 'critical'
-    subject TEXT,
-    message TEXT NOT NULL,
-    data JSONB DEFAULT '{}'::jsonb,
-    channels VARCHAR(50)[] NOT NULL DEFAULT ARRAY['in_app'], -- ['email', 'sms', 'push', 'in_app']
-    scheduled_for TIMESTAMP WITH TIME ZONE,
-    created_by UUID REFERENCES users(user_id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
+-- Add template_id column to existing notifications table
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS template_id UUID REFERENCES notification_templates(template_id);
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS template_version INTEGER;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS recipient_id UUID REFERENCES users(user_id);
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS priority VARCHAR(50) DEFAULT 'normal';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS channels VARCHAR(50)[] DEFAULT ARRAY['email'];
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS data JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS scheduled_for TIMESTAMP WITH TIME ZONE;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES users(user_id);
 
-CREATE INDEX idx_notifications_tenant ON notifications(tenant_id);
-CREATE INDEX idx_notifications_recipient ON notifications(recipient_id);
-CREATE INDEX idx_notifications_scheduled ON notifications(scheduled_for) WHERE scheduled_for IS NOT NULL;
-CREATE INDEX idx_notifications_created_at ON notifications(created_at);
-
--- Enable RLS
-ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY notifications_tenant_isolation ON notifications
-    USING (tenant_id = current_setting('app.current_tenant_id')::uuid);
+CREATE INDEX IF NOT EXISTS idx_notifications_template ON notifications(template_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_scheduled ON notifications(scheduled_for) WHERE scheduled_for IS NOT NULL;
 
 -- =====================================================================================
 -- NOTIFICATION DELIVERY LOG TABLE
@@ -136,17 +123,44 @@ CREATE TABLE IF NOT EXISTS notification_opt_outs (
     channel VARCHAR(50) NOT NULL, -- 'email', 'sms', 'push', 'all'
     notification_type VARCHAR(100), -- NULL means all types
     reason TEXT,
-    opted_out_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(user_id, channel, notification_type)
+    opted_out_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_opt_outs_user ON notification_opt_outs(user_id);
 CREATE INDEX idx_opt_outs_channel ON notification_opt_outs(channel);
+CREATE INDEX idx_opt_outs_type ON notification_opt_outs(notification_type);
+
+-- Create unique index for opt-out uniqueness (supports COALESCE in expression)
+CREATE UNIQUE INDEX idx_opt_outs_unique ON notification_opt_outs(user_id, channel, COALESCE(notification_type, ''));
 
 -- Enable RLS
 ALTER TABLE notification_opt_outs ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY opt_outs_tenant_isolation ON notification_opt_outs
+    USING (tenant_id = current_setting('app.current_tenant_id')::uuid);
+
+-- =====================================================================================
+-- NOTIFICATION CONSENTS TABLE (GDPR Compliance)
+-- =====================================================================================
+CREATE TABLE IF NOT EXISTS notification_consents (
+    consent_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    notification_type VARCHAR(100) NOT NULL, -- 'marketing', 'newsletter', 'promotional', etc.
+    consented BOOLEAN NOT NULL DEFAULT false,
+    consent_source VARCHAR(100) NOT NULL, -- 'user_action', 'registration', 'admin', 'import'
+    consent_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, notification_type)
+);
+
+CREATE INDEX idx_consents_user ON notification_consents(user_id);
+CREATE INDEX idx_consents_type ON notification_consents(notification_type);
+CREATE INDEX idx_consents_tenant ON notification_consents(tenant_id);
+
+-- Enable RLS
+ALTER TABLE notification_consents ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY consents_tenant_isolation ON notification_consents
     USING (tenant_id = current_setting('app.current_tenant_id')::uuid);
 
 -- =====================================================================================
@@ -224,31 +238,47 @@ $$ LANGUAGE plpgsql;
 -- AUDIT TRIGGERS
 -- =====================================================================================
 
+-- Drop existing trigger if it exists
+DROP TRIGGER IF EXISTS notification_template_audit ON notification_templates;
+
 -- Trigger for notification_templates updates
 CREATE OR REPLACE FUNCTION audit_notification_template_changes()
 RETURNS TRIGGER AS $$
 BEGIN
     IF TG_OP = 'UPDATE' THEN
+        -- Use current audit_logs schema (id, event_action, event_data)
         INSERT INTO audit_logs (
+            id,
             tenant_id,
             user_id,
-            action,
+            event_type,
+            event_action,
             resource_type,
             resource_id,
-            changes,
+            actor_type,
+            actor_id,
+            event_data,
             ip_address,
             user_agent
         ) VALUES (
+            gen_random_uuid(),
             NEW.tenant_id,
             NEW.created_by,
+            'template',
             'template_updated',
             'notification_template',
             NEW.template_id,
+            'user',
+            NEW.created_by,
             jsonb_build_object(
                 'old', row_to_json(OLD),
                 'new', row_to_json(NEW)
             ),
-            current_setting('app.client_ip', true),
+            CASE 
+                WHEN current_setting('app.client_ip', true) IS NOT NULL 
+                THEN current_setting('app.client_ip', true)::inet
+                ELSE NULL
+            END,
             current_setting('app.user_agent', true)
         );
     END IF;
@@ -267,10 +297,10 @@ CREATE TRIGGER notification_template_audit
 
 COMMENT ON TABLE notification_templates IS 'Stores reusable notification templates with versioning and approval workflow';
 COMMENT ON TABLE template_approvals IS 'Manages approval workflow for notification templates';
-COMMENT ON TABLE notifications IS 'Stores all notifications sent through the system';
 COMMENT ON TABLE notification_delivery_log IS 'Tracks delivery attempts and status for each notification';
 COMMENT ON TABLE notification_analytics IS 'Tracks engagement events (opens, clicks) for notifications';
-COMMENT ON TABLE notification_opt_outs IS 'Manages user opt-out preferences for notifications';
+COMMENT ON TABLE notification_opt_outs IS 'Manages user opt-out preferences for notifications (CAN-SPAM compliance)';
+COMMENT ON TABLE notification_consents IS 'Tracks user consent for marketing messages (GDPR compliance)';
 
 COMMENT ON COLUMN notification_templates.status IS 'Template status: draft, pending_approval, published, archived';
 COMMENT ON COLUMN notification_templates.parent_template_id IS 'Reference to previous version when creating new version of published template';
@@ -278,3 +308,5 @@ COMMENT ON COLUMN notification_templates.variables IS 'Array of variable names t
 COMMENT ON COLUMN notifications.priority IS 'Priority level: low, normal, high, critical. Critical overrides DND settings';
 COMMENT ON COLUMN notifications.channels IS 'Array of channels to attempt delivery: email, sms, push, in_app';
 COMMENT ON COLUMN notification_delivery_log.status IS 'Delivery status: pending, sent, delivered, failed, bounced';
+COMMENT ON COLUMN notification_consents.consent_source IS 'Source of consent: user_action, registration, admin, import';
+COMMENT ON COLUMN notification_opt_outs.notification_type IS 'NULL means opted out of all notification types for this channel';
