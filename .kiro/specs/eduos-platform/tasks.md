@@ -742,7 +742,7 @@ Each task is considered complete when:
 
 ### 5.7 Accessibility & Generative Assist
 
-- [ ] 5.7.1 Implement WCAG 2.1 AA compliance
+- [x] 5.7.1 Implement WCAG 2.1 AA compliance
   - **Definition of Done:**
     - Automated testing: axe-core or similar tool
     - Manual testing: screen reader compatibility (NVDA, VoiceOver)

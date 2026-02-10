@@ -97,7 +97,9 @@ database/
    ├── 033_student_record_portability.sql     # Student record portability ✅
    ├── 033_student_record_portability_rollback.sql # Record portability rollback
    ├── 034_credential_verification.sql        # Cryptographic credential verification ✅
-   └── 034_credential_verification_rollback.sql # Credential verification rollback
+   ├── 034_credential_verification_rollback.sql # Credential verification rollback
+   ├── 035_accessibility_compliance.sql       # WCAG 2.1 AA compliance ✅
+   └── 035_accessibility_compliance_rollback.sql # Accessibility compliance rollback
 ├── tests/                              # Test suites
 │   └── rls_isolation.test.sql         # RLS isolation tests
 └── docs/                               # Documentation
@@ -386,6 +388,18 @@ database/
     - Immutable credential records with cryptographic integrity
     - SHA-256 hashing for credential data
     - Revocation support for compromised credentials
+    - RLS-protected
+
+### Phase 5: Advanced Features - Accessibility (Task 5.7.1) ✅
+
+45. **accessibility_reports** - WCAG 2.1 AA compliance reports
+    - Automated accessibility audit results
+    - WCAG level tracking (A, AA, AAA)
+    - Overall accessibility score (0-100)
+    - Violation counts by type (color-contrast, keyboard-navigation, screen-reader)
+    - Compliance status (Compliant, Non-Compliant, Partial)
+    - Recommendations for improvement
+    - Historical compliance tracking
     - RLS-protected
 
 ### Security Features
