@@ -27,14 +27,17 @@ class ApprovalStatus(str, Enum):
 
 class ExplainabilityMetadata(BaseModel):
     """Explainability information for AI predictions"""
-    model_config = ConfigDict(json_schema_extra={
-        "example": {
-            "reason_codes": ["high_similarity", "matching_dob", "phonetic_match"],
-            "shap_values": {"name_similarity": 0.45, "dob_match": 0.35, "address_similarity": 0.20},
-            "feature_importance": {"name": 0.50, "dob": 0.30, "address": 0.20},
-            "model_version": "duplicate-detection-v1.2.0"
+    model_config = ConfigDict(
+        protected_namespaces=(),
+        json_schema_extra={
+            "example": {
+                "reason_codes": ["high_similarity", "matching_dob", "phonetic_match"],
+                "shap_values": {"name_similarity": 0.45, "dob_match": 0.35, "address_similarity": 0.20},
+                "feature_importance": {"name": 0.50, "dob": 0.30, "address": 0.20},
+                "model_version": "duplicate-detection-v1.2.0"
+            }
         }
-    })
+    )
     
     reason_codes: List[str] = Field(..., description="Human-readable reason codes")
     shap_values: Optional[Dict[str, float]] = Field(None, description="SHAP feature importance values")

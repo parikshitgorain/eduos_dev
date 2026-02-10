@@ -707,6 +707,8 @@ class DashboardRequest(BaseModel):
 
 class AccuracyMetrics(BaseModel):
     """Model accuracy metrics"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     model_name: str
     time_range_days: int
     total_predictions: int
@@ -718,6 +720,8 @@ class AccuracyMetrics(BaseModel):
 
 class ConfidenceDistribution(BaseModel):
     """Confidence score distribution"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     model_name: str
     time_range_days: int
     total_predictions: int
@@ -731,6 +735,8 @@ class ConfidenceDistribution(BaseModel):
 
 class BiasMetrics(BaseModel):
     """Bias and fairness metrics"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     model_name: str
     time_range_days: int
     bias_detected: bool
@@ -741,6 +747,8 @@ class BiasMetrics(BaseModel):
 
 class SHAPSummary(BaseModel):
     """SHAP values summary"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     model_name: str
     time_range_days: int
     total_predictions_analyzed: Optional[int] = None
@@ -750,6 +758,8 @@ class SHAPSummary(BaseModel):
 
 class HistoricalTrends(BaseModel):
     """Historical performance trends"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     model_name: str
     days: int
     interval_days: Optional[int] = None
@@ -759,6 +769,8 @@ class HistoricalTrends(BaseModel):
 
 class DashboardSummary(BaseModel):
     """Complete dashboard summary"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     model_name: str
     time_range_days: int
     generated_at: str
@@ -1532,6 +1544,8 @@ class StudentRiskData(BaseModel):
 
 class RiskScoreResult(BaseModel):
     """Risk score result for a student"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     student_id: str
     risk_score: int = Field(..., ge=0, le=100, description="Risk score (0-100)")
     risk_level: str = Field(..., description="Risk level: low, medium, high")
@@ -1565,6 +1579,8 @@ class BatchRiskScoreRequest(BaseModel):
 
 class BatchRiskScoreResponse(BaseModel):
     """Response for batch risk scoring"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     results: List[RiskScoreResult]
     total_students: int
     high_risk_count: int
@@ -1762,6 +1778,8 @@ class DashboardSortOptions(BaseModel):
 
 class StudentRiskDashboardEntry(BaseModel):
     """Single student entry in risk dashboard"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     student_id: str
     student_name: str
     risk_score: int = Field(..., ge=0, le=100)
@@ -2632,6 +2650,8 @@ class AltTextGenerationRequest(BaseModel):
 
 class AltTextGenerationResponse(BaseModel):
     """Response model for alt-text generation"""
+    model_config = ConfigDict(protected_namespaces=())
+    
     alt_text: str = Field(..., description="Generated alt-text description")
     confidence_score: float = Field(..., ge=0.0, le=1.0, description="Confidence score (0-1)")
     model: str = Field(default="CLIP", description="VLM model used")
