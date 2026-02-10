@@ -14,6 +14,7 @@
 
 const axios = require('axios');
 const crypto = require('crypto');
+const db = require('../config/database');
 
 class AltTextGenerationService {
   constructor() {
@@ -25,30 +26,49 @@ class AltTextGenerationService {
   /**
    * Generate alt-text for an image using VLM
    * @param {Object} params - Generation parameters
+   * @param {string} params.fileId - File ID from media_files table
    * @param {string} params.imageUrl - URL or base64 encoded image
-   * @param {string} params.imageId - Unique identifier for the image
    * @param {string} params.tenantId - Tenant identifier
    * @param {string} params.userId - User requesting generation
    * @param {Object} params.context - Optional context (e.g., page type, subject)
    * @returns {Promise<Object>} Generated alt-text with metadata
    */
-  async generateAltText({ imageUrl, imageId, tenantId, userId, context = {} }) {
+  async generateAltText({ fileId, imageUrl, tenantId, userId, context = {} }) {
     try {
       // Validate inputs
-      if (!imageUrl || !imageId || !tenantId || !userId) {
-        throw new Error('Missing required parameters: imageUrl, imageId, tenantId, userId');
+      if (!fileId || !imageUrl || !tenantId || !userId) {
+        throw new Error('Missing required parameters: fileId, imageUrl, tenantId, userId');
+      }
+
+      // Verify file exists and belongs to tenant
+      const file = await db('media_files')
+        .where({ file_id: fileId, tenant_id: tenantId })
+        .first();
+
+      if (!file) {
+        throw new Error('File not found or access denied');
       }
 
       // Call AI service VLM endpoint
       const response = await this._callAIService({
         imageUrl,
-        imageId,
+        imageId: fileId,
         context
       });
 
+      // Update database with generated alt-text
+      await db('media_files')
+        .where({ file_id: fileId })
+        .update({
+          alt_text: response.alt_text,
+          alt_text_source: 'ai-generated',
+          alt_text_confidence: response.confidence_score,
+          updated_at: new Date()
+        });
+
       // Process and validate response
       const result = {
-        imageId,
+        fileId,
         altText: response.alt_text,
         confidenceScore: response.confidence_score,
         source: 'ai-generated',
@@ -76,7 +96,7 @@ class AltTextGenerationService {
 
   /**
    * Generate alt-text for multiple images in batch
-   * @param {Array<Object>} images - Array of image objects
+   * @param {Array<Object>} images - Array of image objects with fileId and imageUrl
    * @param {string} tenantId - Tenant identifier
    * @param {string} userId - User requesting generation
    * @returns {Promise<Array<Object>>} Array of generated alt-texts
@@ -101,8 +121,8 @@ class AltTextGenerationService {
         const batchPromises = batch.map(async (image) => {
           try {
             const result = await this.generateAltText({
+              fileId: image.fileId,
               imageUrl: image.imageUrl,
-              imageId: image.imageId,
               tenantId,
               userId,
               context: image.context || {}
@@ -111,7 +131,7 @@ class AltTextGenerationService {
           } catch (error) {
             return {
               success: false,
-              imageId: image.imageId,
+              fileId: image.fileId,
               error: error.message
             };
           }
@@ -144,16 +164,25 @@ class AltTextGenerationService {
   /**
    * Update alt-text with manual override
    * @param {Object} params - Update parameters
-   * @param {string} params.imageId - Image identifier
+   * @param {string} params.fileId - File identifier
    * @param {string} params.altText - New alt-text
    * @param {string} params.userId - User making the update
    * @param {string} params.tenantId - Tenant identifier
    * @returns {Promise<Object>} Updated alt-text record
    */
-  async updateAltText({ imageId, altText, userId, tenantId }) {
+  async updateAltText({ fileId, altText, userId, tenantId }) {
     try {
-      if (!imageId || !altText || !userId || !tenantId) {
-        throw new Error('Missing required parameters: imageId, altText, userId, tenantId');
+      if (!fileId || !altText || !userId || !tenantId) {
+        throw new Error('Missing required parameters: fileId, altText, userId, tenantId');
+      }
+
+      // Verify file exists and belongs to tenant
+      const file = await db('media_files')
+        .where({ file_id: fileId, tenant_id: tenantId })
+        .first();
+
+      if (!file) {
+        throw new Error('File not found or access denied');
       }
 
       // Trim whitespace
@@ -164,10 +193,23 @@ class AltTextGenerationService {
         throw new Error('Alt-text exceeds maximum length of 500 characters');
       }
 
+      // Determine source based on whether it was previously AI-generated
+      const source = file.alt_text_source === 'ai-generated' ? 'user-edited' : 'user-provided';
+
+      // Update database
+      await db('media_files')
+        .where({ file_id: fileId })
+        .update({
+          alt_text: trimmedAltText,
+          alt_text_source: source,
+          alt_text_confidence: null, // Clear confidence for manual edits
+          updated_at: new Date()
+        });
+
       return {
-        imageId,
+        fileId,
         altText: trimmedAltText,
-        source: 'manual',
+        source,
         updatedAt: new Date().toISOString(),
         updatedBy: userId,
         tenantId
@@ -179,19 +221,32 @@ class AltTextGenerationService {
 
   /**
    * Get alt-text for an image
-   * @param {string} imageId - Image identifier
+   * @param {string} fileId - File identifier
    * @param {string} tenantId - Tenant identifier
    * @returns {Promise<Object|null>} Alt-text record or null if not found
    */
-  async getAltText(imageId, tenantId) {
+  async getAltText(fileId, tenantId) {
     try {
-      if (!imageId || !tenantId) {
-        throw new Error('Missing required parameters: imageId, tenantId');
+      if (!fileId || !tenantId) {
+        throw new Error('Missing required parameters: fileId, tenantId');
       }
 
-      // This would typically query the database
-      // For now, return null to indicate not found
-      return null;
+      const file = await db('media_files')
+        .select('file_id', 'alt_text', 'alt_text_source', 'alt_text_confidence', 'updated_at')
+        .where({ file_id: fileId, tenant_id: tenantId })
+        .first();
+
+      if (!file || !file.alt_text) {
+        return null;
+      }
+
+      return {
+        fileId: file.file_id,
+        altText: file.alt_text,
+        source: file.alt_text_source,
+        confidenceScore: file.alt_text_confidence,
+        updatedAt: file.updated_at
+      };
     } catch (error) {
       throw new Error(`Failed to retrieve alt-text: ${error.message}`);
     }

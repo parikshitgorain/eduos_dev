@@ -33,7 +33,7 @@ describe('Alt-Text Routes', () => {
   describe('POST /api/v1/alt-text/generate', () => {
     it('should generate alt-text successfully', async () => {
       const mockResult = {
-        imageId: 'img-123',
+        fileId: 'img-123',
         altText: 'A student reading a book',
         confidenceScore: 0.92,
         source: 'ai-generated',
@@ -51,7 +51,7 @@ describe('Alt-Text Routes', () => {
         .set('x-tenant-id', 'test-tenant')
         .send({
           imageUrl: 'https://example.com/image.jpg',
-          imageId: 'img-123',
+          fileId: 'img-123',
           context: { page_type: 'student_profile' }
         });
 
@@ -66,14 +66,14 @@ describe('Alt-Text Routes', () => {
         .set('x-user-id', 'test-user')
         .set('x-tenant-id', 'test-tenant')
         .send({
-          imageId: 'img-123'
+          fileId: 'img-123'
         });
 
       expect(response.status).toBe(400);
       expect(response.body.message).toContain('imageUrl is required');
     });
 
-    it('should return 400 for missing imageId', async () => {
+    it('should return 400 for missing fileId', async () => {
       const response = await request(app)
         .post('/api/v1/alt-text/generate')
         .set('x-user-id', 'test-user')
@@ -83,7 +83,7 @@ describe('Alt-Text Routes', () => {
         });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toContain('imageId is required');
+      expect(response.body.message).toContain('fileId is required');
     });
 
     it('should return 400 for missing tenant_id', async () => {
@@ -103,7 +103,7 @@ describe('Alt-Text Routes', () => {
         .post('/api/v1/alt-text/generate')
         .send({
           imageUrl: 'https://example.com/image.jpg',
-          imageId: 'img-123'
+          fileId: 'img-123'
         });
 
       expect(response.status).toBe(400);
@@ -127,7 +127,7 @@ describe('Alt-Text Routes', () => {
         .post('/api/v1/alt-text/generate')
         .send({
           imageUrl: 'https://example.com/image.jpg',
-          imageId: 'img-123'
+          fileId: 'img-123'
         });
 
       expect(response.status).toBe(400);
@@ -145,7 +145,7 @@ describe('Alt-Text Routes', () => {
         .set('x-tenant-id', 'test-tenant')
         .send({
           imageUrl: 'https://example.com/image.jpg',
-          imageId: 'img-123'
+          fileId: 'img-123'
         });
 
       expect(response.status).toBe(500);
@@ -160,9 +160,9 @@ describe('Alt-Text Routes', () => {
         successful: 3,
         failed: 0,
         results: [
-          { imageId: 'img-1', altText: 'Image 1', confidenceScore: 0.90 },
-          { imageId: 'img-2', altText: 'Image 2', confidenceScore: 0.85 },
-          { imageId: 'img-3', altText: 'Image 3', confidenceScore: 0.88 }
+          { fileId: 'img-1', altText: 'Image 1', confidenceScore: 0.90 },
+          { fileId: 'img-2', altText: 'Image 2', confidenceScore: 0.85 },
+          { fileId: 'img-3', altText: 'Image 3', confidenceScore: 0.88 }
         ]
       };
 
@@ -174,9 +174,9 @@ describe('Alt-Text Routes', () => {
         .set('x-tenant-id', 'test-tenant')
         .send({
           images: [
-            { imageUrl: 'https://example.com/img1.jpg', imageId: 'img-1' },
-            { imageUrl: 'https://example.com/img2.jpg', imageId: 'img-2' },
-            { imageUrl: 'https://example.com/img3.jpg', imageId: 'img-3' }
+            { imageUrl: 'https://example.com/img1.jpg', fileId: 'img-1' },
+            { imageUrl: 'https://example.com/img2.jpg', fileId: 'img-2' },
+            { imageUrl: 'https://example.com/img3.jpg', fileId: 'img-3' }
           ]
         });
 
@@ -209,7 +209,7 @@ describe('Alt-Text Routes', () => {
     });
 
     it('should return 400 for batch size exceeding limit', async () => {
-      const images = Array(101).fill({ imageUrl: 'url', imageId: 'id' });
+      const images = Array(101).fill({ imageUrl: 'url', fileId: 'id' });
 
       const response = await request(app)
         .post('/api/v1/alt-text/batch')
@@ -228,7 +228,7 @@ describe('Alt-Text Routes', () => {
         .set('x-tenant-id', 'test-tenant')
         .send({
           images: [
-            { imageId: 'img-1' } // Missing imageUrl
+            { fileId: 'img-1' } // Missing imageUrl
           ]
         });
 
@@ -236,26 +236,26 @@ describe('Alt-Text Routes', () => {
       expect(response.body.message).toContain('missing imageUrl');
     });
 
-    it('should return 400 for image missing imageId', async () => {
+    it('should return 400 for image missing fileId', async () => {
       const response = await request(app)
         .post('/api/v1/alt-text/batch')
         .set('x-user-id', 'test-user')
         .set('x-tenant-id', 'test-tenant')
         .send({
           images: [
-            { imageUrl: 'https://example.com/img1.jpg' } // Missing imageId
+            { imageUrl: 'https://example.com/img1.jpg' } // Missing fileId
           ]
         });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toContain('missing imageId');
+      expect(response.body.message).toContain('missing fileId');
     });
   });
 
-  describe('PUT /api/v1/alt-text/:imageId', () => {
+  describe('PUT /api/v1/alt-text/:fileId', () => {
     it('should update alt-text successfully', async () => {
       const mockResult = {
-        imageId: 'img-123',
+        fileId: 'img-123',
         altText: 'Updated description',
         source: 'manual',
         updatedAt: '2026-02-10T10:00:00Z',
@@ -333,10 +333,10 @@ describe('Alt-Text Routes', () => {
     });
   });
 
-  describe('GET /api/v1/alt-text/:imageId', () => {
+  describe('GET /api/v1/alt-text/:fileId', () => {
     it('should get alt-text successfully', async () => {
       const mockResult = {
-        imageId: 'img-123',
+        fileId: 'img-123',
         altText: 'A student reading',
         source: 'ai-generated',
         confidenceScore: 0.92

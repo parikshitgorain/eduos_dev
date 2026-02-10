@@ -21,7 +21,7 @@ const altTextService = require('../services/altTextGenerationService');
  */
 router.post('/generate', async (req, res) => {
   try {
-    const { imageUrl, imageId, context } = req.body;
+    const { imageUrl, fileId, context } = req.body;
     const tenantId = req.user?.tenant_id || req.headers['x-tenant-id'];
     const userId = req.user?.id || req.headers['x-user-id'];
 
@@ -33,10 +33,10 @@ router.post('/generate', async (req, res) => {
       });
     }
 
-    if (!imageId) {
+    if (!fileId) {
       return res.status(400).json({
         error: 'Bad Request',
-        message: 'imageId is required'
+        message: 'fileId is required'
       });
     }
 
@@ -57,7 +57,7 @@ router.post('/generate', async (req, res) => {
     // Generate alt-text
     const result = await altTextService.generateAltText({
       imageUrl,
-      imageId,
+      fileId,
       tenantId,
       userId,
       context: context || {}
@@ -131,10 +131,10 @@ router.post('/batch', async (req, res) => {
           message: `Image at index ${i} is missing imageUrl`
         });
       }
-      if (!image.imageId) {
+      if (!image.fileId) {
         return res.status(400).json({
           error: 'Bad Request',
-          message: `Image at index ${i} is missing imageId`
+          message: `Image at index ${i} is missing fileId`
         });
       }
     }
@@ -156,12 +156,12 @@ router.post('/batch', async (req, res) => {
 });
 
 /**
- * PUT /api/v1/alt-text/:imageId
+ * PUT /api/v1/alt-text/:fileId
  * Update alt-text with manual override
  */
-router.put('/:imageId', async (req, res) => {
+router.put('/:fileId', async (req, res) => {
   try {
-    const { imageId } = req.params;
+    const { fileId } = req.params;
     const { altText } = req.body;
     const tenantId = req.user?.tenant_id || req.headers['x-tenant-id'];
     const userId = req.user?.id || req.headers['x-user-id'];
@@ -204,7 +204,7 @@ router.put('/:imageId', async (req, res) => {
 
     // Update alt-text
     const result = await altTextService.updateAltText({
-      imageId,
+      fileId,
       altText: altText.trim(),
       userId,
       tenantId
@@ -232,12 +232,12 @@ router.put('/:imageId', async (req, res) => {
 });
 
 /**
- * GET /api/v1/alt-text/:imageId
+ * GET /api/v1/alt-text/:fileId
  * Get alt-text for an image
  */
-router.get('/:imageId', async (req, res) => {
+router.get('/:fileId', async (req, res) => {
   try {
-    const { imageId } = req.params;
+    const { fileId } = req.params;
     const tenantId = req.user?.tenant_id || req.headers['x-tenant-id'];
 
     // Validation
@@ -249,12 +249,12 @@ router.get('/:imageId', async (req, res) => {
     }
 
     // Get alt-text
-    const result = await altTextService.getAltText(imageId, tenantId);
+    const result = await altTextService.getAltText(fileId, tenantId);
 
     if (!result) {
       return res.status(404).json({
         error: 'Not Found',
-        message: `Alt-text not found for image: ${imageId}`
+        message: `Alt-text not found for file: ${fileId}`
       });
     }
 

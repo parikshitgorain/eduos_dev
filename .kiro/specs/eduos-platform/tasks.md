@@ -750,7 +750,7 @@ Each task is considered complete when:
     - Color contrast: meets WCAG AA standards
     - Compliance report: document compliance status
 
-- [ ] 5.7.2 Build generative alt-text with VLM
+- [x] 5.7.2 Build generative alt-text with VLM
   - **Definition of Done:**
     - VLM integration: Vision-Language Model (e.g., CLIP, BLIP)
     - Auto-generate: alt-text for images without description
