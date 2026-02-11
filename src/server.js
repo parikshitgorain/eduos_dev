@@ -200,6 +200,14 @@ app.use('/api/v1/data-deletion', dataDeletionRoutes);
 const dsarRoutes = require('./routes/dsar');
 app.use('/api/v1/dsar', dsarRoutes);
 
+// LTI 1.3 integration routes (require tenant context for most endpoints)
+const ltiRoutes = require('./routes/lti');
+app.use('/api/v1/lti', ltiRoutes);
+
+// OneRoster export routes (require tenant context)
+const oneRosterRoutes = require('./routes/oneRoster');
+app.use('/api/v1/oneroster', oneRosterRoutes);
+
 app.get('/api/students', async (req, res) => {
   // RLS automatically filters by tenant_id
   const result = await req.dbClient.query(

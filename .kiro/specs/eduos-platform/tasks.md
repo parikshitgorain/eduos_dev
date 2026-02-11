@@ -854,7 +854,7 @@ Each task is considered complete when:
 
 ### 5.11 Integrations & Standards
 
-- [ ] 5.11.1 Implement LTI 1.3 integration
+- [x] 5.11.1 Implement LTI 1.3 integration
   - **Definition of Done:**
     - LTI launch: deep linking to external tools
     - Grade passback: sync grades from external LMS
@@ -862,7 +862,7 @@ Each task is considered complete when:
     - Security: OAuth 2.0 and JWT for authentication
     - Testing: validate with Canvas, Moodle, Blackboard
 
-- [ ] 5.11.2 Build OneRoster export
+- [x] 5.11.2 Build OneRoster export
   - **Definition of Done:**
     - OneRoster v1.1: CSV and JSON formats
     - Export types: students, teachers, classes, enrollments
