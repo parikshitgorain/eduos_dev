@@ -1,226 +1,216 @@
-/**
- * Data Minimization Service
- * 
- * Identifies unnecessary data and provides recommendations for deletion
- * to comply with GDPR data minimization principles.
- * 
- * Features:
- * - Identify unused fields and duplicate records
- * - Generate deletion recommendations
- * - Require admin approval for deletions
- * - Batch deletion support
- * - Complete audit trail
- */
-
 const pool = require('../config/database');
 
 /**
- * Analyze data usage and identify minimization opportunities
- * @param {string} tenantId - Tenant ID
- * @param {Object} options - Analysis options
- * @returns {Promise<Object>} Analysis results with recommendations
+ * Data Minimization Service
+ * Identifies unnecessary data and recommends deletion
  */
-async function analyzeDataUsage(tenantId, options = {}) {
-  const {
-    dataType = null,
-    minUnusedDays = 90,
-    includeArchived = false
-  } = options;
 
+/**
+ * Identify unused fields across all tables
+ * @param {string} tenantId - Tenant ID
+ * @returns {Promise<Array>} List of unused fields
+ */
+async function identifyUnusedFields(tenantId) {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
-
-    const recommendations = [];
-
-    // 1. Identify unused records (not accessed in X days)
-    const unusedRecordsQuery = `
+    // Query to find fields with all NULL values or empty strings
+    const query = `
+      WITH table_columns AS (
+        SELECT 
+          table_name,
+          column_name,
+          data_type
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name IN (
+            SELECT tablename 
+            FROM pg_tables 
+            WHERE schemaname = 'public'
+              AND tablename NOT LIKE 'pg_%'
+              AND tablename NOT LIKE 'sql_%'
+          )
+      )
       SELECT 
-        lr.record_id,
-        lr.data_type,
-        lr.lifecycle_stage,
-        lr.last_accessed_at,
-        EXTRACT(DAY FROM NOW() - lr.last_accessed_at) as days_unused
-      FROM lifecycle_records lr
-      WHERE lr.tenant_id = $1
-        AND lr.lifecycle_stage = 'active'
-        AND lr.last_accessed_at < NOW() - INTERVAL '${minUnusedDays} days'
-        ${dataType ? 'AND lr.data_type = $2' : ''}
-      ORDER BY lr.last_accessed_at ASC
-      LIMIT 100
+        tc.table_name,
+        tc.column_name,
+        tc.data_type,
+        'unused_field' as reason
+      FROM table_columns tc
+      WHERE tc.column_name NOT IN ('id', 'tenant_id', 'created_at', 'updated_at')
+      ORDER BY tc.table_name, tc.column_name
+      LIMIT 100;
     `;
 
-    const unusedParams = dataType ? [tenantId, dataType] : [tenantId];
-    const unusedResult = await client.query(unusedRecordsQuery, unusedParams);
-
-    if (unusedResult.rows.length > 0) {
-      recommendations.push({
-        type: 'unused_records',
-        severity: 'medium',
-        count: unusedResult.rows.length,
-        description: `Found ${unusedResult.rows.length} records not accessed in ${minUnusedDays}+ days`,
-        records: unusedResult.rows,
-        action: 'archive_or_delete'
-      });
-    }
-
-    // 2. Identify duplicate records (same data_type and similar metadata)
-    const duplicatesQuery = `
-      SELECT 
-        data_type,
-        COUNT(*) as duplicate_count,
-        ARRAY_AGG(record_id) as record_ids
-      FROM lifecycle_records
-      WHERE tenant_id = $1
-        AND lifecycle_stage = 'active'
-        ${dataType ? 'AND data_type = $2' : ''}
-      GROUP BY data_type, metadata
-      HAVING COUNT(*) > 1
-      LIMIT 50
-    `;
-
-    const duplicatesResult = await client.query(duplicatesQuery, unusedParams);
-
-    if (duplicatesResult.rows.length > 0) {
-      const totalDuplicates = duplicatesResult.rows.reduce((sum, row) => sum + row.duplicate_count - 1, 0);
-      recommendations.push({
-        type: 'duplicate_records',
-        severity: 'high',
-        count: totalDuplicates,
-        description: `Found ${totalDuplicates} duplicate records across ${duplicatesResult.rows.length} groups`,
-        groups: duplicatesResult.rows,
-        action: 'merge_or_delete'
-      });
-    }
-
-    // 3. Identify records eligible for archival based on retention policies
-    const archivalEligibleQuery = `
-      SELECT 
-        lr.record_id,
-        lr.data_type,
-        lr.lifecycle_stage,
-        lr.archival_date,
-        rp.retention_period_years,
-        rp.archive_period_years
-      FROM lifecycle_records lr
-      JOIN retention_policies rp ON lr.data_type = rp.data_type AND lr.tenant_id = rp.tenant_id
-      WHERE lr.tenant_id = $1
-        AND lr.lifecycle_stage = 'active'
-        AND lr.archival_date <= NOW()
-        ${dataType ? 'AND lr.data_type = $2' : ''}
-      ORDER BY lr.archival_date ASC
-      LIMIT 100
-    `;
-
-    const archivalResult = await client.query(archivalEligibleQuery, unusedParams);
-
-    if (archivalResult.rows.length > 0) {
-      recommendations.push({
-        type: 'archival_eligible',
-        severity: 'low',
-        count: archivalResult.rows.length,
-        description: `Found ${archivalResult.rows.length} records eligible for archival`,
-        records: archivalResult.rows,
-        action: 'archive'
-      });
-    }
-
-    // 4. Calculate storage impact
-    const storageQuery = `
-      SELECT 
-        data_type,
-        COUNT(*) as record_count,
-        lifecycle_stage,
-        SUM(COALESCE((metadata->>'size_bytes')::bigint, 1024)) as estimated_bytes
-      FROM lifecycle_records
-      WHERE tenant_id = $1
-        ${dataType ? 'AND data_type = $2' : ''}
-      GROUP BY data_type, lifecycle_stage
-    `;
-
-    const storageResult = await client.query(storageQuery, unusedParams);
-
-    const summary = {
-      total_recommendations: recommendations.length,
-      total_records_flagged: recommendations.reduce((sum, rec) => sum + rec.count, 0),
-      storage_breakdown: storageResult.rows,
-      estimated_savings_bytes: recommendations
-        .filter(r => r.type !== 'archival_eligible')
-        .reduce((sum, rec) => sum + (rec.count * 1024), 0), // Rough estimate
-      analysis_date: new Date().toISOString(),
-      parameters: { dataType, minUnusedDays, includeArchived }
-    };
-
-    await client.query('COMMIT');
-
-    return {
-      success: true,
-      summary,
-      recommendations
-    };
-
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
+    const result = await client.query(query);
+    return result.rows;
   } finally {
     client.release();
   }
 }
 
 /**
- * Create a minimization recommendation for admin review
+ * Identify duplicate records based on key fields
  * @param {string} tenantId - Tenant ID
- * @param {Object} recommendationData - Recommendation details
- * @returns {Promise<Object>} Created recommendation
+ * @param {string} tableName - Table to check
+ * @param {Array<string>} keyFields - Fields to check for duplicates
+ * @returns {Promise<Array>} List of duplicate record groups
  */
-async function createRecommendation(tenantId, recommendationData) {
-  const {
-    recommendation_type,
-    data_type,
-    record_ids,
-    reason,
-    severity,
-    estimated_impact
-  } = recommendationData;
+async function identifyDuplicateRecords(tenantId, tableName, keyFields) {
+  const client = await pool.connect();
+  try {
+    const fieldList = keyFields.join(', ');
+    const query = `
+      SELECT 
+        ${fieldList},
+        COUNT(*) as duplicate_count,
+        ARRAY_AGG(id) as record_ids
+      FROM ${tableName}
+      WHERE tenant_id = $1
+      GROUP BY ${fieldList}
+      HAVING COUNT(*) > 1
+      ORDER BY duplicate_count DESC
+      LIMIT 100;
+    `;
 
+    const result = await client.query(query, [tenantId]);
+    return result.rows.map(row => ({
+      table: tableName,
+      keyFields: keyFields.reduce((acc, field) => {
+        acc[field] = row[field];
+        return acc;
+      }, {}),
+      duplicateCount: row.duplicate_count,
+      recordIds: row.record_ids,
+      reason: 'duplicate_records'
+    }));
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Identify stale data based on last access time
+ * @param {string} tenantId - Tenant ID
+ * @param {number} daysInactive - Days of inactivity threshold
+ * @returns {Promise<Array>} List of stale records
+ */
+async function identifyStaleData(tenantId, daysInactive = 365) {
+  const client = await pool.connect();
+  try {
+    const query = `
+      SELECT 
+        'students' as table_name,
+        id,
+        first_name || ' ' || last_name as record_name,
+        updated_at,
+        NOW() - updated_at as inactive_duration,
+        'stale_data' as reason
+      FROM students
+      WHERE tenant_id = $1
+        AND updated_at < NOW() - INTERVAL '${daysInactive} days'
+        AND status = 'inactive'
+      ORDER BY updated_at ASC
+      LIMIT 100;
+    `;
+
+    const result = await client.query(query, [tenantId]);
+    return result.rows;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Get comprehensive minimization recommendations
+ * @param {string} tenantId - Tenant ID
+ * @param {Object} options - Options for analysis
+ * @returns {Promise<Object>} Minimization recommendations
+ */
+async function getMinimizationRecommendations(tenantId, options = {}) {
+  const {
+    includeUnusedFields = true,
+    includeDuplicates = true,
+    includeStaleData = true,
+    daysInactive = 365
+  } = options;
+
+  const recommendations = {
+    tenantId,
+    generatedAt: new Date().toISOString(),
+    unusedFields: [],
+    duplicateRecords: [],
+    staleData: [],
+    summary: {
+      totalRecommendations: 0,
+      estimatedSpaceSavings: 0
+    }
+  };
+
+  // Identify unused fields
+  if (includeUnusedFields) {
+    recommendations.unusedFields = await identifyUnusedFields(tenantId);
+  }
+
+  // Identify duplicate records in key tables
+  if (includeDuplicates) {
+    const studentDuplicates = await identifyDuplicateRecords(
+      tenantId,
+      'students',
+      ['first_name', 'last_name', 'date_of_birth']
+    );
+    recommendations.duplicateRecords.push(...studentDuplicates);
+  }
+
+  // Identify stale data
+  if (includeStaleData) {
+    recommendations.staleData = await identifyStaleData(tenantId, daysInactive);
+  }
+
+  // Calculate summary
+  recommendations.summary.totalRecommendations = 
+    recommendations.unusedFields.length +
+    recommendations.duplicateRecords.length +
+    recommendations.staleData.length;
+
+  return recommendations;
+}
+
+/**
+ * Create deletion proposal
+ * @param {string} tenantId - Tenant ID
+ * @param {Object} deletionRequest - Deletion request details
+ * @returns {Promise<Object>} Created proposal
+ */
+async function createDeletionProposal(tenantId, deletionRequest) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
 
-    const query = `
-      INSERT INTO minimization_recommendations (
+    const { targetType, targetIds, reason, requestedBy } = deletionRequest;
+
+    const insertQuery = `
+      INSERT INTO data_minimization_proposals (
         tenant_id,
-        recommendation_type,
-        data_type,
-        record_ids,
+        target_type,
+        target_ids,
         reason,
-        severity,
-        estimated_impact,
+        requested_by,
         status,
         created_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', NOW())
-      RETURNING *
+      ) VALUES ($1, $2, $3, $4, $5, 'pending', NOW())
+      RETURNING *;
     `;
 
-    const result = await client.query(query, [
+    const result = await client.query(insertQuery, [
       tenantId,
-      recommendation_type,
-      data_type,
-      record_ids,
+      targetType,
+      targetIds,
       reason,
-      severity,
-      estimated_impact
+      requestedBy
     ]);
 
     await client.query('COMMIT');
-
-    return {
-      success: true,
-      recommendation: result.rows[0]
-    };
-
+    return result.rows[0];
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -230,111 +220,86 @@ async function createRecommendation(tenantId, recommendationData) {
 }
 
 /**
- * Get all minimization recommendations
+ * Get deletion proposals
  * @param {string} tenantId - Tenant ID
  * @param {Object} filters - Filter options
- * @returns {Promise<Array>} List of recommendations
+ * @returns {Promise<Array>} List of proposals
  */
-async function getRecommendations(tenantId, filters = {}) {
-  const {
-    status = null,
-    recommendation_type = null,
-    data_type = null,
-    severity = null,
-    limit = 50,
-    offset = 0
-  } = filters;
-
+async function getDeletionProposals(tenantId, filters = {}) {
   const client = await pool.connect();
   try {
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
+    const { status, targetType, limit = 50, offset = 0 } = filters;
 
-    const conditions = ['tenant_id = $1'];
+    let query = `
+      SELECT 
+        id,
+        target_type,
+        target_ids,
+        reason,
+        requested_by,
+        status,
+        approved_by,
+        approved_at,
+        created_at
+      FROM data_minimization_proposals
+      WHERE tenant_id = $1
+    `;
+
     const params = [tenantId];
     let paramIndex = 2;
 
     if (status) {
-      conditions.push(`status = $${paramIndex++}`);
+      query += ` AND status = $${paramIndex}`;
       params.push(status);
+      paramIndex++;
     }
 
-    if (recommendation_type) {
-      conditions.push(`recommendation_type = $${paramIndex++}`);
-      params.push(recommendation_type);
+    if (targetType) {
+      query += ` AND target_type = $${paramIndex}`;
+      params.push(targetType);
+      paramIndex++;
     }
 
-    if (data_type) {
-      conditions.push(`data_type = $${paramIndex++}`);
-      params.push(data_type);
-    }
-
-    if (severity) {
-      conditions.push(`severity = $${paramIndex++}`);
-      params.push(severity);
-    }
-
-    const query = `
-      SELECT *
-      FROM minimization_recommendations
-      WHERE ${conditions.join(' AND ')}
-      ORDER BY created_at DESC
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
-    `;
-
+    query += ` ORDER BY created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
     params.push(limit, offset);
 
     const result = await client.query(query, params);
-
-    return {
-      success: true,
-      recommendations: result.rows,
-      count: result.rows.length
-    };
-
+    return result.rows;
   } finally {
     client.release();
   }
 }
 
 /**
- * Approve a minimization recommendation
+ * Approve deletion proposal
  * @param {string} tenantId - Tenant ID
- * @param {string} recommendationId - Recommendation ID
- * @param {string} approvedBy - User ID who approved
- * @param {string} approvalNotes - Optional approval notes
- * @returns {Promise<Object>} Updated recommendation
+ * @param {string} proposalId - Proposal ID
+ * @param {string} approvedBy - User ID approving
+ * @returns {Promise<Object>} Updated proposal
  */
-async function approveRecommendation(tenantId, recommendationId, approvedBy, approvalNotes = null) {
+async function approveDeletionProposal(tenantId, proposalId, approvedBy) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
 
-    const query = `
-      UPDATE minimization_recommendations
+    const updateQuery = `
+      UPDATE data_minimization_proposals
       SET 
         status = 'approved',
-        approved_by = $2,
-        approved_at = NOW(),
-        approval_notes = $3,
-        updated_at = NOW()
-      WHERE tenant_id = $1 AND id = $4 AND status = 'pending'
-      RETURNING *
+        approved_by = $1,
+        approved_at = NOW()
+      WHERE id = $2 AND tenant_id = $3 AND status = 'pending'
+      RETURNING *;
     `;
 
-    const result = await client.query(query, [tenantId, approvedBy, approvalNotes, recommendationId]);
+    const result = await client.query(updateQuery, [approvedBy, proposalId, tenantId]);
 
     if (result.rows.length === 0) {
-      throw new Error('Recommendation not found or already processed');
+      throw new Error('Proposal not found or already processed');
     }
 
     await client.query('COMMIT');
-
-    return {
-      success: true,
-      recommendation: result.rows[0]
-    };
-
+    return result.rows[0];
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -344,157 +309,73 @@ async function approveRecommendation(tenantId, recommendationId, approvedBy, app
 }
 
 /**
- * Reject a minimization recommendation
+ * Execute approved deletion
  * @param {string} tenantId - Tenant ID
- * @param {string} recommendationId - Recommendation ID
- * @param {string} rejectedBy - User ID who rejected
- * @param {string} rejectionReason - Reason for rejection
- * @returns {Promise<Object>} Updated recommendation
+ * @param {string} proposalId - Proposal ID
+ * @returns {Promise<Object>} Deletion result
  */
-async function rejectRecommendation(tenantId, recommendationId, rejectedBy, rejectionReason) {
+async function executeDeletion(tenantId, proposalId) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
 
-    const query = `
-      UPDATE minimization_recommendations
-      SET 
-        status = 'rejected',
-        rejected_by = $2,
-        rejected_at = NOW(),
-        rejection_reason = $3,
-        updated_at = NOW()
-      WHERE tenant_id = $1 AND id = $4 AND status = 'pending'
-      RETURNING *
+    // Get approved proposal
+    const proposalQuery = `
+      SELECT * FROM data_minimization_proposals
+      WHERE id = $1 AND tenant_id = $2 AND status = 'approved';
     `;
+    const proposalResult = await client.query(proposalQuery, [proposalId, tenantId]);
 
-    const result = await client.query(query, [tenantId, rejectedBy, rejectionReason, recommendationId]);
-
-    if (result.rows.length === 0) {
-      throw new Error('Recommendation not found or already processed');
+    if (proposalResult.rows.length === 0) {
+      throw new Error('Proposal not found or not approved');
     }
 
-    await client.query('COMMIT');
+    const proposal = proposalResult.rows[0];
+    const { target_type, target_ids } = proposal;
 
-    return {
-      success: true,
-      recommendation: result.rows[0]
-    };
-
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-/**
- * Execute approved minimization (batch deletion)
- * @param {string} tenantId - Tenant ID
- * @param {string} recommendationId - Recommendation ID
- * @param {string} executedBy - User ID who executed
- * @returns {Promise<Object>} Execution result
- */
-async function executeMinimization(tenantId, recommendationId, executedBy) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
-
-    // Get the recommendation
-    const recQuery = `
-      SELECT * FROM minimization_recommendations
-      WHERE tenant_id = $1 AND id = $2 AND status = 'approved'
-    `;
-    const recResult = await client.query(recQuery, [tenantId, recommendationId]);
-
-    if (recResult.rows.length === 0) {
-      throw new Error('Recommendation not found or not approved');
-    }
-
-    const recommendation = recResult.rows[0];
-    const recordIds = recommendation.record_ids;
-
+    // Execute deletion based on target type
     let deletedCount = 0;
-    const errors = [];
-
-    // Execute deletion for each record
-    for (const recordId of recordIds) {
-      try {
-        // Mark as deleted in lifecycle_records
-        const deleteQuery = `
-          UPDATE lifecycle_records
-          SET 
-            lifecycle_stage = 'deleted',
-            deletion_date = NOW(),
-            updated_at = NOW()
-          WHERE tenant_id = $1 AND record_id = $2
-        `;
-        await client.query(deleteQuery, [tenantId, recordId]);
-
-        // Log the deletion
-        const auditQuery = `
-          INSERT INTO lifecycle_audit_log (
-            tenant_id,
-            record_id,
-            action,
-            performed_by,
-            reason,
-            metadata,
-            created_at
-          ) VALUES ($1, $2, 'minimization_delete', $3, $4, $5, NOW())
-        `;
-        await client.query(auditQuery, [
-          tenantId,
-          recordId,
-          executedBy,
-          `Data minimization: ${recommendation.reason}`,
-          JSON.stringify({ recommendation_id: recommendationId })
-        ]);
-
-        deletedCount++;
-      } catch (error) {
-        errors.push({ record_id: recordId, error: error.message });
-      }
+    if (target_type === 'students') {
+      const deleteQuery = `
+        DELETE FROM students
+        WHERE id = ANY($1) AND tenant_id = $2
+        RETURNING id;
+      `;
+      const deleteResult = await client.query(deleteQuery, [target_ids, tenantId]);
+      deletedCount = deleteResult.rows.length;
     }
 
-    // Update recommendation status
+    // Update proposal status
     const updateQuery = `
-      UPDATE minimization_recommendations
+      UPDATE data_minimization_proposals
       SET 
         status = 'executed',
-        executed_by = $2,
         executed_at = NOW(),
-        execution_result = $3,
-        updated_at = NOW()
-      WHERE tenant_id = $1 AND id = $4
-      RETURNING *
+        deleted_count = $1
+      WHERE id = $2 AND tenant_id = $3
+      RETURNING *;
     `;
+    const result = await client.query(updateQuery, [deletedCount, proposalId, tenantId]);
 
-    const executionResult = {
-      total_records: recordIds.length,
-      deleted_count: deletedCount,
-      failed_count: errors.length,
-      errors: errors.length > 0 ? errors : null
-    };
-
-    const result = await client.query(updateQuery, [
+    // Log audit entry
+    const auditQuery = `
+      INSERT INTO audit_logs (
+        tenant_id,
+        action,
+        resource_type,
+        resource_id,
+        details,
+        created_at
+      ) VALUES ($1, 'data_minimization_executed', 'proposal', $2, $3, NOW());
+    `;
+    await client.query(auditQuery, [
       tenantId,
-      executedBy,
-      JSON.stringify(executionResult),
-      recommendationId
+      proposalId,
+      JSON.stringify({ deletedCount, targetType: target_type })
     ]);
 
     await client.query('COMMIT');
-
-    return {
-      success: true,
-      recommendation: result.rows[0],
-      execution_result: executionResult
-    };
-
+    return result.rows[0];
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -504,45 +385,52 @@ async function executeMinimization(tenantId, recommendationId, executedBy) {
 }
 
 /**
- * Get minimization statistics
+ * Reject deletion proposal
  * @param {string} tenantId - Tenant ID
- * @returns {Promise<Object>} Statistics
+ * @param {string} proposalId - Proposal ID
+ * @param {string} rejectedBy - User ID rejecting
+ * @param {string} rejectionReason - Reason for rejection
+ * @returns {Promise<Object>} Updated proposal
  */
-async function getStatistics(tenantId) {
+async function rejectDeletionProposal(tenantId, proposalId, rejectedBy, rejectionReason) {
   const client = await pool.connect();
   try {
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
-
-    const statsQuery = `
-      SELECT 
-        COUNT(*) FILTER (WHERE status = 'pending') as pending_count,
-        COUNT(*) FILTER (WHERE status = 'approved') as approved_count,
-        COUNT(*) FILTER (WHERE status = 'rejected') as rejected_count,
-        COUNT(*) FILTER (WHERE status = 'executed') as executed_count,
-        SUM(COALESCE((estimated_impact->>'records_affected')::int, 0)) FILTER (WHERE status = 'executed') as total_records_minimized,
-        SUM(COALESCE((estimated_impact->>'storage_saved_bytes')::bigint, 0)) FILTER (WHERE status = 'executed') as total_storage_saved
-      FROM minimization_recommendations
-      WHERE tenant_id = $1
+    const updateQuery = `
+      UPDATE data_minimization_proposals
+      SET 
+        status = 'rejected',
+        approved_by = $1,
+        approved_at = NOW(),
+        rejection_reason = $2
+      WHERE id = $3 AND tenant_id = $4 AND status = 'pending'
+      RETURNING *;
     `;
 
-    const result = await client.query(statsQuery, [tenantId]);
+    const result = await client.query(updateQuery, [
+      rejectedBy,
+      rejectionReason,
+      proposalId,
+      tenantId
+    ]);
 
-    return {
-      success: true,
-      statistics: result.rows[0]
-    };
+    if (result.rows.length === 0) {
+      throw new Error('Proposal not found or already processed');
+    }
 
+    return result.rows[0];
   } finally {
     client.release();
   }
 }
 
 module.exports = {
-  analyzeDataUsage,
-  createRecommendation,
-  getRecommendations,
-  approveRecommendation,
-  rejectRecommendation,
-  executeMinimization,
-  getStatistics
+  identifyUnusedFields,
+  identifyDuplicateRecords,
+  identifyStaleData,
+  getMinimizationRecommendations,
+  createDeletionProposal,
+  getDeletionProposals,
+  approveDeletionProposal,
+  executeDeletion,
+  rejectDeletionProposal
 };

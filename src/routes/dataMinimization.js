@@ -1,257 +1,221 @@
-/**
- * Data Minimization Routes
- * 
- * API endpoints for data minimization engine
- */
-
 const express = require('express');
 const router = express.Router();
 const dataMinimizationService = require('../services/dataMinimizationService');
 
 /**
- * POST /api/v1/minimization/analyze
- * Analyze data usage and generate minimization recommendations
- */
-router.post('/analyze', async (req, res) => {
-  try {
-    const tenantId = req.headers['x-tenant-id'];
-    if (!tenantId) {
-      return res.status(400).json({ error: 'Tenant ID is required' });
-    }
-
-    const { dataType, minUnusedDays, includeArchived } = req.body;
-
-    const result = await dataMinimizationService.analyzeDataUsage(tenantId, {
-      dataType,
-      minUnusedDays,
-      includeArchived
-    });
-
-    res.json(result);
-  } catch (error) {
-    console.error('Error analyzing data usage:', error);
-    res.status(500).json({ error: 'Failed to analyze data usage' });
-  }
-});
-
-/**
- * POST /api/v1/minimization/recommendations
- * Create a new minimization recommendation
- */
-router.post('/recommendations', async (req, res) => {
-  try {
-    const tenantId = req.headers['x-tenant-id'];
-    if (!tenantId) {
-      return res.status(400).json({ error: 'Tenant ID is required' });
-    }
-
-    const {
-      recommendation_type,
-      data_type,
-      record_ids,
-      reason,
-      severity,
-      estimated_impact
-    } = req.body;
-
-    // Validation
-    if (!recommendation_type || !data_type || !record_ids || !reason) {
-      return res.status(400).json({
-        error: 'Missing required fields: recommendation_type, data_type, record_ids, reason'
-      });
-    }
-
-    if (!Array.isArray(record_ids) || record_ids.length === 0) {
-      return res.status(400).json({ error: 'record_ids must be a non-empty array' });
-    }
-
-    const validTypes = ['unused_records', 'duplicate_records', 'archival_eligible', 'custom'];
-    if (!validTypes.includes(recommendation_type)) {
-      return res.status(400).json({
-        error: `Invalid recommendation_type. Must be one of: ${validTypes.join(', ')}`
-      });
-    }
-
-    const validSeverities = ['low', 'medium', 'high'];
-    if (severity && !validSeverities.includes(severity)) {
-      return res.status(400).json({
-        error: `Invalid severity. Must be one of: ${validSeverities.join(', ')}`
-      });
-    }
-
-    const result = await dataMinimizationService.createRecommendation(tenantId, {
-      recommendation_type,
-      data_type,
-      record_ids,
-      reason,
-      severity: severity || 'medium',
-      estimated_impact: estimated_impact || {}
-    });
-
-    res.status(201).json(result);
-  } catch (error) {
-    console.error('Error creating recommendation:', error);
-    res.status(500).json({ error: 'Failed to create recommendation' });
-  }
-});
-
-/**
- * GET /api/v1/minimization/recommendations
- * Get all minimization recommendations with optional filters
+ * @route GET /api/v1/data-minimization/recommendations
+ * @desc Get data minimization recommendations
+ * @access Private (Admin only)
  */
 router.get('/recommendations', async (req, res) => {
   try {
-    const tenantId = req.headers['x-tenant-id'];
-    if (!tenantId) {
-      return res.status(400).json({ error: 'Tenant ID is required' });
-    }
+    const tenantId = req.user.tenantId;
+    const options = {
+      includeUnusedFields: req.query.includeUnusedFields !== 'false',
+      includeDuplicates: req.query.includeDuplicates !== 'false',
+      includeStaleData: req.query.includeStaleData !== 'false',
+      daysInactive: parseInt(req.query.daysInactive) || 365
+    };
 
-    const {
-      status,
-      recommendation_type,
-      data_type,
-      severity,
-      limit,
-      offset
-    } = req.query;
+    const recommendations = await dataMinimizationService.getMinimizationRecommendations(
+      tenantId,
+      options
+    );
 
-    const result = await dataMinimizationService.getRecommendations(tenantId, {
-      status,
-      recommendation_type,
-      data_type,
-      severity,
-      limit: limit ? parseInt(limit) : 50,
-      offset: offset ? parseInt(offset) : 0
+    res.json({
+      success: true,
+      data: recommendations
     });
-
-    res.json(result);
   } catch (error) {
-    console.error('Error getting recommendations:', error);
-    res.status(500).json({ error: 'Failed to get recommendations' });
+    console.error('Error getting minimization recommendations:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to get minimization recommendations'
+    });
   }
 });
 
 /**
- * POST /api/v1/minimization/recommendations/:id/approve
- * Approve a minimization recommendation
+ * @route POST /api/v1/data-minimization/proposals
+ * @desc Create deletion proposal
+ * @access Private (Admin only)
  */
-router.post('/recommendations/:id/approve', async (req, res) => {
+router.post('/proposals', async (req, res) => {
   try {
-    const tenantId = req.headers['x-tenant-id'];
-    if (!tenantId) {
-      return res.status(400).json({ error: 'Tenant ID is required' });
+    const tenantId = req.user.tenantId;
+    const { targetType, targetIds, reason } = req.body;
+
+    // Validation
+    if (!targetType || !targetIds || !Array.isArray(targetIds) || targetIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'targetType and targetIds (array) are required'
+      });
     }
 
-    const { id } = req.params;
-    const { approved_by, approval_notes } = req.body;
-
-    if (!approved_by) {
-      return res.status(400).json({ error: 'approved_by is required' });
+    if (!reason || reason.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Reason is required'
+      });
     }
 
-    const result = await dataMinimizationService.approveRecommendation(
+    const deletionRequest = {
+      targetType,
+      targetIds,
+      reason,
+      requestedBy: req.user.userId
+    };
+
+    const proposal = await dataMinimizationService.createDeletionProposal(
       tenantId,
-      id,
-      approved_by,
-      approval_notes
+      deletionRequest
     );
 
-    res.json(result);
+    res.status(201).json({
+      success: true,
+      data: proposal
+    });
   } catch (error) {
-    console.error('Error approving recommendation:', error);
-    if (error.message.includes('not found')) {
-      return res.status(404).json({ error: error.message });
-    }
-    res.status(500).json({ error: 'Failed to approve recommendation' });
+    console.error('Error creating deletion proposal:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to create deletion proposal'
+    });
   }
 });
 
 /**
- * POST /api/v1/minimization/recommendations/:id/reject
- * Reject a minimization recommendation
+ * @route GET /api/v1/data-minimization/proposals
+ * @desc Get deletion proposals
+ * @access Private (Admin only)
  */
-router.post('/recommendations/:id/reject', async (req, res) => {
+router.get('/proposals', async (req, res) => {
   try {
-    const tenantId = req.headers['x-tenant-id'];
-    if (!tenantId) {
-      return res.status(400).json({ error: 'Tenant ID is required' });
-    }
+    const tenantId = req.user.tenantId;
+    const filters = {
+      status: req.query.status,
+      targetType: req.query.targetType,
+      limit: parseInt(req.query.limit) || 50,
+      offset: parseInt(req.query.offset) || 0
+    };
 
-    const { id } = req.params;
-    const { rejected_by, rejection_reason } = req.body;
-
-    if (!rejected_by || !rejection_reason) {
-      return res.status(400).json({ error: 'rejected_by and rejection_reason are required' });
-    }
-
-    const result = await dataMinimizationService.rejectRecommendation(
+    const proposals = await dataMinimizationService.getDeletionProposals(
       tenantId,
-      id,
-      rejected_by,
-      rejection_reason
+      filters
     );
 
-    res.json(result);
+    res.json({
+      success: true,
+      data: proposals,
+      pagination: {
+        limit: filters.limit,
+        offset: filters.offset
+      }
+    });
   } catch (error) {
-    console.error('Error rejecting recommendation:', error);
-    if (error.message.includes('not found')) {
-      return res.status(404).json({ error: error.message });
-    }
-    res.status(500).json({ error: 'Failed to reject recommendation' });
+    console.error('Error getting deletion proposals:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to get deletion proposals'
+    });
   }
 });
 
 /**
- * POST /api/v1/minimization/recommendations/:id/execute
- * Execute an approved minimization recommendation (batch deletion)
+ * @route POST /api/v1/data-minimization/proposals/:id/approve
+ * @desc Approve deletion proposal
+ * @access Private (Admin only)
  */
-router.post('/recommendations/:id/execute', async (req, res) => {
+router.post('/proposals/:id/approve', async (req, res) => {
   try {
-    const tenantId = req.headers['x-tenant-id'];
-    if (!tenantId) {
-      return res.status(400).json({ error: 'Tenant ID is required' });
-    }
+    const tenantId = req.user.tenantId;
+    const proposalId = req.params.id;
+    const approvedBy = req.user.userId;
 
-    const { id } = req.params;
-    const { executed_by } = req.body;
-
-    if (!executed_by) {
-      return res.status(400).json({ error: 'executed_by is required' });
-    }
-
-    const result = await dataMinimizationService.executeMinimization(
+    const proposal = await dataMinimizationService.approveDeletionProposal(
       tenantId,
-      id,
-      executed_by
+      proposalId,
+      approvedBy
     );
 
-    res.json(result);
+    res.json({
+      success: true,
+      data: proposal
+    });
   } catch (error) {
-    console.error('Error executing minimization:', error);
-    if (error.message.includes('not found') || error.message.includes('not approved')) {
-      return res.status(404).json({ error: error.message });
-    }
-    res.status(500).json({ error: 'Failed to execute minimization' });
+    console.error('Error approving deletion proposal:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message || 'Failed to approve deletion proposal'
+    });
   }
 });
 
 /**
- * GET /api/v1/minimization/statistics
- * Get minimization statistics
+ * @route POST /api/v1/data-minimization/proposals/:id/reject
+ * @desc Reject deletion proposal
+ * @access Private (Admin only)
  */
-router.get('/statistics', async (req, res) => {
+router.post('/proposals/:id/reject', async (req, res) => {
   try {
-    const tenantId = req.headers['x-tenant-id'];
-    if (!tenantId) {
-      return res.status(400).json({ error: 'Tenant ID is required' });
+    const tenantId = req.user.tenantId;
+    const proposalId = req.params.id;
+    const rejectedBy = req.user.userId;
+    const { rejectionReason } = req.body;
+
+    if (!rejectionReason || rejectionReason.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Rejection reason is required'
+      });
     }
 
-    const result = await dataMinimizationService.getStatistics(tenantId);
+    const proposal = await dataMinimizationService.rejectDeletionProposal(
+      tenantId,
+      proposalId,
+      rejectedBy,
+      rejectionReason
+    );
 
-    res.json(result);
+    res.json({
+      success: true,
+      data: proposal
+    });
   } catch (error) {
-    console.error('Error getting statistics:', error);
-    res.status(500).json({ error: 'Failed to get statistics' });
+    console.error('Error rejecting deletion proposal:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message || 'Failed to reject deletion proposal'
+    });
+  }
+});
+
+/**
+ * @route POST /api/v1/data-minimization/proposals/:id/execute
+ * @desc Execute approved deletion
+ * @access Private (Admin only)
+ */
+router.post('/proposals/:id/execute', async (req, res) => {
+  try {
+    const tenantId = req.user.tenantId;
+    const proposalId = req.params.id;
+
+    const result = await dataMinimizationService.executeDeletion(
+      tenantId,
+      proposalId
+    );
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('Error executing deletion:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message || 'Failed to execute deletion'
+    });
   }
 });
 

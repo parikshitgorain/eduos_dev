@@ -1,446 +1,396 @@
-/**
- * Data Minimization Service Tests
- */
-
 const dataMinimizationService = require('./dataMinimizationService');
 const pool = require('../config/database');
 
-// Mock the database pool
-jest.mock('../config/database', () => ({
-  connect: jest.fn()
-}));
+jest.mock('../config/database');
 
 describe('Data Minimization Service', () => {
   let mockClient;
 
   beforeEach(() => {
-    // Reset mocks
-    jest.clearAllMocks();
-
-    // Setup mock client
     mockClient = {
       query: jest.fn(),
       release: jest.fn()
     };
-
-    pool.connect.mockResolvedValue(mockClient);
+    pool.connect = jest.fn().mockResolvedValue(mockClient);
   });
 
-  describe('analyzeDataUsage', () => {
-    it('should analyze data usage and return recommendations', async () => {
-      const tenantId = 'tenant-123';
-      
-      // Mock database responses
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ // unused records
-          rows: [
-            {
-              record_id: 'record-1',
-              data_type: 'student',
-              lifecycle_stage: 'active',
-              last_accessed_at: new Date('2023-01-01'),
-              days_unused: 120
-            }
-          ]
-        })
-        .mockResolvedValueOnce({ rows: [] }) // duplicates
-        .mockResolvedValueOnce({ rows: [] }) // archival eligible
-        .mockResolvedValueOnce({ // storage
-          rows: [
-            {
-              data_type: 'student',
-              record_count: 100,
-              lifecycle_stage: 'active',
-              estimated_bytes: 102400
-            }
-          ]
-        })
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
 
-      const result = await dataMinimizationService.analyzeDataUsage(tenantId);
+  describe('identifyUnusedFields', () => {
+    it('should identify unused fields', async () => {
+      const mockUnusedFields = [
+        { table_name: 'students', column_name: 'old_field', data_type: 'text', reason: 'unused_field' }
+      ];
 
-      expect(result.success).toBe(true);
-      expect(result.summary).toBeDefined();
-      expect(result.recommendations).toBeDefined();
-      expect(Array.isArray(result.recommendations)).toBe(true);
-      expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
-      expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+      mockClient.query.mockResolvedValue({ rows: mockUnusedFields });
+
+      const result = await dataMinimizationService.identifyUnusedFields('tenant-123');
+
+      expect(result).toEqual(mockUnusedFields);
+      expect(mockClient.query).toHaveBeenCalledWith(expect.stringContaining('information_schema.columns'));
       expect(mockClient.release).toHaveBeenCalled();
     });
 
-    it('should filter by data type when provided', async () => {
-      const tenantId = 'tenant-123';
-      const options = { dataType: 'student' };
+    it('should handle errors', async () => {
+      mockClient.query.mockRejectedValue(new Error('Database error'));
 
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [] }) // unused records
-        .mockResolvedValueOnce({ rows: [] }) // duplicates
-        .mockResolvedValueOnce({ rows: [] }) // archival eligible
-        .mockResolvedValueOnce({ rows: [] }) // storage
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+      await expect(
+        dataMinimizationService.identifyUnusedFields('tenant-123')
+      ).rejects.toThrow('Database error');
 
-      await dataMinimizationService.analyzeDataUsage(tenantId, options);
-
-      // Verify that queries include data_type filter
-      const queryCalls = mockClient.query.mock.calls;
-      const unusedRecordsQuery = queryCalls[2][0];
-      expect(unusedRecordsQuery).toContain('data_type');
+      expect(mockClient.release).toHaveBeenCalled();
     });
+  });
 
+  describe('identifyDuplicateRecords', () => {
     it('should identify duplicate records', async () => {
-      const tenantId = 'tenant-123';
+      const mockDuplicates = [
+        {
+          first_name: 'John',
+          last_name: 'Doe',
+          date_of_birth: '2000-01-01',
+          duplicate_count: 3,
+          record_ids: ['id1', 'id2', 'id3']
+        }
+      ];
 
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [] }) // unused records
-        .mockResolvedValueOnce({ // duplicates
-          rows: [
-            {
-              data_type: 'student',
-              duplicate_count: 3,
-              record_ids: ['rec-1', 'rec-2', 'rec-3']
-            }
-          ]
-        })
-        .mockResolvedValueOnce({ rows: [] }) // archival eligible
-        .mockResolvedValueOnce({ rows: [] }) // storage
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+      mockClient.query.mockResolvedValue({ rows: mockDuplicates });
 
-      const result = await dataMinimizationService.analyzeDataUsage(tenantId);
+      const result = await dataMinimizationService.identifyDuplicateRecords(
+        'tenant-123',
+        'students',
+        ['first_name', 'last_name', 'date_of_birth']
+      );
 
-      expect(result.success).toBe(true);
-      const duplicateRec = result.recommendations.find(r => r.type === 'duplicate_records');
-      expect(duplicateRec).toBeDefined();
-      expect(duplicateRec.severity).toBe('high');
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        table: 'students',
+        duplicateCount: 3,
+        reason: 'duplicate_records'
+      });
+      expect(mockClient.release).toHaveBeenCalled();
     });
 
-    it('should rollback on error', async () => {
-      const tenantId = 'tenant-123';
+    it('should handle no duplicates found', async () => {
+      mockClient.query.mockResolvedValue({ rows: [] });
 
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockRejectedValueOnce(new Error('Database error'));
+      const result = await dataMinimizationService.identifyDuplicateRecords(
+        'tenant-123',
+        'students',
+        ['first_name', 'last_name']
+      );
 
-      await expect(dataMinimizationService.analyzeDataUsage(tenantId))
-        .rejects.toThrow('Database error');
-
-      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
-      expect(mockClient.release).toHaveBeenCalled();
+      expect(result).toEqual([]);
     });
   });
 
-  describe('createRecommendation', () => {
-    it('should create a new recommendation', async () => {
-      const tenantId = 'tenant-123';
-      const recommendationData = {
-        recommendation_type: 'unused_records',
-        data_type: 'student',
-        record_ids: ['rec-1', 'rec-2'],
-        reason: 'Not accessed in 90+ days',
-        severity: 'medium',
-        estimated_impact: { records_affected: 2 }
-      };
+  describe('identifyStaleData', () => {
+    it('should identify stale data with default threshold', async () => {
+      const mockStaleData = [
+        {
+          table_name: 'students',
+          id: 'student-1',
+          record_name: 'John Doe',
+          updated_at: '2023-01-01',
+          inactive_duration: '730 days',
+          reason: 'stale_data'
+        }
+      ];
 
-      const mockRecommendation = {
-        id: 'rec-uuid',
-        ...recommendationData,
-        tenant_id: tenantId,
+      mockClient.query.mockResolvedValue({ rows: mockStaleData });
+
+      const result = await dataMinimizationService.identifyStaleData('tenant-123');
+
+      expect(result).toEqual(mockStaleData);
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('365 days'),
+        ['tenant-123']
+      );
+    });
+
+    it('should identify stale data with custom threshold', async () => {
+      mockClient.query.mockResolvedValue({ rows: [] });
+
+      await dataMinimizationService.identifyStaleData('tenant-123', 180);
+
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('180 days'),
+        ['tenant-123']
+      );
+    });
+  });
+
+  describe('getMinimizationRecommendations', () => {
+    it('should get comprehensive recommendations', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [{ table_name: 'students', column_name: 'old_field' }] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ id: 'student-1' }] });
+
+      const result = await dataMinimizationService.getMinimizationRecommendations('tenant-123');
+
+      expect(result).toHaveProperty('tenantId', 'tenant-123');
+      expect(result).toHaveProperty('generatedAt');
+      expect(result).toHaveProperty('unusedFields');
+      expect(result).toHaveProperty('duplicateRecords');
+      expect(result).toHaveProperty('staleData');
+      expect(result).toHaveProperty('summary');
+      expect(result.summary.totalRecommendations).toBe(2);
+    });
+
+    it('should respect options to exclude certain checks', async () => {
+      mockClient.query.mockResolvedValue({ rows: [] });
+
+      const result = await dataMinimizationService.getMinimizationRecommendations('tenant-123', {
+        includeUnusedFields: false,
+        includeDuplicates: false,
+        includeStaleData: true
+      });
+
+      expect(result.unusedFields).toEqual([]);
+      expect(result.duplicateRecords).toEqual([]);
+      expect(mockClient.query).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('createDeletionProposal', () => {
+    it('should create deletion proposal', async () => {
+      const mockProposal = {
+        id: 'proposal-1',
+        tenant_id: 'tenant-123',
+        target_type: 'students',
+        target_ids: ['student-1', 'student-2'],
+        reason: 'Duplicate records',
+        requested_by: 'user-1',
         status: 'pending',
         created_at: new Date()
       };
 
       mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [mockRecommendation] }) // INSERT
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({ rows: [mockProposal] }) // INSERT
+        .mockResolvedValueOnce({}); // COMMIT
 
-      const result = await dataMinimizationService.createRecommendation(tenantId, recommendationData);
+      const deletionRequest = {
+        targetType: 'students',
+        targetIds: ['student-1', 'student-2'],
+        reason: 'Duplicate records',
+        requestedBy: 'user-1'
+      };
 
-      expect(result.success).toBe(true);
-      expect(result.recommendation).toEqual(mockRecommendation);
+      const result = await dataMinimizationService.createDeletionProposal('tenant-123', deletionRequest);
+
+      expect(result).toEqual(mockProposal);
       expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
       expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     });
 
     it('should rollback on error', async () => {
-      const tenantId = 'tenant-123';
-      const recommendationData = {
-        recommendation_type: 'unused_records',
-        data_type: 'student',
-        record_ids: ['rec-1'],
-        reason: 'Test',
-        severity: 'low',
-        estimated_impact: {}
-      };
-
       mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
+        .mockResolvedValueOnce({}) // BEGIN
         .mockRejectedValueOnce(new Error('Insert failed'));
 
-      await expect(dataMinimizationService.createRecommendation(tenantId, recommendationData))
-        .rejects.toThrow('Insert failed');
+      const deletionRequest = {
+        targetType: 'students',
+        targetIds: ['student-1'],
+        reason: 'Test',
+        requestedBy: 'user-1'
+      };
+
+      await expect(
+        dataMinimizationService.createDeletionProposal('tenant-123', deletionRequest)
+      ).rejects.toThrow('Insert failed');
 
       expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     });
   });
 
-  describe('getRecommendations', () => {
-    it('should get all recommendations', async () => {
-      const tenantId = 'tenant-123';
-      const mockRecommendations = [
-        { id: 'rec-1', status: 'pending' },
-        { id: 'rec-2', status: 'approved' }
+  describe('getDeletionProposals', () => {
+    it('should get all proposals', async () => {
+      const mockProposals = [
+        { id: 'proposal-1', status: 'pending' },
+        { id: 'proposal-2', status: 'approved' }
       ];
 
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: mockRecommendations }); // SELECT
+      mockClient.query.mockResolvedValue({ rows: mockProposals });
 
-      const result = await dataMinimizationService.getRecommendations(tenantId);
+      const result = await dataMinimizationService.getDeletionProposals('tenant-123');
 
-      expect(result.success).toBe(true);
-      expect(result.recommendations).toEqual(mockRecommendations);
-      expect(result.count).toBe(2);
+      expect(result).toEqual(mockProposals);
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('FROM data_minimization_proposals'),
+        expect.arrayContaining(['tenant-123'])
+      );
     });
 
     it('should filter by status', async () => {
-      const tenantId = 'tenant-123';
-      const filters = { status: 'pending' };
+      mockClient.query.mockResolvedValue({ rows: [] });
 
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [] }); // SELECT
+      await dataMinimizationService.getDeletionProposals('tenant-123', { status: 'pending' });
 
-      await dataMinimizationService.getRecommendations(tenantId, filters);
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('AND status ='),
+        expect.arrayContaining(['tenant-123', 'pending'])
+      );
+    });
 
-      const queryCall = mockClient.query.mock.calls[1];
-      expect(queryCall[0]).toContain('status = $2');
-      expect(queryCall[1]).toContain('pending');
+    it('should filter by target type', async () => {
+      mockClient.query.mockResolvedValue({ rows: [] });
+
+      await dataMinimizationService.getDeletionProposals('tenant-123', { targetType: 'students' });
+
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('AND target_type ='),
+        expect.arrayContaining(['tenant-123', 'students'])
+      );
     });
 
     it('should apply pagination', async () => {
-      const tenantId = 'tenant-123';
-      const filters = { limit: 10, offset: 20 };
+      mockClient.query.mockResolvedValue({ rows: [] });
 
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [] }); // SELECT
+      await dataMinimizationService.getDeletionProposals('tenant-123', { limit: 10, offset: 20 });
 
-      await dataMinimizationService.getRecommendations(tenantId, filters);
-
-      const queryCall = mockClient.query.mock.calls[1];
-      expect(queryCall[1]).toContain(10);
-      expect(queryCall[1]).toContain(20);
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('LIMIT'),
+        expect.arrayContaining([10, 20])
+      );
     });
   });
 
-  describe('approveRecommendation', () => {
-    it('should approve a pending recommendation', async () => {
-      const tenantId = 'tenant-123';
-      const recommendationId = 'rec-uuid';
-      const approvedBy = 'user-123';
-      const approvalNotes = 'Approved for deletion';
-
-      const mockApproved = {
-        id: recommendationId,
+  describe('approveDeletionProposal', () => {
+    it('should approve pending proposal', async () => {
+      const mockApprovedProposal = {
+        id: 'proposal-1',
         status: 'approved',
-        approved_by: approvedBy,
-        approved_at: new Date(),
-        approval_notes: approvalNotes
+        approved_by: 'admin-1',
+        approved_at: new Date()
       };
 
       mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [mockApproved] }) // UPDATE
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({ rows: [mockApprovedProposal] }) // UPDATE
+        .mockResolvedValueOnce({}); // COMMIT
 
-      const result = await dataMinimizationService.approveRecommendation(
-        tenantId,
-        recommendationId,
-        approvedBy,
-        approvalNotes
+      const result = await dataMinimizationService.approveDeletionProposal(
+        'tenant-123',
+        'proposal-1',
+        'admin-1'
       );
 
-      expect(result.success).toBe(true);
-      expect(result.recommendation.status).toBe('approved');
-      expect(result.recommendation.approved_by).toBe(approvedBy);
+      expect(result).toEqual(mockApprovedProposal);
+      expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     });
 
-    it('should throw error if recommendation not found', async () => {
-      const tenantId = 'tenant-123';
-      const recommendationId = 'nonexistent';
-      const approvedBy = 'user-123';
-
+    it('should throw error if proposal not found', async () => {
       mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [] }); // UPDATE returns empty
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE returns nothing
 
       await expect(
-        dataMinimizationService.approveRecommendation(tenantId, recommendationId, approvedBy)
-      ).rejects.toThrow('Recommendation not found or already processed');
+        dataMinimizationService.approveDeletionProposal('tenant-123', 'invalid-id', 'admin-1')
+      ).rejects.toThrow('Proposal not found or already processed');
 
       expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     });
   });
 
-  describe('rejectRecommendation', () => {
-    it('should reject a pending recommendation', async () => {
-      const tenantId = 'tenant-123';
-      const recommendationId = 'rec-uuid';
-      const rejectedBy = 'user-123';
-      const rejectionReason = 'Data still needed';
-
-      const mockRejected = {
-        id: recommendationId,
-        status: 'rejected',
-        rejected_by: rejectedBy,
-        rejected_at: new Date(),
-        rejection_reason: rejectionReason
+  describe('executeDeletion', () => {
+    it('should execute approved deletion', async () => {
+      const mockProposal = {
+        id: 'proposal-1',
+        target_type: 'students',
+        target_ids: ['student-1', 'student-2'],
+        status: 'approved'
       };
 
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [mockRejected] }) // UPDATE
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
-
-      const result = await dataMinimizationService.rejectRecommendation(
-        tenantId,
-        recommendationId,
-        rejectedBy,
-        rejectionReason
-      );
-
-      expect(result.success).toBe(true);
-      expect(result.recommendation.status).toBe('rejected');
-      expect(result.recommendation.rejection_reason).toBe(rejectionReason);
-    });
-  });
-
-  describe('executeMinimization', () => {
-    it('should execute approved minimization', async () => {
-      const tenantId = 'tenant-123';
-      const recommendationId = 'rec-uuid';
-      const executedBy = 'user-123';
-
-      const mockRecommendation = {
-        id: recommendationId,
-        status: 'approved',
-        record_ids: ['rec-1', 'rec-2'],
-        reason: 'Unused data'
-      };
-
-      const mockExecuted = {
-        id: recommendationId,
+      const mockExecutedProposal = {
+        ...mockProposal,
         status: 'executed',
-        executed_by: executedBy,
-        executed_at: new Date()
+        executed_at: new Date(),
+        deleted_count: 2
       };
 
       mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [mockRecommendation] }) // SELECT recommendation
-        .mockResolvedValueOnce({ rows: [] }) // UPDATE lifecycle_records (rec-1)
-        .mockResolvedValueOnce({ rows: [] }) // INSERT audit log (rec-1)
-        .mockResolvedValueOnce({ rows: [] }) // UPDATE lifecycle_records (rec-2)
-        .mockResolvedValueOnce({ rows: [] }) // INSERT audit log (rec-2)
-        .mockResolvedValueOnce({ rows: [mockExecuted] }) // UPDATE recommendation
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({ rows: [mockProposal] }) // SELECT proposal
+        .mockResolvedValueOnce({ rows: [{ id: 'student-1' }, { id: 'student-2' }] }) // DELETE
+        .mockResolvedValueOnce({ rows: [mockExecutedProposal] }) // UPDATE proposal
+        .mockResolvedValueOnce({}) // INSERT audit log
+        .mockResolvedValueOnce({}); // COMMIT
 
-      const result = await dataMinimizationService.executeMinimization(
-        tenantId,
-        recommendationId,
-        executedBy
-      );
+      const result = await dataMinimizationService.executeDeletion('tenant-123', 'proposal-1');
 
-      expect(result.success).toBe(true);
-      expect(result.execution_result.deleted_count).toBe(2);
-      expect(result.execution_result.failed_count).toBe(0);
+      expect(result.status).toBe('executed');
+      expect(result.deleted_count).toBe(2);
+      expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     });
 
-    it('should handle partial failures', async () => {
-      const tenantId = 'tenant-123';
-      const recommendationId = 'rec-uuid';
-      const executedBy = 'user-123';
-
-      const mockRecommendation = {
-        id: recommendationId,
-        status: 'approved',
-        record_ids: ['rec-1', 'rec-2'],
-        reason: 'Unused data'
-      };
-
+    it('should throw error if proposal not approved', async () => {
       mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [mockRecommendation] }) // SELECT recommendation
-        .mockResolvedValueOnce({ rows: [] }) // UPDATE lifecycle_records (rec-1)
-        .mockResolvedValueOnce({ rows: [] }) // INSERT audit log (rec-1)
-        .mockRejectedValueOnce(new Error('Delete failed')) // UPDATE lifecycle_records (rec-2) fails
-        .mockResolvedValueOnce({ rows: [{ status: 'executed' }] }) // UPDATE recommendation
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
-
-      const result = await dataMinimizationService.executeMinimization(
-        tenantId,
-        recommendationId,
-        executedBy
-      );
-
-      expect(result.success).toBe(true);
-      expect(result.execution_result.deleted_count).toBe(1);
-      expect(result.execution_result.failed_count).toBe(1);
-      expect(result.execution_result.errors).toHaveLength(1);
-    });
-
-    it('should throw error if recommendation not approved', async () => {
-      const tenantId = 'tenant-123';
-      const recommendationId = 'rec-uuid';
-      const executedBy = 'user-123';
-
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [] }); // SELECT returns empty
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }); // SELECT returns nothing
 
       await expect(
-        dataMinimizationService.executeMinimization(tenantId, recommendationId, executedBy)
-      ).rejects.toThrow('Recommendation not found or not approved');
+        dataMinimizationService.executeDeletion('tenant-123', 'proposal-1')
+      ).rejects.toThrow('Proposal not found or not approved');
+
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+    });
+
+    it('should rollback on deletion error', async () => {
+      const mockProposal = {
+        id: 'proposal-1',
+        target_type: 'students',
+        target_ids: ['student-1'],
+        status: 'approved'
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({ rows: [mockProposal] }) // SELECT proposal
+        .mockRejectedValueOnce(new Error('Delete failed')); // DELETE fails
+
+      await expect(
+        dataMinimizationService.executeDeletion('tenant-123', 'proposal-1')
+      ).rejects.toThrow('Delete failed');
 
       expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     });
   });
 
-  describe('getStatistics', () => {
-    it('should return minimization statistics', async () => {
-      const tenantId = 'tenant-123';
-      const mockStats = {
-        pending_count: '5',
-        approved_count: '3',
-        rejected_count: '2',
-        executed_count: '10',
-        total_records_minimized: '150',
-        total_storage_saved: '1048576'
+  describe('rejectDeletionProposal', () => {
+    it('should reject pending proposal', async () => {
+      const mockRejectedProposal = {
+        id: 'proposal-1',
+        status: 'rejected',
+        approved_by: 'admin-1',
+        rejection_reason: 'Not necessary'
       };
 
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // set_config
-        .mockResolvedValueOnce({ rows: [mockStats] }); // SELECT
+      mockClient.query.mockResolvedValue({ rows: [mockRejectedProposal] });
 
-      const result = await dataMinimizationService.getStatistics(tenantId);
+      const result = await dataMinimizationService.rejectDeletionProposal(
+        'tenant-123',
+        'proposal-1',
+        'admin-1',
+        'Not necessary'
+      );
 
-      expect(result.success).toBe(true);
-      expect(result.statistics).toEqual(mockStats);
+      expect(result).toEqual(mockRejectedProposal);
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE data_minimization_proposals'),
+        expect.arrayContaining(['admin-1', 'Not necessary', 'proposal-1', 'tenant-123'])
+      );
+    });
+
+    it('should throw error if proposal not found', async () => {
+      mockClient.query.mockResolvedValue({ rows: [] });
+
+      await expect(
+        dataMinimizationService.rejectDeletionProposal('tenant-123', 'invalid-id', 'admin-1', 'Reason')
+      ).rejects.toThrow('Proposal not found or already processed');
     });
   });
 });
