@@ -896,7 +896,7 @@ Each task is considered complete when:
 
 ### 5.12 AI Model Lifecycle Management
 
-- [ ] 5.12.1 Build AI model versioning system
+- [x] 5.12.1 Build AI model versioning system
   - **Definition of Done:**
     - Model registry: track all model versions
     - Versioning: semantic versioning (e.g., risk-model-v2.1)
