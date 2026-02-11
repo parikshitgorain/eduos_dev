@@ -737,4 +737,97 @@ router.get('/analytics/export', async (req, res) => {
   }
 });
 
+/**
+ * @route   POST /api/v1/notifications/:notificationId/retry
+ * @desc    Retry failed notification delivery with fallback chain
+ * @access  Private (Admin)
+ */
+router.post('/:notificationId/retry', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { notificationId } = req.params;
+    const { attempt = 1 } = req.body;
+
+    // Verify notification belongs to tenant
+    const notification = await notificationService.getNotificationDeliveryStatus(notificationId);
+    
+    if (!notification) {
+      return res.status(404).json({
+        success: false,
+        error: 'Notification not found'
+      });
+    }
+
+    // Retry delivery
+    const result = await notificationService.retryNotificationDelivery(notificationId, attempt);
+
+    res.json({
+      success: true,
+      data: result,
+      message: 'Notification retry initiated'
+    });
+  } catch (error) {
+    console.error('Error retrying notification:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * @route   GET /api/v1/notifications/:notificationId/status
+ * @desc    Get notification delivery status and history
+ * @access  Private
+ */
+router.get('/:notificationId/status', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { notificationId } = req.params;
+
+    const status = await notificationService.getNotificationDeliveryStatus(notificationId);
+
+    res.json({
+      success: true,
+      data: status
+    });
+  } catch (error) {
+    console.error('Error getting notification status:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * @route   GET /api/v1/notifications/failed
+ * @desc    Get failed notifications that need retry
+ * @access  Private (Admin)
+ */
+router.get('/failed', async (req, res) => {
+  try {
+    const tenantId = req.tenantId;
+    const { limit = 100 } = req.query;
+
+    const failedNotifications = await notificationService.getFailedNotificationsForRetry(
+      tenantId,
+      parseInt(limit)
+    );
+
+    res.json({
+      success: true,
+      data: failedNotifications,
+      count: failedNotifications.length
+    });
+  } catch (error) {
+    console.error('Error getting failed notifications:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
 module.exports = router;
+

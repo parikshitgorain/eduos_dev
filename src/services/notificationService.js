@@ -550,8 +550,12 @@ class NotificationService {
 
   /**
    * Deliver with fallback logic
+   * Implements Push → SMS → Email fallback chain with exponential backoff retry
    */
   async deliverWithFallback(notification, channelOrder, attempt = 1) {
+    const maxAttempts = 3;
+    const deliveryAttempts = [];
+
     for (const channel of channelOrder) {
       try {
         const result = await this.deliverViaChannel(notification, channel);
@@ -572,11 +576,24 @@ class NotificationService {
           ]
         );
 
+        deliveryAttempts.push({
+          channel,
+          attempt,
+          status: 'delivered',
+          timestamp: new Date()
+        });
+
         // Track analytics
         await this.trackEvent(notification.notification_id, 'sent');
         await this.trackEvent(notification.notification_id, 'delivered');
 
-        return { status: 'delivered', channel };
+        // Success - at least one channel succeeded
+        return { 
+          status: 'delivered', 
+          channel,
+          attempt,
+          delivery_attempts: deliveryAttempts
+        };
 
       } catch (error) {
         // Log failed delivery
@@ -595,13 +612,73 @@ class NotificationService {
           ]
         );
 
-        // Continue to next channel
+        deliveryAttempts.push({
+          channel,
+          attempt,
+          status: 'failed',
+          error: error.message,
+          timestamp: new Date()
+        });
+
+        // Continue to next channel in fallback chain
         continue;
       }
     }
 
-    // All channels failed
-    return { status: 'failed', attempts: attempt };
+    // All channels failed - schedule retry with exponential backoff
+    if (attempt < maxAttempts) {
+      const delayMinutes = Math.pow(2, attempt); // 2min, 4min, 8min
+      const delayMs = delayMinutes * 60 * 1000;
+
+      // Log retry scheduled
+      await query(
+        `INSERT INTO notification_delivery_log 
+         (log_id, notification_id, channel, attempt, status, provider, error_message)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          uuidv4(),
+          notification.notification_id,
+          'retry_scheduled',
+          attempt + 1,
+          'pending',
+          'system',
+          `Retry scheduled in ${delayMinutes} minutes after ${attempt} failed attempts`
+        ]
+      );
+
+      return {
+        status: 'retry_scheduled',
+        attempt: attempt + 1,
+        retry_delay_ms: delayMs,
+        retry_delay_minutes: delayMinutes,
+        next_retry_at: new Date(Date.now() + delayMs),
+        delivery_attempts: deliveryAttempts,
+        message: `All channels failed. Retry ${attempt + 1}/${maxAttempts} scheduled in ${delayMinutes} minutes`
+      };
+    }
+
+    // Max retries exceeded - all channels failed permanently
+    await query(
+      `INSERT INTO notification_delivery_log 
+       (log_id, notification_id, channel, attempt, status, provider, error_message)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        uuidv4(),
+        notification.notification_id,
+        'all_channels',
+        attempt,
+        'failed_permanently',
+        'system',
+        `All channels failed after ${maxAttempts} attempts`
+      ]
+    );
+
+    return {
+      status: 'failed',
+      attempts: attempt,
+      delivery_attempts: deliveryAttempts,
+      message: `Notification delivery failed after ${maxAttempts} attempts across all channels`
+    };
   }
 
   /**
@@ -1360,6 +1437,138 @@ class NotificationService {
     });
     
     return csvRows.join('\n');
+  }
+
+  /**
+   * Retry failed notification delivery
+   * Used by background job processor or manual retry
+   */
+  async retryNotificationDelivery(notificationId, attempt = 1) {
+    // Get notification details
+    const notificationResult = await query(
+      'SELECT * FROM notifications WHERE notification_id = $1',
+      [notificationId]
+    );
+
+    if (notificationResult.rows.length === 0) {
+      throw new Error('Notification not found');
+    }
+
+    const notification = notificationResult.rows[0];
+
+    // Get previous delivery attempts to determine which channels to try
+    const deliveryLogResult = await query(
+      `SELECT DISTINCT channel, status 
+       FROM notification_delivery_log 
+       WHERE notification_id = $1 
+       ORDER BY delivered_at DESC`,
+      [notificationId]
+    );
+
+    // Determine channel order (try failed channels again)
+    let channelOrder = notification.channels || ['push', 'sms', 'email'];
+    
+    // If we have delivery history, prioritize channels that haven't been tried yet
+    if (deliveryLogResult.rows.length > 0) {
+      const triedChannels = deliveryLogResult.rows.map(row => row.channel);
+      const untriedChannels = channelOrder.filter(ch => !triedChannels.includes(ch));
+      const failedChannels = deliveryLogResult.rows
+        .filter(row => row.status === 'failed')
+        .map(row => row.channel);
+      
+      // Try untried channels first, then failed channels
+      channelOrder = [...untriedChannels, ...failedChannels];
+    }
+
+    // Attempt delivery with fallback
+    return await this.deliverWithFallback(notification, channelOrder, attempt);
+  }
+
+  /**
+   * Get failed notifications that need retry
+   * Used by background job to find notifications to retry
+   */
+  async getFailedNotificationsForRetry(tenantId, limit = 100) {
+    const result = await query(
+      `SELECT DISTINCT n.notification_id, n.*, 
+              COUNT(CASE WHEN dl.status = 'failed' THEN 1 END) as failed_attempts,
+              MAX(dl.delivered_at) as last_attempt_at
+       FROM notifications n
+       INNER JOIN notification_delivery_log dl ON n.notification_id = dl.notification_id
+       WHERE n.tenant_id = $1
+         AND dl.status IN ('failed', 'pending')
+         AND NOT EXISTS (
+           SELECT 1 FROM notification_delivery_log dl2 
+           WHERE dl2.notification_id = n.notification_id 
+           AND dl2.status = 'delivered'
+         )
+       GROUP BY n.notification_id
+       HAVING COUNT(CASE WHEN dl.status = 'failed' THEN 1 END) < 3
+       ORDER BY MAX(dl.delivered_at) ASC
+       LIMIT $2`,
+      [tenantId, limit]
+    );
+
+    return result.rows;
+  }
+
+  /**
+   * Get notification delivery status and history
+   */
+  async getNotificationDeliveryStatus(notificationId) {
+    const notificationResult = await query(
+      'SELECT * FROM notifications WHERE notification_id = $1',
+      [notificationId]
+    );
+
+    if (notificationResult.rows.length === 0) {
+      throw new Error('Notification not found');
+    }
+
+    const notification = notificationResult.rows[0];
+
+    // Get delivery log
+    const deliveryLogResult = await query(
+      `SELECT * FROM notification_delivery_log 
+       WHERE notification_id = $1 
+       ORDER BY delivered_at DESC`,
+      [notificationId]
+    );
+
+    // Determine overall status
+    const hasDelivered = deliveryLogResult.rows.some(row => row.status === 'delivered');
+    const allFailed = deliveryLogResult.rows.length > 0 && 
+                      deliveryLogResult.rows.every(row => row.status === 'failed' || row.status === 'failed_permanently');
+    const hasPending = deliveryLogResult.rows.some(row => row.status === 'pending');
+
+    let overallStatus = 'unknown';
+    if (hasDelivered) {
+      overallStatus = 'delivered';
+    } else if (allFailed) {
+      overallStatus = 'failed';
+    } else if (hasPending) {
+      overallStatus = 'pending';
+    }
+
+    return {
+      notification_id: notificationId,
+      recipient_id: notification.recipient_id,
+      type: notification.type,
+      priority: notification.priority,
+      created_at: notification.created_at,
+      overall_status: overallStatus,
+      delivery_attempts: deliveryLogResult.rows.map(row => ({
+        channel: row.channel,
+        attempt: row.attempt,
+        status: row.status,
+        provider: row.provider,
+        timestamp: row.delivered_at || row.created_at,
+        error: row.error_message,
+        response: row.provider_response
+      })),
+      total_attempts: deliveryLogResult.rows.length,
+      successful_channel: hasDelivered ? deliveryLogResult.rows.find(row => row.status === 'delivered').channel : null
+    };
   }
 }
 

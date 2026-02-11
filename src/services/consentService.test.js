@@ -234,7 +234,9 @@ describe('Consent Service', () => {
         .mockResolvedValueOnce({}) // set_config
         .mockResolvedValueOnce({}) // set_config (for getConsent)
         .mockResolvedValueOnce({ rows: [currentConsent] }) // SELECT (getConsent)
-        .mockResolvedValueOnce({ rows: [withdrawalRecord] }) // INSERT
+        .mockResolvedValueOnce({ rows: [withdrawalRecord] }) // INSERT withdrawal
+        .mockResolvedValueOnce({ rows: [] }) // INSERT notification
+        .mockResolvedValueOnce({ rows: [] }) // SELECT deletion job
         .mockResolvedValueOnce({}); // COMMIT
       
       const result = await consentService.withdrawConsent(

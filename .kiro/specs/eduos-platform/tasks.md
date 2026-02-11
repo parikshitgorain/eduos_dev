@@ -802,7 +802,7 @@ Each task is considered complete when:
     - Consent UI: clear, easy-to-understand consent forms
     - Audit log: all consent actions recorded
 
-- [ ] 5.9.2 Implement consent withdrawal
+- [x] 5.9.2 Implement consent withdrawal
   - **Definition of Done:**
     - Withdrawal: users can withdraw consent anytime
     - Processing stop: stop processing within 72 hours
@@ -810,7 +810,7 @@ Each task is considered complete when:
     - Notification: confirm withdrawal to user
     - Audit log: all withdrawals recorded
 
-- [ ] 5.9.3 Create Data Subject Access Request (DSAR) system
+- [x] 5.9.3 Create Data Subject Access Request (DSAR) system
   - **Definition of Done:**
     - DSAR form: user requests their data
     - Data export: generate complete data export (JSON, PDF)
@@ -818,7 +818,7 @@ Each task is considered complete when:
     - Timeline: respond within 30 days (GDPR requirement)
     - Audit log: all DSAR requests recorded
 
-- [ ] 5.9.4 Implement minors protection and parental consent
+- [x] 5.9.4 Implement minors protection and parental consent
   - **Definition of Done:**
     - Age verification: check if user is minor
     - Parental consent: require parent approval for minors
@@ -828,7 +828,7 @@ Each task is considered complete when:
 
 ### 5.10 Advanced Security & Compliance
 
-- [ ] 5.10.1 Implement Legal Hold functionality
+- [x] 5.10.1 Implement Legal Hold functionality
   - **Definition of Done:**
     - Legal Hold status: prevent data deletion during litigation
     - Hold scope: by user, date range, data type
@@ -836,7 +836,7 @@ Each task is considered complete when:
     - Hold release: admin can release hold after litigation
     - Audit log: all hold actions recorded
 
-- [ ] 5.10.2 Build SuperAdmin impersonation with strict controls
+- [x] 5.10.2 Build SuperAdmin impersonation with strict controls
   - **Definition of Done:**
     - Justification: written reason required for impersonation
     - Second-party approval: another admin must approve
@@ -844,7 +844,7 @@ Each task is considered complete when:
     - Audit log: all actions during impersonation recorded
     - Notification: tenant notified of impersonation
 
-- [ ] 5.10.3 Create notification fallback chain
+- [x] 5.10.3 Create notification fallback chain
   - **Definition of Done:**
     - Fallback logic: Push → SMS → Email
     - Retry: exponential backoff for failed deliveries

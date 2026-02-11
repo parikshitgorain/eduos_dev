@@ -196,6 +196,10 @@ app.use('/api/v1/consents', consentRoutes);
 const dataDeletionRoutes = require('./routes/dataDeletion');
 app.use('/api/v1/data-deletion', dataDeletionRoutes);
 
+// DSAR routes (require tenant context)
+const dsarRoutes = require('./routes/dsar');
+app.use('/api/v1/dsar', dsarRoutes);
+
 app.get('/api/students', async (req, res) => {
   // RLS automatically filters by tenant_id
   const result = await req.dbClient.query(
