@@ -9,7 +9,7 @@
 
 CREATE TABLE IF NOT EXISTS retention_policies (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     
     -- Policy identification
     name VARCHAR(255) NOT NULL,
@@ -56,7 +56,7 @@ CREATE POLICY retention_policies_tenant_isolation ON retention_policies
 
 CREATE TABLE IF NOT EXISTS retention_policy_audit (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     policy_id UUID NOT NULL REFERENCES retention_policies(id) ON DELETE CASCADE,
     
     -- Action details

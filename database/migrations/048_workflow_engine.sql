@@ -6,7 +6,7 @@
 -- Workflow definitions table
 CREATE TABLE IF NOT EXISTS workflow_definitions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
     description TEXT,
     version VARCHAR(50) NOT NULL DEFAULT '1.0.0',
@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS workflow_definitions (
     status VARCHAR(50) NOT NULL DEFAULT 'draft', -- draft, active, inactive, archived
     environment VARCHAR(50) NOT NULL DEFAULT 'production', -- production, sandbox
     is_sandbox BOOLEAN DEFAULT FALSE,
-    created_by UUID NOT NULL REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(user_id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     published_at TIMESTAMP WITH TIME ZONE,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS workflow_definitions (
 -- Workflow executions table
 CREATE TABLE IF NOT EXISTS workflow_executions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     workflow_id UUID NOT NULL REFERENCES workflow_definitions(id) ON DELETE CASCADE,
     execution_context JSONB NOT NULL, -- Input data, variables
     status VARCHAR(50) NOT NULL DEFAULT 'pending', -- pending, running, completed, failed, cancelled
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS workflow_execution_steps (
 -- Workflow A/B testing configurations
 CREATE TABLE IF NOT EXISTS workflow_ab_tests (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
     workflow_a_id UUID NOT NULL REFERENCES workflow_definitions(id) ON DELETE CASCADE,
     workflow_b_id UUID NOT NULL REFERENCES workflow_definitions(id) ON DELETE CASCADE,
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS workflow_ab_tests (
     status VARCHAR(50) NOT NULL DEFAULT 'draft', -- draft, running, completed, cancelled
     started_at TIMESTAMP WITH TIME ZONE,
     ended_at TIMESTAMP WITH TIME ZONE,
-    created_by UUID NOT NULL REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(user_id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT valid_traffic_split CHECK (traffic_split_percentage >= 0 AND traffic_split_percentage <= 100)
 );
@@ -69,13 +69,13 @@ CREATE TABLE IF NOT EXISTS workflow_ab_tests (
 -- Workflow deployment history
 CREATE TABLE IF NOT EXISTS workflow_deployments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     workflow_id UUID NOT NULL REFERENCES workflow_definitions(id) ON DELETE CASCADE,
     deployment_type VARCHAR(50) NOT NULL, -- blue_green, canary, rolling
     previous_version VARCHAR(50),
     new_version VARCHAR(50) NOT NULL,
     status VARCHAR(50) NOT NULL DEFAULT 'pending', -- pending, in_progress, completed, failed, rolled_back
-    deployed_by UUID NOT NULL REFERENCES users(id),
+    deployed_by UUID NOT NULL REFERENCES users(user_id),
     deployed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     completed_at TIMESTAMP WITH TIME ZONE,
     rollback_reason TEXT
@@ -126,15 +126,15 @@ CREATE POLICY workflow_ab_tests_tenant_isolation ON workflow_ab_tests
 CREATE POLICY workflow_deployments_tenant_isolation ON workflow_deployments
     FOR ALL USING (tenant_id = current_setting('app.current_tenant_id')::UUID);
 
--- Add audit logging trigger
-CREATE TRIGGER workflow_definitions_audit
-    AFTER INSERT OR UPDATE OR DELETE ON workflow_definitions
-    FOR EACH ROW EXECUTE FUNCTION audit_trigger();
+-- Add audit logging trigger (commented out until audit_trigger function is created)
+-- CREATE TRIGGER workflow_definitions_audit
+--     AFTER INSERT OR UPDATE OR DELETE ON workflow_definitions
+--     FOR EACH ROW EXECUTE FUNCTION audit_trigger();
 
-CREATE TRIGGER workflow_executions_audit
-    AFTER INSERT OR UPDATE OR DELETE ON workflow_executions
-    FOR EACH ROW EXECUTE FUNCTION audit_trigger();
+-- CREATE TRIGGER workflow_executions_audit
+--     AFTER INSERT OR UPDATE OR DELETE ON workflow_executions
+--     FOR EACH ROW EXECUTE FUNCTION audit_trigger();
 
-CREATE TRIGGER workflow_deployments_audit
-    AFTER INSERT OR UPDATE OR DELETE ON workflow_deployments
-    FOR EACH ROW EXECUTE FUNCTION audit_trigger();
+-- CREATE TRIGGER workflow_deployments_audit
+--     AFTER INSERT OR UPDATE OR DELETE ON workflow_deployments
+--     FOR EACH ROW EXECUTE FUNCTION audit_trigger();

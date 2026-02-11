@@ -292,6 +292,6 @@ $$ LANGUAGE plpgsql;
 -- MIGRATION METADATA
 -- =====================================================
 
-INSERT INTO schema_migrations (version, name, applied_at)
+INSERT INTO schema_migrations (version, description, applied_at)
 VALUES (45, '045_legal_hold', NOW())
 ON CONFLICT (version) DO NOTHING;

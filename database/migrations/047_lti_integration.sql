@@ -154,6 +154,6 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Record migration
-INSERT INTO schema_migrations (migration_id, migration_name, executed_at)
-VALUES (47, '047_lti_integration', NOW())
-ON CONFLICT (migration_id) DO NOTHING;
+INSERT INTO schema_migrations (version, description, applied_at)
+VALUES ('047', '047_lti_integration', NOW())
+ON CONFLICT (version) DO NOTHING;

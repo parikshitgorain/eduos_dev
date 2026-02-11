@@ -4,7 +4,6 @@
 -- Date: 2026-02-11
 
 -- Enable RLS
-ALTER DATABASE postgres SET row_level_security = on;
 
 -- =====================================================
 -- Table: minimization_recommendations
@@ -13,7 +12,7 @@ ALTER DATABASE postgres SET row_level_security = on;
 
 CREATE TABLE IF NOT EXISTS minimization_recommendations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
   
   -- Recommendation details
   recommendation_type VARCHAR(50) NOT NULL CHECK (recommendation_type IN ('unused_records', 'duplicate_records', 'archival_eligible', 'custom')),

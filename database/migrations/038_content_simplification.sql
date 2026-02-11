@@ -9,7 +9,7 @@
 
 CREATE TABLE IF NOT EXISTS content_simplifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     user_id UUID NOT NULL,
     original_text TEXT NOT NULL,
     simplified_text TEXT NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS content_simplifications (
 CREATE INDEX idx_content_simplifications_tenant ON content_simplifications(tenant_id);
 CREATE INDEX idx_content_simplifications_user ON content_simplifications(user_id, tenant_id);
 CREATE INDEX idx_content_simplifications_created ON content_simplifications(created_at DESC);
-CREATE INDEX idx_content_simplifications_confidence ON content_simplifications(confidence);
+CREATE INDEX idx_content_simplifications_confidence ON content_simplifications(confidence_score);
 
 -- Add RLS policies
 ALTER TABLE content_simplifications ENABLE ROW LEVEL SECURITY;
@@ -62,7 +62,7 @@ CREATE POLICY content_simplifications_user_insert ON content_simplifications
 
 CREATE TABLE IF NOT EXISTS user_accessibility_preferences (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
     user_id UUID NOT NULL,
     auto_simplify BOOLEAN DEFAULT FALSE,
     preferred_reading_level VARCHAR(50) DEFAULT '6-8',
@@ -123,7 +123,7 @@ BEGIN
     RETURN QUERY
     SELECT 
         COUNT(*)::BIGINT as total_simplifications,
-        ROUND(AVG(confidence), 2)::DECIMAL(3,2) as avg_confidence,
+        ROUND(AVG(confidence_score), 2)::DECIMAL(3,2) as avg_confidence,
         MODE() WITHIN GROUP (ORDER BY reading_level) as most_common_reading_level,
         MAX(created_at) as last_simplification_date
     FROM content_simplifications
@@ -143,11 +143,3 @@ COMMENT ON COLUMN content_simplifications.reading_level IS 'Detected reading lev
 COMMENT ON COLUMN content_simplifications.manual_override IS 'Whether user manually edited AI-generated text';
 COMMENT ON COLUMN user_accessibility_preferences.auto_simplify IS 'Automatically simplify text when enabled';
 COMMENT ON COLUMN user_accessibility_preferences.preferred_reading_level IS 'Preferred target reading level';
-
--- ============================================================================
--- MIGRATION METADATA
--- ============================================================================
-
-INSERT INTO schema_migrations (version, name, applied_at)
-VALUES (38, '038_content_simplification', NOW())
-ON CONFLICT (version) DO NOTHING;

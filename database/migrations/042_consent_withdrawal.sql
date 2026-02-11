@@ -3,6 +3,15 @@
 -- Task: 5.9.2 - Implement Consent Withdrawal
 -- Date: 2026-02-11
 
+-- Create authenticated role if it doesn't exist
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticated') THEN
+        CREATE ROLE authenticated;
+    END IF;
+END
+$$;
+
 -- Enable RLS
 ALTER TABLE IF EXISTS consents ENABLE ROW LEVEL SECURITY;
 

@@ -661,7 +661,7 @@ class PaymentService {
 
     // Get tenant details
     const tenantResult = await db.query(
-      'SELECT * FROM tenants WHERE id = $1',
+      'SELECT * FROM tenants WHERE tenant_id = $1',
       [tenantId]
     );
 
