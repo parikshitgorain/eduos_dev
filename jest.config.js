@@ -32,8 +32,10 @@ module.exports = {
   testTimeout: 10000,
   // Setup file to suppress console output during tests
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
-  // Force exit after tests complete
+  // Force exit after tests complete to prevent hanging
   forceExit: true,
-  // Detect open handles
+  // Detect open handles for debugging (set to true to see what's keeping Jest open)
   detectOpenHandles: false,
+  // Maximum number of workers
+  maxWorkers: 1,
 };
