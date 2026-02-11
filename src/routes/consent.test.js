@@ -7,10 +7,30 @@
 const request = require('supertest');
 const express = require('express');
 const consentRoutes = require('./consent');
-const consentService = require('../services/consentService');
 
-// Mock the service
-jest.mock('../services/consentService');
+// Mock the service with all methods
+jest.mock('../services/consentService', () => ({
+  recordConsent: jest.fn(),
+  getConsentStatus: jest.fn(),
+  getConsentHistory: jest.fn(),
+  hasConsent: jest.fn(),
+  updateConsent: jest.fn(),
+  getConsentSummary: jest.fn(),
+  bulkUpdateConsents: jest.fn(),
+  getConsentStatistics: jest.fn(),
+  getUsersWithoutConsent: jest.fn(),
+  exportConsentData: jest.fn(),
+  getConsentTypes: jest.fn(),
+  CONSENT_TYPES: ['marketing', 'analytics', 'functional', 'necessary'],
+  CONSENT_PURPOSES: {
+    marketing: ['email_marketing', 'sms_marketing', 'push_notifications'],
+    analytics: ['usage_analytics', 'performance_analytics'],
+    functional: ['preferences', 'authentication'],
+    necessary: ['security', 'legal_compliance']
+  }
+}));
+
+const consentService = require('../services/consentService');
 
 const app = express();
 app.use(express.json());

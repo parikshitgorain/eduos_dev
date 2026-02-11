@@ -165,7 +165,7 @@ async function getConsentHistory(userId, purpose, tenantId) {
  * @param {string} purpose - Consent purpose
  * @param {string} tenantId - Tenant ID
  * @param {object} metadata - Additional metadata (reason, etc.)
- * @returns {Promise<object>} Withdrawal record
+ * @returns {Promise<object>} Withdrawal record with deletion job info
  */
 async function withdrawConsent(userId, purpose, tenantId, metadata = {}) {
   const client = await pool.connect();
@@ -190,6 +190,7 @@ async function withdrawConsent(userId, purpose, tenantId, metadata = {}) {
     const consentId = uuidv4();
     const version = currentConsent.version;
     
+    // Insert withdrawal record (trigger will auto-schedule deletion)
     const result = await client.query(
       `INSERT INTO consents (
         consent_id, user_id, purpose, status, version, 
@@ -202,9 +203,38 @@ async function withdrawConsent(userId, purpose, tenantId, metadata = {}) {
       ]
     );
     
+    const withdrawal = result.rows[0];
+    
+    // Schedule notification
+    const notificationId = uuidv4();
+    await client.query(
+      `INSERT INTO consent_withdrawal_notifications (
+        notification_id, user_id, purpose, consent_id, 
+        notification_type, status, tenant_id, metadata
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        notificationId, userId, purpose, consentId,
+        'email', 'pending', tenantId, 
+        JSON.stringify({ withdrawal_reason: metadata.reason || 'User requested' })
+      ]
+    );
+    
+    // Get the auto-scheduled deletion job
+    const deletionResult = await client.query(
+      `SELECT * FROM data_deletion_queue 
+       WHERE user_id = $1 AND purpose = $2 AND tenant_id = $3 
+       AND metadata->>'consent_id' = $4
+       ORDER BY created_at DESC LIMIT 1`,
+      [userId, purpose, tenantId, consentId]
+    );
+    
     await client.query('COMMIT');
     
-    return result.rows[0];
+    return {
+      ...withdrawal,
+      deletion_job: deletionResult.rows[0] || null,
+      notification_scheduled: true
+    };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

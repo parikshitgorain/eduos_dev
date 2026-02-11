@@ -50,15 +50,14 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'tenant_id is required' });
     }
 
-    const policy = await retentionPolicyService.createPolicy({
-      tenant_id,
-      data_type,
-      retention_period_years,
-      archive_after_years,
+    const policy = await retentionPolicyService.createRetentionPolicy(tenant_id, {
+      name: `${data_type} retention policy`,
+      dataType: data_type,
+      retentionPeriodDays: retention_period_years * 365,
+      archiveAfterDays: archive_after_years ? archive_after_years * 365 : null,
       description,
-      is_active,
-      created_by
-    });
+      policyRules: { is_active: is_active !== false }
+    }, created_by);
 
     res.status(201).json(policy);
   } catch (error) {
@@ -89,7 +88,7 @@ router.get('/', async (req, res) => {
       filters.data_type = data_type;
     }
 
-    const policies = await retentionPolicyService.getPolicies(tenant_id, filters);
+    const policies = await retentionPolicyService.getRetentionPolicies(tenant_id, filters);
     res.json(policies);
   } catch (error) {
     console.error('Error fetching retention policies:', error);
@@ -110,7 +109,7 @@ router.get('/:id', async (req, res) => {
       return res.status(400).json({ error: 'tenant_id is required' });
     }
 
-    const policy = await retentionPolicyService.getPolicyById(id, tenant_id);
+    const policy = await retentionPolicyService.getRetentionPolicyById(tenant_id, id);
     
     if (!policy) {
       return res.status(404).json({ error: 'Policy not found' });
@@ -153,7 +152,7 @@ router.patch('/:id', async (req, res) => {
       return res.status(400).json({ error: 'No fields to update' });
     }
 
-    const policy = await retentionPolicyService.updatePolicy(id, tenant_id, updates);
+    const policy = await retentionPolicyService.updateRetentionPolicy(tenant_id, id, updates, req.user?.id || 'system');
     res.json(policy);
   } catch (error) {
     console.error('Error updating retention policy:', error);
@@ -174,7 +173,7 @@ router.delete('/:id', async (req, res) => {
       return res.status(400).json({ error: 'tenant_id is required' });
     }
 
-    const deleted = await retentionPolicyService.deletePolicy(id, tenant_id);
+    const deleted = await retentionPolicyService.deleteRetentionPolicy(tenant_id, id);
     
     if (!deleted) {
       return res.status(404).json({ error: 'Policy not found' });
@@ -208,11 +207,29 @@ router.post('/calculate-lifecycle', async (req, res) => {
       return res.status(400).json({ error: 'created_at is required' });
     }
 
-    const lifecycleDates = await retentionPolicyService.calculateLifecycleDates(
-      tenant_id,
-      data_type,
-      new Date(created_at)
-    );
+    const policy = await retentionPolicyService.getActivePolicyForDataType(tenant_id, data_type);
+    
+    if (!policy) {
+      return res.json({
+        policy_applied: false,
+        archive_date: null,
+        deletion_date: null,
+        policy_id: null
+      });
+    }
+
+    const createdDate = new Date(created_at);
+    const archiveDate = policy.archive_after_days 
+      ? new Date(createdDate.getTime() + policy.archive_after_days * 24 * 60 * 60 * 1000)
+      : null;
+    const deletionDate = new Date(createdDate.getTime() + policy.retention_period_days * 24 * 60 * 60 * 1000);
+
+    const lifecycleDates = {
+      policy_applied: true,
+      policy_id: policy.id,
+      archive_date: archiveDate,
+      deletion_date: deletionDate
+    };
 
     res.json(lifecycleDates);
   } catch (error) {
@@ -233,7 +250,15 @@ router.get('/statistics', async (req, res) => {
       return res.status(400).json({ error: 'tenant_id is required' });
     }
 
-    const statistics = await retentionPolicyService.getPolicyStatistics(tenant_id);
+    const policies = await retentionPolicyService.getRetentionPolicies(tenant_id);
+    const statistics = {
+      total_policies: policies.length,
+      active_policies: policies.filter(p => p.is_active).length,
+      policies_by_type: policies.reduce((acc, p) => {
+        acc[p.data_type] = (acc[p.data_type] || 0) + 1;
+        return acc;
+      }, {})
+    };
     res.json(statistics);
   } catch (error) {
     console.error('Error fetching policy statistics:', error);
@@ -258,7 +283,7 @@ router.get('/records/archival', async (req, res) => {
       return res.status(400).json({ error: 'data_type query parameter is required' });
     }
 
-    const records = await retentionPolicyService.getRecordsForArchival(tenant_id, data_type);
+    const records = await retentionPolicyService.getRecordsEligibleForArchival(tenant_id, data_type);
     res.json(records);
   } catch (error) {
     console.error('Error fetching records for archival:', error);
@@ -283,7 +308,7 @@ router.get('/records/deletion', async (req, res) => {
       return res.status(400).json({ error: 'data_type query parameter is required' });
     }
 
-    const records = await retentionPolicyService.getRecordsForDeletion(tenant_id, data_type);
+    const records = await retentionPolicyService.getRecordsEligibleForDeletion(tenant_id, data_type);
     res.json(records);
   } catch (error) {
     console.error('Error fetching records for deletion:', error);

@@ -3,46 +3,52 @@
  * Task 5.5.2: Create versioned message templates
  */
 
+// Mock the database before requiring the service
+jest.mock('../config/database');
+
 const notificationService = require('./notificationService');
 const { pool, query } = require('../config/database');
+const { v4: uuidv4 } = require('uuid');
 
 describe('Notification Template Service', () => {
   let testTenantId;
   let testUserId;
   let testTemplateId;
 
-  beforeAll(async () => {
-    // Create test tenant with unique subdomain
-    const uniqueSubdomain = `test-templates-${Date.now()}`;
-    const tenantResult = await query(
-      `INSERT INTO tenants (tenant_id, name, subdomain, tier, status)
-       VALUES (gen_random_uuid(), 'Test Tenant', $1, 'Business', 'active')
-       RETURNING tenant_id`,
-      [uniqueSubdomain]
-    );
-    testTenantId = tenantResult.rows[0].tenant_id;
-
-    // Create test user
-    const userResult = await query(
-      `INSERT INTO users (user_id, tenant_id, email, first_name, last_name, status)
-       VALUES (gen_random_uuid(), $1, 'test@example.com', 'Test', 'User', 'active')
-       RETURNING user_id`,
-      [testTenantId]
-    );
-    testUserId = userResult.rows[0].user_id;
+  beforeAll(() => {
+    testTenantId = uuidv4();
+    testUserId = uuidv4();
+    testTemplateId = uuidv4();
   });
 
-  afterAll(async () => {
-    // Clean up test data in correct order (respecting foreign keys)
-    await query('DELETE FROM template_approvals WHERE tenant_id = $1', [testTenantId]);
-    await query('DELETE FROM notification_templates WHERE tenant_id = $1', [testTenantId]);
-    await query('DELETE FROM users WHERE tenant_id = $1', [testTenantId]);
-    await query('DELETE FROM tenants WHERE tenant_id = $1', [testTenantId]);
-    await pool.end();
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  afterAll(() => {
+    // No cleanup needed for mocked tests
   });
 
   describe('Template Creation', () => {
     test('should create a new template', async () => {
+      query
+        .mockResolvedValueOnce({ rows: [] }) // Check existing template
+        .mockResolvedValueOnce({ // INSERT template
+          rows: [{
+            template_id: testTemplateId,
+            tenant_id: testTenantId,
+            name: 'Welcome Email',
+            type: 'welcome',
+            subject: 'Welcome to {{course_name}}',
+            body: 'Hello {{student_name}}, welcome to {{course_name}}!',
+            variables: ['student_name', 'course_name'],
+            version: 1,
+            status: 'draft',
+            created_by: testUserId,
+            created_at: new Date()
+          }]
+        });
+
       const templateData = {
         name: 'Welcome Email',
         type: 'welcome',
@@ -62,15 +68,24 @@ describe('Notification Template Service', () => {
       expect(template.type).toBe('welcome');
       expect(template.status).toBe('draft');
       expect(template.version).toBe(1);
-
-      testTemplateId = template.template_id;
     });
 
     test('should create template with incremented version if name exists', async () => {
-      // First, publish the existing template
-      await notificationService.publishTemplate(testTenantId, testTemplateId);
+      const existingTemplateId = uuidv4();
+      
+      query
+        .mockResolvedValueOnce({ // Check existing template
+          rows: [{ template_id: existingTemplateId, version: 1, status: 'published' }]
+        })
+        .mockResolvedValueOnce({ // INSERT new version
+          rows: [{
+            template_id: uuidv4(),
+            name: 'Welcome Email',
+            version: 2,
+            status: 'draft'
+          }]
+        });
 
-      // Create new template with same name
       const templateData = {
         name: 'Welcome Email',
         type: 'welcome',
@@ -92,6 +107,13 @@ describe('Notification Template Service', () => {
 
   describe('Template Versioning', () => {
     test('should get template version history', async () => {
+      query.mockResolvedValueOnce({
+        rows: [
+          { template_id: uuidv4(), name: 'Welcome Email', version: 2, status: 'draft' },
+          { template_id: testTemplateId, name: 'Welcome Email', version: 1, status: 'published' }
+        ]
+      });
+
       const versions = await notificationService.getTemplateVersions(
         testTenantId,
         'Welcome Email'
@@ -102,32 +124,65 @@ describe('Notification Template Service', () => {
     });
 
     test('should create new version when updating published template', async () => {
-      // Get a published template
-      const templates = await notificationService.listTemplates(testTenantId, {
-        status: 'published'
-      });
-      const publishedTemplate = templates[0];
+      const publishedTemplateId = uuidv4();
+      
+      query
+        .mockResolvedValueOnce({ // SELECT existing template
+          rows: [{
+            template_id: publishedTemplateId,
+            tenant_id: testTenantId,
+            name: 'Test Template',
+            type: 'welcome',
+            subject: 'Old Subject',
+            body: 'Old Body',
+            variables: [],
+            version: 1,
+            status: 'published'
+          }]
+        })
+        .mockResolvedValueOnce({ rows: [{ max_version: 1 }] }) // MAX version query
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE old version to archived
+        .mockResolvedValueOnce({ // INSERT new version
+          rows: [{
+            template_id: uuidv4(),
+            parent_template_id: publishedTemplateId,
+            body: 'Updated body content',
+            version: 2,
+            status: 'draft'
+          }]
+        });
 
-      // Update it
       const updates = {
         body: 'Updated body content'
       };
 
       const newVersion = await notificationService.updateTemplate(
         testTenantId,
-        publishedTemplate.template_id,
+        publishedTemplateId,
         testUserId,
         updates
       );
 
-      expect(newVersion.version).toBeGreaterThan(publishedTemplate.version);
+      expect(newVersion.version).toBe(2);
       expect(newVersion.status).toBe('draft');
-      expect(newVersion.parent_template_id).toBe(publishedTemplate.template_id);
+      expect(newVersion.parent_template_id).toBe(publishedTemplateId);
     });
   });
 
   describe('Template Preview', () => {
     test('should preview template with sample data', async () => {
+      query.mockResolvedValueOnce({
+        rows: [{
+          template_id: testTemplateId,
+          name: 'Welcome Email',
+          type: 'welcome',
+          subject: 'Welcome to {{course_name}}',
+          body: 'Hello {{student_name}}, welcome to {{course_name}}!',
+          variables: ['student_name', 'course_name'],
+          version: 1
+        }]
+      });
+
       const preview = await notificationService.previewTemplate(
         testTenantId,
         testTemplateId,
@@ -145,6 +200,16 @@ describe('Notification Template Service', () => {
     });
 
     test('should use default values when sample data not provided', async () => {
+      query.mockResolvedValueOnce({
+        rows: [{
+          template_id: testTemplateId,
+          subject: 'Welcome to {{course_name}}',
+          body: 'Hello {{student_name}}, welcome to {{course_name}}!',
+          variables: ['student_name', 'course_name'],
+          version: 1
+        }]
+      });
+
       const preview = await notificationService.previewTemplate(
         testTenantId,
         testTemplateId
@@ -158,25 +223,26 @@ describe('Notification Template Service', () => {
   describe('Template Approval Workflow', () => {
     let draftTemplateId;
 
-    beforeAll(async () => {
-      // Create a draft template for approval testing
-      const templateData = {
-        name: 'Approval Test Template',
-        type: 'reminder',
-        subject: 'Test Subject',
-        body: 'Test Body',
-        variables: []
-      };
-
-      const template = await notificationService.createTemplate(
-        testTenantId,
-        testUserId,
-        templateData
-      );
-      draftTemplateId = template.template_id;
+    beforeAll(() => {
+      draftTemplateId = uuidv4();
     });
 
     test('should request approval for draft template', async () => {
+      query
+        .mockResolvedValueOnce({ // SELECT template
+          rows: [{
+            template_id: draftTemplateId,
+            status: 'draft'
+          }]
+        })
+        .mockResolvedValueOnce({ // UPDATE status to pending_approval
+          rows: [{
+            template_id: draftTemplateId,
+            status: 'pending_approval'
+          }]
+        })
+        .mockResolvedValueOnce({ rows: [] }); // INSERT approval request
+
       const template = await notificationService.requestApproval(
         testTenantId,
         draftTemplateId,
@@ -187,12 +253,35 @@ describe('Notification Template Service', () => {
     });
 
     test('should not request approval for non-draft template', async () => {
+      query.mockResolvedValueOnce({
+        rows: [{
+          template_id: draftTemplateId,
+          status: 'pending_approval'
+        }]
+      });
+
       await expect(
         notificationService.requestApproval(testTenantId, draftTemplateId, testUserId)
       ).rejects.toThrow('Only draft templates can be submitted for approval');
     });
 
     test('should approve pending template', async () => {
+      query
+        .mockResolvedValueOnce({ // SELECT template
+          rows: [{
+            template_id: draftTemplateId,
+            status: 'pending_approval'
+          }]
+        })
+        .mockResolvedValueOnce({ // UPDATE to published
+          rows: [{
+            template_id: draftTemplateId,
+            status: 'published',
+            published_at: new Date()
+          }]
+        })
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE approval record
+
       const template = await notificationService.approveTemplate(
         testTenantId,
         draftTemplateId,
@@ -205,30 +294,26 @@ describe('Notification Template Service', () => {
     });
 
     test('should reject pending template', async () => {
-      // Create another draft and request approval
-      const templateData = {
-        name: 'Rejection Test Template',
-        type: 'alert',
-        subject: 'Test',
-        body: 'Test',
-        variables: []
-      };
-
-      const newTemplate = await notificationService.createTemplate(
-        testTenantId,
-        testUserId,
-        templateData
-      );
-
-      await notificationService.requestApproval(
-        testTenantId,
-        newTemplate.template_id,
-        testUserId
-      );
+      const rejectionTemplateId = uuidv4();
+      
+      query
+        .mockResolvedValueOnce({ // SELECT template
+          rows: [{
+            template_id: rejectionTemplateId,
+            status: 'pending_approval'
+          }]
+        })
+        .mockResolvedValueOnce({ // UPDATE back to draft
+          rows: [{
+            template_id: rejectionTemplateId,
+            status: 'draft'
+          }]
+        })
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE approval record
 
       const rejected = await notificationService.rejectTemplate(
         testTenantId,
-        newTemplate.template_id,
+        rejectionTemplateId,
         testUserId,
         'Needs improvement'
       );
@@ -239,15 +324,22 @@ describe('Notification Template Service', () => {
 
   describe('Template Rendering', () => {
     test('should render published template with variables', async () => {
-      // Get a published template
-      const templates = await notificationService.listTemplates(testTenantId, {
-        status: 'published'
+      const publishedTemplateId = uuidv4();
+      
+      query.mockResolvedValueOnce({
+        rows: [{
+          template_id: publishedTemplateId,
+          subject: 'Welcome to {{course_name}}',
+          body: 'Hello {{student_name}}, welcome to {{course_name}}!',
+          variables: ['student_name', 'course_name'],
+          version: 1,
+          status: 'published'
+        }]
       });
-      const publishedTemplate = templates[0];
 
       const rendered = await notificationService.renderTemplate(
         testTenantId,
-        publishedTemplate.template_id,
+        publishedTemplateId,
         {
           student_name: 'Bob Smith',
           course_name: 'Physics 201'
@@ -256,13 +348,20 @@ describe('Notification Template Service', () => {
 
       expect(rendered.subject).toBeDefined();
       expect(rendered.body).toBeDefined();
-      expect(rendered.template_version).toBe(publishedTemplate.version);
+      expect(rendered.template_version).toBe(1);
     });
 
     test('should sanitize variables to prevent XSS', async () => {
-      // Ensure we have a published template with student_name variable
-      // Use the testTemplateId from the first test which has student_name
-      await notificationService.publishTemplate(testTenantId, testTemplateId);
+      query.mockResolvedValueOnce({
+        rows: [{
+          template_id: testTemplateId,
+          subject: 'Test',
+          body: 'Hello {{student_name}}, welcome to {{course_name}}!',
+          variables: ['student_name', 'course_name'],
+          version: 1,
+          status: 'published'
+        }]
+      });
       
       const rendered = await notificationService.renderTemplate(
         testTenantId,
@@ -283,6 +382,13 @@ describe('Notification Template Service', () => {
 
   describe('Template Listing and Filtering', () => {
     test('should list all templates for tenant', async () => {
+      query.mockResolvedValueOnce({
+        rows: [
+          { template_id: uuidv4(), tenant_id: testTenantId, name: 'Template 1' },
+          { template_id: uuidv4(), tenant_id: testTenantId, name: 'Template 2' }
+        ]
+      });
+
       const templates = await notificationService.listTemplates(testTenantId);
 
       expect(templates.length).toBeGreaterThan(0);
@@ -292,6 +398,13 @@ describe('Notification Template Service', () => {
     });
 
     test('should filter templates by status', async () => {
+      query.mockResolvedValueOnce({
+        rows: [
+          { template_id: uuidv4(), status: 'published' },
+          { template_id: uuidv4(), status: 'published' }
+        ]
+      });
+
       const publishedTemplates = await notificationService.listTemplates(testTenantId, {
         status: 'published'
       });
@@ -302,6 +415,13 @@ describe('Notification Template Service', () => {
     });
 
     test('should filter templates by type', async () => {
+      query.mockResolvedValueOnce({
+        rows: [
+          { template_id: uuidv4(), type: 'welcome' },
+          { template_id: uuidv4(), type: 'welcome' }
+        ]
+      });
+
       const welcomeTemplates = await notificationService.listTemplates(testTenantId, {
         type: 'welcome'
       });
@@ -316,6 +436,21 @@ describe('Notification Template Service', () => {
     const templateTypes = ['welcome', 'reminder', 'alert', 'announcement'];
 
     test.each(templateTypes)('should create %s template type', async (type) => {
+      query
+        .mockResolvedValueOnce({ rows: [] }) // Check existing
+        .mockResolvedValueOnce({ // INSERT
+          rows: [{
+            template_id: uuidv4(),
+            name: `${type} Template`,
+            type: type,
+            subject: `${type} Subject`,
+            body: `${type} Body`,
+            variables: [],
+            version: 1,
+            status: 'draft'
+          }]
+        });
+
       const templateData = {
         name: `${type} Template`,
         type: type,
