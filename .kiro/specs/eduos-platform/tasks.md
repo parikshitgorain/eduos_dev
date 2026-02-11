@@ -912,7 +912,7 @@ Each task is considered complete when:
     - Approval: data scientist must approve promotion
     - Audit log: all model promotions recorded
 
-- [ ] 5.12.3 Create model rollback mechanism
+- [x] 5.12.3 Create model rollback mechanism
   - **Definition of Done:**
     - Rollback: revert to previous model version
     - Performance monitoring: detect degradation
