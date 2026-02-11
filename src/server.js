@@ -180,6 +180,14 @@ app.use('/api/v1/content', contentSimplificationRoutes);
 const retentionPolicyRoutes = require('./routes/retentionPolicies');
 app.use('/api/v1/policies/retention', retentionPolicyRoutes);
 
+// Data lifecycle routes (require tenant context)
+const dataLifecycleRoutes = require('./routes/dataLifecycle');
+app.use('/api/v1/lifecycle', dataLifecycleRoutes);
+
+// Data minimization routes (require tenant context)
+const dataMinimizationRoutes = require('./routes/dataMinimization');
+app.use('/api/v1/minimization', dataMinimizationRoutes);
+
 app.get('/api/students', async (req, res) => {
   // RLS automatically filters by tenant_id
   const result = await req.dbClient.query(
