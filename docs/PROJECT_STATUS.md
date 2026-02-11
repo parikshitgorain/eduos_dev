@@ -1135,7 +1135,7 @@ services:
 
 ## Phase 5: Advanced Features (Weeks 17-22)
 
-**Progress:** 16/40 tasks complete (40%) 🚀
+**Progress:** 17/40 tasks complete (42.5%) 🚀
 
 ### 5.1 Academic Policy & Rule Engine
 
@@ -1530,3 +1530,30 @@ services:
 
 **Last Updated:** 2026-02-10  
 **Next Task:** Task 5.8.1 - Build Retention Policy Engine
+
+
+### 5.8 Data Retention & Lifecycle Management
+
+**Progress:** 1/3 tasks complete (33%) 🚀
+
+#### ✅ Completed Tasks
+
+1. **Task 5.8.1: Build Retention Policy Engine** - COMPLETE ✅
+   - Policy types by data type (student, financial, medical, academic, communication, assessment, attendance)
+   - Configurable retention periods (0-999 years)
+   - Optional archive period before deletion
+   - Policy rules for archival and deletion
+   - Lifecycle date calculation
+   - API: POST `/api/v1/policies/retention` creates policy
+   - 9 REST API endpoints for full CRUD operations
+   - Database migration 039 with 3 tables and RLS policies
+   - Helper functions: calculate_lifecycle_dates(), transition_lifecycle_stage()
+   - Immutable audit log for lifecycle transitions
+   - 49 unit tests passing (26 service + 23 routes)
+   - Test coverage: 92.3% service, 77.27% routes
+   - [Implementation Summary](tasks/TASK_5.8.1_IMPLEMENTATION_SUMMARY.md)
+
+#### 🔄 Next Tasks
+
+2. **Task 5.8.2: Implement Automated Data Lifecycle Transitions** - NOT STARTED
+3. **Task 5.8.3: Create Data Minimization Engine** - NOT STARTED
