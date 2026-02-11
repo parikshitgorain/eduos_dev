@@ -1,16 +1,7 @@
-/**
- * Data Lifecycle Service Tests
- */
-
 const dataLifecycleService = require('./dataLifecycleService');
-const retentionPolicyService = require('./retentionPolicyService');
 const pool = require('../config/database');
 
-// Mock dependencies
-jest.mock('../config/database', () => ({
-  connect: jest.fn()
-}));
-jest.mock('./retentionPolicyService');
+jest.mock('../config/database');
 
 describe('Data Lifecycle Service', () => {
   let mockClient;
@@ -20,550 +11,336 @@ describe('Data Lifecycle Service', () => {
       query: jest.fn(),
       release: jest.fn()
     };
-    pool.connect.mockResolvedValue(mockClient);
+    pool.connect = jest.fn().mockResolvedValue(mockClient);
+  });
+
+  afterEach(() => {
     jest.clearAllMocks();
   });
 
-  describe('getRecordsForArchival', () => {
-    it('should get records eligible for archival', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-      
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue({
-        archive_after_years: 5,
-        retention_years: 7
+  describe('getLifecycleStage', () => {
+    it('should return active for recent records', async () => {
+      mockClient.query.mockResolvedValueOnce({
+        rows: [{
+          retention_period_days: 365,
+          archive_after_days: 90
+        }]
       });
 
+      const recentDate = new Date();
+      recentDate.setDate(recentDate.getDate() - 30);
+
+      const stage = await dataLifecycleService.getLifecycleStage(
+        'tenant-123',
+        'student_records',
+        recentDate
+      );
+
+      expect(stage).toBe('active');
+      expect(mockClient.release).toHaveBeenCalled();
+    });
+
+    it('should return archived for old records', async () => {
+      mockClient.query.mockResolvedValueOnce({
+        rows: [{
+          retention_period_days: 365,
+          archive_after_days: 90
+        }]
+      });
+
+      const oldDate = new Date();
+      oldDate.setDate(oldDate.getDate() - 120);
+
+      const stage = await dataLifecycleService.getLifecycleStage(
+        'tenant-123',
+        'student_records',
+        oldDate
+      );
+
+      expect(stage).toBe('archived');
+    });
+
+    it('should return deleted for very old records', async () => {
+      mockClient.query.mockResolvedValueOnce({
+        rows: [{
+          retention_period_days: 365,
+          archive_after_days: 90
+        }]
+      });
+
+      const veryOldDate = new Date();
+      veryOldDate.setDate(veryOldDate.getDate() - 400);
+
+      const stage = await dataLifecycleService.getLifecycleStage(
+        'tenant-123',
+        'student_records',
+        veryOldDate
+      );
+
+      expect(stage).toBe('deleted');
+    });
+
+    it('should return active when no policy exists', async () => {
+      mockClient.query.mockResolvedValueOnce({
+        rows: []
+      });
+
+      const stage = await dataLifecycleService.getLifecycleStage(
+        'tenant-123',
+        'student_records',
+        new Date()
+      );
+
+      expect(stage).toBe('active');
+    });
+  });
+
+  describe('processLifecycleTransitions', () => {
+    it('should process archival and deletion', async () => {
       mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT records
-          rows: [
-            {
-              id: 'record-1',
-              data_type: 'student',
-              record_id: 'student-1',
-              created_at: new Date('2018-01-01'),
-              lifecycle_stage: 'active'
-            }
-          ]
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ // Get policies
+          rows: [{
+            id: 'policy-1',
+            data_type: 'student_records',
+            retention_period_days: 365,
+            archive_after_days: 90,
+            cold_storage_path: 's3://archive'
+          }]
         })
-        .mockResolvedValueOnce({}); // COMMIT
+        .mockResolvedValueOnce({ // Find records to archive
+          rows: [{
+            id: 'record-1',
+            created_at: new Date('2023-01-01'),
+            data: { name: 'Test' }
+          }]
+        })
+        .mockResolvedValueOnce(undefined) // Update to archived
+        .mockResolvedValueOnce(undefined) // Log archive
+        .mockResolvedValueOnce({ // Find records to delete
+          rows: [{
+            id: 'record-2',
+            created_at: new Date('2022-01-01')
+          }]
+        })
+        .mockResolvedValueOnce(undefined) // Log deletion
+        .mockResolvedValueOnce(undefined) // Update to deleted
+        .mockResolvedValueOnce(undefined); // COMMIT
 
-      const records = await dataLifecycleService.getRecordsForArchival(tenantId, dataType);
+      const results = await dataLifecycleService.processLifecycleTransitions('tenant-123');
 
-      expect(records).toHaveLength(1);
-      expect(records[0].id).toBe('record-1');
+      expect(results.archived).toBe(1);
+      expect(results.deleted).toBe(1);
+      expect(results.errors).toHaveLength(0);
       expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
       expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     });
 
-    it('should return empty array if no policy exists', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-      
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue(null);
-
+    it('should handle errors and rollback', async () => {
       mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({}); // COMMIT
-
-      const records = await dataLifecycleService.getRecordsForArchival(tenantId, dataType);
-
-      expect(records).toEqual([]);
-    });
-
-    it('should return empty array if policy has no archive_after_years', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-      
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue({
-        retention_years: 7
-      });
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({}); // COMMIT
-
-      const records = await dataLifecycleService.getRecordsForArchival(tenantId, dataType);
-
-      expect(records).toEqual([]);
-    });
-
-    it('should rollback on error', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-      
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue({
-        archive_after_years: 5
-      });
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
+        .mockResolvedValueOnce(undefined) // BEGIN
         .mockRejectedValueOnce(new Error('Database error'));
 
       await expect(
-        dataLifecycleService.getRecordsForArchival(tenantId, dataType)
+        dataLifecycleService.processLifecycleTransitions('tenant-123')
       ).rejects.toThrow('Database error');
 
       expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     });
-  });
 
-  describe('getRecordsForDeletion', () => {
-    it('should get records eligible for deletion', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-      
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue({
-        retention_years: 7
-      });
-
+    it('should handle no policies gracefully', async () => {
       mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT records
-          rows: [
-            {
-              id: 'record-1',
-              data_type: 'student',
-              record_id: 'student-1',
-              created_at: new Date('2016-01-01'),
-              lifecycle_stage: 'archived',
-              archived_at: new Date()
-            }
-          ]
-        })
-        .mockResolvedValueOnce({}); // COMMIT
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // No policies
+        .mockResolvedValueOnce(undefined); // COMMIT
 
-      const records = await dataLifecycleService.getRecordsForDeletion(tenantId, dataType);
+      const results = await dataLifecycleService.processLifecycleTransitions('tenant-123');
 
-      expect(records).toHaveLength(1);
-      expect(records[0].id).toBe('record-1');
-    });
-
-    it('should return empty array if no policy exists', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-      
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue(null);
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({}); // COMMIT
-
-      const records = await dataLifecycleService.getRecordsForDeletion(tenantId, dataType);
-
-      expect(records).toEqual([]);
-    });
-  });
-
-  describe('archiveRecord', () => {
-    it('should archive a record successfully', async () => {
-      const tenantId = 'tenant-123';
-      const recordId = 'record-1';
-      const userId = 'user-1';
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT record
-          rows: [{
-            id: recordId,
-            lifecycle_stage: 'active',
-            record_id: 'student-1',
-            data_type: 'student'
-          }]
-        })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}); // COMMIT
-
-      const result = await dataLifecycleService.archiveRecord(tenantId, recordId, userId);
-
-      expect(result.success).toBe(true);
-      expect(result.recordId).toBe(recordId);
-      expect(result.from).toBe('active');
-      expect(result.to).toBe('archived');
-    });
-
-    it('should throw error if record not found', async () => {
-      const tenantId = 'tenant-123';
-      const recordId = 'record-1';
-      const userId = 'user-1';
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [] }); // SELECT record (not found)
-
-      await expect(
-        dataLifecycleService.archiveRecord(tenantId, recordId, userId)
-      ).rejects.toThrow('Record not found');
-
-      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
-    });
-
-    it('should throw error if record not in active stage', async () => {
-      const tenantId = 'tenant-123';
-      const recordId = 'record-1';
-      const userId = 'user-1';
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT record
-          rows: [{
-            id: recordId,
-            lifecycle_stage: 'archived'
-          }]
-        });
-
-      await expect(
-        dataLifecycleService.archiveRecord(tenantId, recordId, userId)
-      ).rejects.toThrow('Record is not in active stage');
-
-      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
-    });
-  });
-
-  describe('deleteRecord', () => {
-    it('should delete a record successfully', async () => {
-      const tenantId = 'tenant-123';
-      const recordId = 'record-1';
-      const userId = 'user-1';
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT record
-          rows: [{
-            id: recordId,
-            lifecycle_stage: 'archived',
-            data_type: 'student',
-            record_id: 'student-1'
-          }]
-        })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}); // COMMIT
-
-      const result = await dataLifecycleService.deleteRecord(tenantId, recordId, userId);
-
-      expect(result.success).toBe(true);
-      expect(result.recordId).toBe(recordId);
-      expect(result.from).toBe('archived');
-      expect(result.to).toBe('deleted');
-      expect(result.deletionHash).toBeDefined();
-    });
-
-    it('should throw error if record not found', async () => {
-      const tenantId = 'tenant-123';
-      const recordId = 'record-1';
-      const userId = 'user-1';
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [] }); // SELECT record (not found)
-
-      await expect(
-        dataLifecycleService.deleteRecord(tenantId, recordId, userId)
-      ).rejects.toThrow('Record not found');
-
-      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
-    });
-
-    it('should use custom deletion reason', async () => {
-      const tenantId = 'tenant-123';
-      const recordId = 'record-1';
-      const userId = 'user-1';
-      const customReason = 'Manual deletion requested';
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT record
-          rows: [{
-            id: recordId,
-            lifecycle_stage: 'active',
-            record_id: 'student-1',
-            data_type: 'student'
-          }]
-        })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}); // COMMIT
-
-      await dataLifecycleService.deleteRecord(tenantId, recordId, userId, customReason);
-
-      // Verify the custom reason was used in the audit log
-      const auditCall = mockClient.query.mock.calls.find(call => 
-        call[0].includes('INSERT INTO lifecycle_audit_log')
-      );
-      expect(auditCall[1]).toContain(customReason);
-    });
-  });
-
-  describe('batchArchiveRecords', () => {
-    it('should archive multiple records', async () => {
-      const tenantId = 'tenant-123';
-      const recordIds = ['record-1', 'record-2'];
-      const userId = 'user-1';
-
-      // Mock successful archival for both records
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN (record 1)
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [{ id: 'record-1', lifecycle_stage: 'active', record_id: 'student-1', data_type: 'student' }] })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}) // COMMIT
-        .mockResolvedValueOnce({}) // BEGIN (record 2)
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [{ id: 'record-2', lifecycle_stage: 'active', record_id: 'student-2', data_type: 'student' }] })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}); // COMMIT
-
-      const results = await dataLifecycleService.batchArchiveRecords(tenantId, recordIds, userId);
-
-      expect(results.success).toHaveLength(2);
-      expect(results.failed).toHaveLength(0);
-    });
-
-    it('should handle partial failures', async () => {
-      const tenantId = 'tenant-123';
-      const recordIds = ['record-1', 'record-2'];
-      const userId = 'user-1';
-
-      // Mock successful archival for first, failure for second
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN (record 1)
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [{ id: 'record-1', lifecycle_stage: 'active', record_id: 'student-1', data_type: 'student' }] })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}) // COMMIT
-        .mockResolvedValueOnce({}) // BEGIN (record 2)
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [] }); // Record not found
-
-      const results = await dataLifecycleService.batchArchiveRecords(tenantId, recordIds, userId);
-
-      expect(results.success).toHaveLength(1);
-      expect(results.failed).toHaveLength(1);
-      expect(results.failed[0].recordId).toBe('record-2');
-    });
-  });
-
-  describe('batchDeleteRecords', () => {
-    it('should delete multiple records', async () => {
-      const tenantId = 'tenant-123';
-      const recordIds = ['record-1', 'record-2'];
-      const userId = 'user-1';
-
-      // Mock successful deletion for both records
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN (record 1)
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [{ id: 'record-1', lifecycle_stage: 'archived', record_id: 'student-1', data_type: 'student' }] })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}) // COMMIT
-        .mockResolvedValueOnce({}) // BEGIN (record 2)
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [{ id: 'record-2', lifecycle_stage: 'archived', record_id: 'student-2', data_type: 'student' }] })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}); // COMMIT
-
-      const results = await dataLifecycleService.batchDeleteRecords(tenantId, recordIds, userId);
-
-      expect(results.success).toHaveLength(2);
-      expect(results.failed).toHaveLength(0);
+      expect(results.archived).toBe(0);
+      expect(results.deleted).toBe(0);
     });
   });
 
   describe('getTransitionHistory', () => {
-    it('should get transition history for a record', async () => {
-      const tenantId = 'tenant-123';
-      const recordId = 'record-1';
+    it('should retrieve transition history', async () => {
+      const mockHistory = [
+        {
+          id: 'log-1',
+          record_id: 'record-1',
+          data_type: 'student_records',
+          transition_type: 'automated',
+          from_stage: 'active',
+          to_stage: 'archived',
+          reason: 'Retention policy',
+          created_at: new Date()
+        }
+      ];
 
-      mockClient.query
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT transitions
-          rows: [
-            {
-              id: 'transition-1',
-              transition_from: 'active',
-              transition_to: 'archived',
-              performed_at: new Date()
-            },
-            {
-              id: 'transition-2',
-              transition_from: 'archived',
-              transition_to: 'deleted',
-              performed_at: new Date()
-            }
-          ]
-        });
+      mockClient.query.mockResolvedValueOnce({ rows: mockHistory });
 
-      const history = await dataLifecycleService.getTransitionHistory(tenantId, recordId);
+      const history = await dataLifecycleService.getTransitionHistory('tenant-123');
 
-      expect(history).toHaveLength(2);
-      expect(history[0].transition_from).toBe('active');
+      expect(history).toEqual(mockHistory);
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('FROM data_lifecycle_audit_log'),
+        ['tenant-123']
+      );
+    });
+
+    it('should apply filters', async () => {
+      mockClient.query.mockResolvedValueOnce({ rows: [] });
+
+      const filters = {
+        dataType: 'student_records',
+        transitionType: 'manual',
+        startDate: '2024-01-01',
+        endDate: '2024-12-31'
+      };
+
+      await dataLifecycleService.getTransitionHistory('tenant-123', filters);
+
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('AND data_type = $2'),
+        expect.arrayContaining(['tenant-123', 'student_records', 'manual', '2024-01-01', '2024-12-31'])
+      );
     });
   });
 
-  describe('getLifecycleStatistics', () => {
-    it('should get statistics for all data types', async () => {
-      const tenantId = 'tenant-123';
+  describe('getLifecycleStats', () => {
+    it('should retrieve lifecycle statistics', async () => {
+      const mockStats = [
+        { data_type: 'student_records', lifecycle_stage: 'active', count: '100' },
+        { data_type: 'student_records', lifecycle_stage: 'archived', count: '50' },
+        { data_type: 'financial_records', lifecycle_stage: 'active', count: '200' }
+      ];
 
-      mockClient.query
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT statistics
-          rows: [
-            { data_type: 'student', lifecycle_stage: 'active', count: '100' },
-            { data_type: 'student', lifecycle_stage: 'archived', count: '50' },
-            { data_type: 'financial', lifecycle_stage: 'active', count: '200' }
-          ]
-        });
+      mockClient.query.mockResolvedValueOnce({ rows: mockStats });
 
-      const stats = await dataLifecycleService.getLifecycleStatistics(tenantId);
+      const stats = await dataLifecycleService.getLifecycleStats('tenant-123');
 
-      expect(stats).toHaveLength(3);
-    });
-
-    it('should get statistics for specific data type', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-
-      mockClient.query
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT statistics
-          rows: [
-            { data_type: 'student', lifecycle_stage: 'active', count: '100' },
-            { data_type: 'student', lifecycle_stage: 'archived', count: '50' }
-          ]
-        });
-
-      const stats = await dataLifecycleService.getLifecycleStatistics(tenantId, dataType);
-
-      expect(stats).toHaveLength(2);
-      expect(stats.every(s => s.data_type === 'student')).toBe(true);
+      expect(stats).toEqual(mockStats);
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('GROUP BY data_type, lifecycle_stage'),
+        ['tenant-123']
+      );
     });
   });
 
-  describe('runArchivalJob', () => {
-    it('should run archival job successfully', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue({
-        archive_after_years: 5
-      });
-
-      // Mock getRecordsForArchival
+  describe('manualTransition', () => {
+    it('should transition record from active to archived', async () => {
       mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT records
-          rows: [
-            { id: 'record-1', lifecycle_stage: 'active', record_id: 'student-1', data_type: 'student' },
-            { id: 'record-2', lifecycle_stage: 'active', record_id: 'student-2', data_type: 'student' }
-          ]
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ // Get current record
+          rows: [{
+            lifecycle_stage: 'active',
+            data_type: 'student_records'
+          }]
         })
-        .mockResolvedValueOnce({}) // COMMIT
-        // Mock archiveRecord calls
-        .mockResolvedValueOnce({}) // BEGIN (record 1)
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [{ id: 'record-1', lifecycle_stage: 'active', record_id: 'student-1', data_type: 'student' }] })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}) // COMMIT
-        .mockResolvedValueOnce({}) // BEGIN (record 2)
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [{ id: 'record-2', lifecycle_stage: 'active', record_id: 'student-2', data_type: 'student' }] })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}); // COMMIT
+        .mockResolvedValueOnce(undefined) // Update record
+        .mockResolvedValueOnce(undefined) // Log transition
+        .mockResolvedValueOnce(undefined); // COMMIT
 
-      const result = await dataLifecycleService.runArchivalJob(tenantId, dataType);
+      const result = await dataLifecycleService.manualTransition(
+        'tenant-123',
+        'record-1',
+        'archived',
+        'Manual archival for testing',
+        'user-1'
+      );
 
-      expect(result.processed).toBe(2);
-      expect(result.archived).toBe(2);
-      expect(result.failed).toBe(0);
+      expect(result.fromStage).toBe('active');
+      expect(result.toStage).toBe('archived');
+      expect(result.recordId).toBe('record-1');
+      expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     });
 
-    it('should return zero counts if no records to archive', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue({
-        archive_after_years: 5
-      });
-
+    it('should transition record from archived to deleted', async () => {
       mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [] }) // SELECT records (empty)
-        .mockResolvedValueOnce({}); // COMMIT
-
-      const result = await dataLifecycleService.runArchivalJob(tenantId, dataType);
-
-      expect(result.processed).toBe(0);
-      expect(result.archived).toBe(0);
-      expect(result.failed).toBe(0);
-    });
-  });
-
-  describe('runDeletionJob', () => {
-    it('should run deletion job successfully', async () => {
-      const tenantId = 'tenant-123';
-      const dataType = 'student';
-
-      retentionPolicyService.getPolicyByDataType.mockResolvedValue({
-        retention_years: 7
-      });
-
-      // Mock getRecordsForDeletion
-      mockClient.query
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ // SELECT records
-          rows: [
-            { id: 'record-1', lifecycle_stage: 'archived', record_id: 'student-1', data_type: 'student' }
-          ]
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ // Get current record
+          rows: [{
+            lifecycle_stage: 'archived',
+            data_type: 'student_records'
+          }]
         })
-        .mockResolvedValueOnce({}) // COMMIT
-        // Mock deleteRecord call
-        .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({}) // set_config
-        .mockResolvedValueOnce({ rows: [{ id: 'record-1', lifecycle_stage: 'archived', record_id: 'student-1', data_type: 'student' }] })
-        .mockResolvedValueOnce({}) // UPDATE
-        .mockResolvedValueOnce({}) // INSERT audit
-        .mockResolvedValueOnce({}); // COMMIT
+        .mockResolvedValueOnce(undefined) // Update record
+        .mockResolvedValueOnce(undefined) // Log transition
+        .mockResolvedValueOnce(undefined); // COMMIT
 
-      const result = await dataLifecycleService.runDeletionJob(tenantId, dataType);
+      const result = await dataLifecycleService.manualTransition(
+        'tenant-123',
+        'record-1',
+        'deleted',
+        'Manual deletion',
+        'user-1'
+      );
 
-      expect(result.processed).toBe(1);
-      expect(result.deleted).toBe(1);
-      expect(result.failed).toBe(0);
+      expect(result.fromStage).toBe('archived');
+      expect(result.toStage).toBe('deleted');
     });
-  });
 
-  describe('Constants', () => {
-    it('should export LIFECYCLE_STAGES', () => {
-      expect(dataLifecycleService.LIFECYCLE_STAGES).toEqual({
-        ACTIVE: 'active',
-        ARCHIVED: 'archived',
-        DELETED: 'deleted'
-      });
+    it('should throw error for invalid transition', async () => {
+      mockClient.query
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ // Get current record
+          rows: [{
+            lifecycle_stage: 'deleted',
+            data_type: 'student_records'
+          }]
+        });
+
+      await expect(
+        dataLifecycleService.manualTransition(
+          'tenant-123',
+          'record-1',
+          'active',
+          'Invalid transition',
+          'user-1'
+        )
+      ).rejects.toThrow('Invalid transition');
+
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+    });
+
+    it('should throw error for non-existent record', async () => {
+      mockClient.query
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }); // Record not found
+
+      await expect(
+        dataLifecycleService.manualTransition(
+          'tenant-123',
+          'non-existent',
+          'archived',
+          'Test',
+          'user-1'
+        )
+      ).rejects.toThrow('Record not found');
+    });
+
+    it('should restore record from archived to active', async () => {
+      mockClient.query
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ // Get current record
+          rows: [{
+            lifecycle_stage: 'archived',
+            data_type: 'student_records'
+          }]
+        })
+        .mockResolvedValueOnce(undefined) // Update record
+        .mockResolvedValueOnce(undefined) // Log transition
+        .mockResolvedValueOnce(undefined); // COMMIT
+
+      const result = await dataLifecycleService.manualTransition(
+        'tenant-123',
+        'record-1',
+        'active',
+        'Restore from archive',
+        'user-1'
+      );
+
+      expect(result.fromStage).toBe('archived');
+      expect(result.toStage).toBe('active');
     });
   });
 });

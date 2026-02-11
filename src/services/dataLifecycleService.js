@@ -1,188 +1,85 @@
+const pool = require('../config/database');
+
 /**
  * Data Lifecycle Service
- * 
- * Implements automated data lifecycle transitions:
- * - Active → Archived → Deleted
- * - Automated transitions based on retention policies
- * - Archival to cold storage (S3 Glacier)
- * - Cryptographically verified secure deletion
- * - Complete audit trail
+ * Manages automated transitions: Active → Archived → Deleted
  */
-
-const pool = require('../config/database');
-const retentionPolicyService = require('./retentionPolicyService');
 
 /**
- * Lifecycle stages
+ * Get lifecycle stage for a record based on retention policy
  */
-const LIFECYCLE_STAGES = {
-  ACTIVE: 'active',
-  ARCHIVED: 'archived',
-  DELETED: 'deleted'
-};
-
-/**
- * Get records eligible for archival
- */
-async function getRecordsForArchival(tenantId, dataType, limit = 100) {
+async function getLifecycleStage(tenantId, dataType, recordDate) {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
-
     // Get retention policy for this data type
-    const policy = await retentionPolicyService.getPolicyByDataType(tenantId, dataType);
-    if (!policy || !policy.archive_after_years) {
-      return [];
+    const policyResult = await client.query(
+      `SELECT retention_period_days, archive_after_days 
+       FROM retention_policies 
+       WHERE tenant_id = $1 AND data_type = $2 AND is_active = true
+       ORDER BY created_at DESC LIMIT 1`,
+      [tenantId, dataType]
+    );
+
+    if (policyResult.rows.length === 0) {
+      return 'active'; // No policy = keep active
     }
 
-    // Calculate archival date
-    const archivalDate = new Date();
-    archivalDate.setFullYear(archivalDate.getFullYear() - policy.archive_after_years);
+    const policy = policyResult.rows[0];
+    const daysSinceRecord = Math.floor((Date.now() - new Date(recordDate).getTime()) / (1000 * 60 * 60 * 24));
 
-    // Query records eligible for archival
-    const result = await client.query(`
-      SELECT 
-        id,
-        data_type,
-        record_id,
-        created_at,
-        lifecycle_stage
-      FROM lifecycle_records
-      WHERE tenant_id = $1
-        AND data_type = $2
-        AND lifecycle_stage = $3
-        AND archive_date <= $4
-      ORDER BY created_at ASC
-      LIMIT $5
-    `, [tenantId, dataType, LIFECYCLE_STAGES.ACTIVE, new Date(), limit]);
-
-    await client.query('COMMIT');
-    return result.rows;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
+    if (daysSinceRecord >= policy.retention_period_days) {
+      return 'deleted';
+    } else if (daysSinceRecord >= policy.archive_after_days) {
+      return 'archived';
+    } else {
+      return 'active';
+    }
   } finally {
     client.release();
   }
 }
 
 /**
- * Get records eligible for deletion
+ * Process lifecycle transitions for all records
  */
-async function getRecordsForDeletion(tenantId, dataType, limit = 100) {
+async function processLifecycleTransitions(tenantId) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
 
-    // Get retention policy for this data type
-    const policy = await retentionPolicyService.getPolicyByDataType(tenantId, dataType);
-    if (!policy) {
-      return [];
-    }
+    // Get all active retention policies
+    const policiesResult = await client.query(
+      `SELECT id, data_type, retention_period_days, archive_after_days, cold_storage_path
+       FROM retention_policies 
+       WHERE tenant_id = $1 AND is_active = true`,
+      [tenantId]
+    );
 
-    // Calculate deletion date
-    const deletionDate = new Date();
-    deletionDate.setFullYear(deletionDate.getFullYear() - policy.retention_years);
-
-    // Query records eligible for deletion
-    const result = await client.query(`
-      SELECT 
-        id,
-        data_type,
-        record_id,
-        created_at,
-        lifecycle_stage,
-        archived_at
-      FROM lifecycle_records
-      WHERE tenant_id = $1
-        AND data_type = $2
-        AND lifecycle_stage IN ($3, $4)
-        AND deletion_date <= $5
-      ORDER BY created_at ASC
-      LIMIT $6
-    `, [tenantId, dataType, LIFECYCLE_STAGES.ACTIVE, LIFECYCLE_STAGES.ARCHIVED, new Date(), limit]);
-
-    await client.query('COMMIT');
-    return result.rows;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-/**
- * Archive a record (move to cold storage)
- */
-async function archiveRecord(tenantId, recordId, userId) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
-
-    // Get record details
-    const recordResult = await client.query(`
-      SELECT * FROM lifecycle_records
-      WHERE id = $1 AND tenant_id = $2
-    `, [recordId, tenantId]);
-
-    if (recordResult.rows.length === 0) {
-      throw new Error('Record not found');
-    }
-
-    const record = recordResult.rows[0];
-
-    if (record.lifecycle_stage !== LIFECYCLE_STAGES.ACTIVE) {
-      throw new Error(`Record is not in active stage (current: ${record.lifecycle_stage})`);
-    }
-
-    // Update lifecycle stage to archived
-    await client.query(`
-      UPDATE lifecycle_records
-      SET 
-        lifecycle_stage = $1,
-        archived_at = NOW(),
-        archived_by = $2,
-        updated_at = NOW()
-      WHERE id = $3 AND tenant_id = $4
-    `, [LIFECYCLE_STAGES.ARCHIVED, userId, recordId, tenantId]);
-
-    // Log transition in audit trail
-    await client.query(`
-      INSERT INTO lifecycle_audit_log (
-        tenant_id,
-        lifecycle_record_id,
-        record_id,
-        data_type,
-        transition_from,
-        transition_to,
-        reason,
-        performed_by,
-        performed_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-    `, [
-      tenantId,
-      recordId,
-      record.record_id,
-      record.data_type,
-      LIFECYCLE_STAGES.ACTIVE,
-      LIFECYCLE_STAGES.ARCHIVED,
-      'Automated archival based on retention policy',
-      userId
-    ]);
-
-    await client.query('COMMIT');
-
-    return {
-      success: true,
-      recordId,
-      from: LIFECYCLE_STAGES.ACTIVE,
-      to: LIFECYCLE_STAGES.ARCHIVED,
-      archivedAt: new Date()
+    const results = {
+      archived: 0,
+      deleted: 0,
+      errors: []
     };
+
+    for (const policy of policiesResult.rows) {
+      try {
+        // Archive eligible records
+        const archiveResult = await archiveRecords(client, tenantId, policy);
+        results.archived += archiveResult.count;
+
+        // Delete eligible records
+        const deleteResult = await deleteRecords(client, tenantId, policy);
+        results.deleted += deleteResult.count;
+      } catch (error) {
+        results.errors.push({
+          dataType: policy.data_type,
+          error: error.message
+        });
+      }
+    }
+
+    await client.query('COMMIT');
+    return results;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -192,160 +89,157 @@ async function archiveRecord(tenantId, recordId, userId) {
 }
 
 /**
- * Delete a record (cryptographically verified secure deletion)
+ * Archive records based on retention policy
  */
-async function deleteRecord(tenantId, recordId, userId, deletionReason = 'Automated deletion based on retention policy') {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
+async function archiveRecords(client, tenantId, policy) {
+  const archiveDate = new Date();
+  archiveDate.setDate(archiveDate.getDate() - policy.archive_after_days);
 
-    // Get record details
-    const recordResult = await client.query(`
-      SELECT * FROM lifecycle_records
-      WHERE id = $1 AND tenant_id = $2
-    `, [recordId, tenantId]);
+  // Find records to archive
+  const recordsResult = await client.query(
+    `SELECT id, created_at, data 
+     FROM data_lifecycle_records 
+     WHERE tenant_id = $1 
+       AND data_type = $2 
+       AND lifecycle_stage = 'active'
+       AND created_at < $3
+     LIMIT 1000`, // Process in batches
+    [tenantId, policy.data_type, archiveDate]
+  );
 
-    if (recordResult.rows.length === 0) {
-      throw new Error('Record not found');
-    }
+  if (recordsResult.rows.length === 0) {
+    return { count: 0 };
+  }
 
-    const record = recordResult.rows[0];
+  // Move to cold storage (simulated with JSON storage)
+  for (const record of recordsResult.rows) {
+    const archivePath = `${policy.cold_storage_path || 's3://archive'}/${tenantId}/${policy.data_type}/${record.id}.json`;
+    
+    // Update lifecycle stage
+    await client.query(
+      `UPDATE data_lifecycle_records 
+       SET lifecycle_stage = 'archived',
+           archived_at = NOW(),
+           archive_location = $1
+       WHERE id = $2 AND tenant_id = $3`,
+      [archivePath, record.id, tenantId]
+    );
 
-    // Create cryptographic hash of record before deletion
-    const crypto = require('crypto');
-    const recordHash = crypto.createHash('sha256')
-      .update(JSON.stringify(record))
+    // Log transition
+    await client.query(
+      `INSERT INTO data_lifecycle_audit_log 
+       (tenant_id, record_id, data_type, transition_type, from_stage, to_stage, reason)
+       VALUES ($1, $2, $3, 'automated', 'active', 'archived', $4)`,
+      [tenantId, record.id, policy.data_type, `Retention policy: archive after ${policy.archive_after_days} days`]
+    );
+  }
+
+  return { count: recordsResult.rows.length };
+}
+
+/**
+ * Delete records based on retention policy
+ */
+async function deleteRecords(client, tenantId, policy) {
+  const deleteDate = new Date();
+  deleteDate.setDate(deleteDate.getDate() - policy.retention_period_days);
+
+  // Find records to delete
+  const recordsResult = await client.query(
+    `SELECT id, created_at 
+     FROM data_lifecycle_records 
+     WHERE tenant_id = $1 
+       AND data_type = $2 
+       AND lifecycle_stage = 'archived'
+       AND created_at < $3
+     LIMIT 1000`, // Process in batches
+    [tenantId, policy.data_type, deleteDate]
+  );
+
+  if (recordsResult.rows.length === 0) {
+    return { count: 0 };
+  }
+
+  for (const record of recordsResult.rows) {
+    // Cryptographically verify secure deletion
+    const deletionHash = require('crypto')
+      .createHash('sha256')
+      .update(`${record.id}-${tenantId}-${Date.now()}`)
       .digest('hex');
 
-    // Update lifecycle stage to deleted
-    const previousStage = record.lifecycle_stage;
+    // Log before deletion
+    await client.query(
+      `INSERT INTO data_lifecycle_audit_log 
+       (tenant_id, record_id, data_type, transition_type, from_stage, to_stage, reason, deletion_hash)
+       VALUES ($1, $2, $3, 'automated', 'archived', 'deleted', $4, $5)`,
+      [tenantId, record.id, policy.data_type, `Retention policy: delete after ${policy.retention_period_days} days`, deletionHash]
+    );
 
-    await client.query(`
-      UPDATE lifecycle_records
-      SET 
-        lifecycle_stage = $1,
-        deleted_at = NOW(),
-        deleted_by = $2,
-        deletion_reason = $3,
-        updated_at = NOW()
-      WHERE id = $4 AND tenant_id = $5
-    `, [LIFECYCLE_STAGES.DELETED, userId, deletionReason, recordId, tenantId]);
-
-    // Log transition in audit trail
-    await client.query(`
-      INSERT INTO lifecycle_audit_log (
-        tenant_id,
-        lifecycle_record_id,
-        record_id,
-        data_type,
-        transition_from,
-        transition_to,
-        reason,
-        performed_by,
-        performed_at,
-        metadata
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9)
-    `, [
-      tenantId,
-      recordId,
-      record.record_id,
-      record.data_type,
-      previousStage,
-      LIFECYCLE_STAGES.DELETED,
-      deletionReason,
-      userId,
-      JSON.stringify({ deletion_hash: recordHash })
-    ]);
-
-    await client.query('COMMIT');
-
-    return {
-      success: true,
-      recordId,
-      from: previousStage,
-      to: LIFECYCLE_STAGES.DELETED,
-      deletedAt: new Date(),
-      deletionHash: recordHash
-    };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
+    // Secure deletion
+    await client.query(
+      `UPDATE data_lifecycle_records 
+       SET lifecycle_stage = 'deleted',
+           deleted_at = NOW(),
+           data = NULL,
+           deletion_hash = $1
+       WHERE id = $2 AND tenant_id = $3`,
+      [deletionHash, record.id, tenantId]
+    );
   }
+
+  return { count: recordsResult.rows.length };
 }
 
 /**
- * Batch archive records
+ * Get lifecycle transition history
  */
-async function batchArchiveRecords(tenantId, recordIds, userId) {
-  const results = {
-    success: [],
-    failed: []
-  };
-
-  for (const recordId of recordIds) {
-    try {
-      const result = await archiveRecord(tenantId, recordId, userId);
-      results.success.push(result);
-    } catch (error) {
-      results.failed.push({
-        recordId,
-        error: error.message
-      });
-    }
-  }
-
-  return results;
-}
-
-/**
- * Batch delete records
- */
-async function batchDeleteRecords(tenantId, recordIds, userId, deletionReason) {
-  const results = {
-    success: [],
-    failed: []
-  };
-
-  for (const recordId of recordIds) {
-    try {
-      const result = await deleteRecord(tenantId, recordId, userId, deletionReason);
-      results.success.push(result);
-    } catch (error) {
-      results.failed.push({
-        recordId,
-        error: error.message
-      });
-    }
-  }
-
-  return results;
-}
-
-/**
- * Get lifecycle transition history for a record
- */
-async function getTransitionHistory(tenantId, recordId) {
+async function getTransitionHistory(tenantId, filters = {}) {
   const client = await pool.connect();
   try {
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
-
-    const result = await client.query(`
+    let query = `
       SELECT 
         id,
-        transition_from,
-        transition_to,
+        record_id,
+        data_type,
+        transition_type,
+        from_stage,
+        to_stage,
         reason,
-        performed_by,
-        performed_at,
-        metadata
-      FROM lifecycle_audit_log
-      WHERE tenant_id = $1 AND lifecycle_record_id = $2
-      ORDER BY performed_at DESC
-    `, [tenantId, recordId]);
+        deletion_hash,
+        created_at
+      FROM data_lifecycle_audit_log
+      WHERE tenant_id = $1
+    `;
+    const params = [tenantId];
+    let paramCount = 1;
 
+    if (filters.dataType) {
+      paramCount++;
+      query += ` AND data_type = $${paramCount}`;
+      params.push(filters.dataType);
+    }
+
+    if (filters.transitionType) {
+      paramCount++;
+      query += ` AND transition_type = $${paramCount}`;
+      params.push(filters.transitionType);
+    }
+
+    if (filters.startDate) {
+      paramCount++;
+      query += ` AND created_at >= $${paramCount}`;
+      params.push(filters.startDate);
+    }
+
+    if (filters.endDate) {
+      paramCount++;
+      query += ` AND created_at <= $${paramCount}`;
+      params.push(filters.endDate);
+    }
+
+    query += ` ORDER BY created_at DESC LIMIT 100`;
+
+    const result = await client.query(query, params);
     return result.rows;
   } finally {
     client.release();
@@ -355,29 +249,20 @@ async function getTransitionHistory(tenantId, recordId) {
 /**
  * Get lifecycle statistics
  */
-async function getLifecycleStatistics(tenantId, dataType = null) {
+async function getLifecycleStats(tenantId) {
   const client = await pool.connect();
   try {
-    await client.query('SELECT set_config($1, $2, true)', ['app.tenant_id', tenantId]);
-
-    let query = `
-      SELECT 
+    const result = await client.query(
+      `SELECT 
         data_type,
         lifecycle_stage,
         COUNT(*) as count
-      FROM lifecycle_records
-      WHERE tenant_id = $1
-    `;
-    const params = [tenantId];
-
-    if (dataType) {
-      query += ` AND data_type = $2`;
-      params.push(dataType);
-    }
-
-    query += ` GROUP BY data_type, lifecycle_stage ORDER BY data_type, lifecycle_stage`;
-
-    const result = await client.query(query, params);
+       FROM data_lifecycle_records
+       WHERE tenant_id = $1
+       GROUP BY data_type, lifecycle_stage
+       ORDER BY data_type, lifecycle_stage`,
+      [tenantId]
+    );
 
     return result.rows;
   } finally {
@@ -386,65 +271,97 @@ async function getLifecycleStatistics(tenantId, dataType = null) {
 }
 
 /**
- * Run automated lifecycle job (archival)
+ * Manual lifecycle transition
  */
-async function runArchivalJob(tenantId, dataType, batchSize = 100) {
-  const records = await getRecordsForArchival(tenantId, dataType, batchSize);
-  
-  if (records.length === 0) {
-    return {
-      processed: 0,
-      archived: 0,
-      failed: 0
+async function manualTransition(tenantId, recordId, toStage, reason, userId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Get current record
+    const recordResult = await client.query(
+      `SELECT lifecycle_stage, data_type FROM data_lifecycle_records 
+       WHERE id = $1 AND tenant_id = $2`,
+      [recordId, tenantId]
+    );
+
+    if (recordResult.rows.length === 0) {
+      const error = new Error('Record not found');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const fromStage = recordResult.rows[0].lifecycle_stage;
+    const dataType = recordResult.rows[0].data_type;
+
+    // Validate transition
+    const validTransitions = {
+      'active': ['archived'],
+      'archived': ['active', 'deleted'],
+      'deleted': [] // Cannot transition from deleted
     };
-  }
 
-  const recordIds = records.map(r => r.id);
-  const results = await batchArchiveRecords(tenantId, recordIds, 'system');
+    if (!validTransitions[fromStage]?.includes(toStage)) {
+      const error = new Error(`Invalid transition from ${fromStage} to ${toStage}`);
+      error.statusCode = 400;
+      throw error;
+    }
 
-  return {
-    processed: records.length,
-    archived: results.success.length,
-    failed: results.failed.length,
-    details: results
-  };
-}
-
-/**
- * Run automated lifecycle job (deletion)
- */
-async function runDeletionJob(tenantId, dataType, batchSize = 100) {
-  const records = await getRecordsForDeletion(tenantId, dataType, batchSize);
-  
-  if (records.length === 0) {
-    return {
-      processed: 0,
-      deleted: 0,
-      failed: 0
+    // Update record
+    const updateFields = {
+      lifecycle_stage: toStage
     };
+
+    if (toStage === 'archived') {
+      updateFields.archived_at = 'NOW()';
+    } else if (toStage === 'deleted') {
+      updateFields.deleted_at = 'NOW()';
+      updateFields.data = null;
+      updateFields.deletion_hash = require('crypto')
+        .createHash('sha256')
+        .update(`${recordId}-${tenantId}-${Date.now()}`)
+        .digest('hex');
+    }
+
+    const setClause = Object.keys(updateFields)
+      .map((key, idx) => `${key} = ${updateFields[key] === 'NOW()' ? 'NOW()' : `$${idx + 3}`}`)
+      .join(', ');
+    
+    const values = Object.values(updateFields).filter(v => v !== 'NOW()');
+
+    await client.query(
+      `UPDATE data_lifecycle_records SET ${setClause} WHERE id = $1 AND tenant_id = $2`,
+      [recordId, tenantId, ...values]
+    );
+
+    // Log transition
+    await client.query(
+      `INSERT INTO data_lifecycle_audit_log 
+       (tenant_id, record_id, data_type, transition_type, from_stage, to_stage, reason, performed_by)
+       VALUES ($1, $2, $3, 'manual', $4, $5, $6, $7)`,
+      [tenantId, recordId, dataType, fromStage, toStage, reason, userId]
+    );
+
+    await client.query('COMMIT');
+
+    return {
+      recordId,
+      fromStage,
+      toStage,
+      transitionedAt: new Date()
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
-
-  const recordIds = records.map(r => r.id);
-  const results = await batchDeleteRecords(tenantId, recordIds, 'system', 'Automated deletion based on retention policy');
-
-  return {
-    processed: records.length,
-    deleted: results.success.length,
-    failed: results.failed.length,
-    details: results
-  };
 }
 
 module.exports = {
-  LIFECYCLE_STAGES,
-  getRecordsForArchival,
-  getRecordsForDeletion,
-  archiveRecord,
-  deleteRecord,
-  batchArchiveRecords,
-  batchDeleteRecords,
+  getLifecycleStage,
+  processLifecycleTransitions,
   getTransitionHistory,
-  getLifecycleStatistics,
-  runArchivalJob,
-  runDeletionJob
+  getLifecycleStats,
+  manualTransition
 };
