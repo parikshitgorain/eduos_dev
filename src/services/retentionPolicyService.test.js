@@ -1,407 +1,413 @@
-/**
- * Retention Policy Service Tests
- */
-
 const retentionPolicyService = require('./retentionPolicyService');
 const pool = require('../config/database');
 
-// Mock the database pool
-jest.mock('../config/database', () => ({
-  query: jest.fn()
-}));
+jest.mock('../config/database');
 
 describe('RetentionPolicyService', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+    const mockTenantId = '123e4567-e89b-12d3-a456-426614174000';
+    const mockUserId = '123e4567-e89b-12d3-a456-426614174001';
+    const mockPolicyId = '123e4567-e89b-12d3-a456-426614174002';
 
-  describe('createPolicy', () => {
-    it('should create a new retention policy', async () => {
-      const mockPolicy = {
-        id: 'policy-123',
-        tenant_id: 'tenant-abc',
-        data_type: 'student',
-        retention_period_years: 7,
-        archive_after_years: 5,
-        description: 'Student records retention',
-        is_active: true,
-        created_by: 'admin-123',
-        created_at: new Date(),
-        updated_at: new Date()
-      };
-
-      pool.query
-        .mockResolvedValueOnce({ rows: [] }) // Check for existing policy
-        .mockResolvedValueOnce({ rows: [mockPolicy] }); // Insert new policy
-
-      const result = await retentionPolicyService.createPolicy({
-        tenant_id: 'tenant-abc',
-        data_type: 'student',
-        retention_period_years: 7,
-        archive_after_years: 5,
-        description: 'Student records retention',
-        created_by: 'admin-123'
-      });
-
-      expect(result).toEqual(mockPolicy);
-      expect(pool.query).toHaveBeenCalledTimes(2);
+    beforeEach(() => {
+        jest.clearAllMocks();
     });
 
-    it('should reject invalid retention period', async () => {
-      await expect(
-        retentionPolicyService.createPolicy({
-          tenant_id: 'tenant-abc',
-          data_type: 'student',
-          retention_period_years: 1000,
-          created_by: 'admin-123'
-        })
-      ).rejects.toThrow('Retention period must be between 0 and 999 years');
+    describe('createRetentionPolicy', () => {
+        it('should create a retention policy successfully', async () => {
+            const policyData = {
+                name: 'Student Data Retention',
+                description: 'Retention policy for student records',
+                dataType: 'student',
+                retentionPeriodDays: 2555, // 7 years
+                archiveAfterDays: 1825, // 5 years
+                policyRules: { exceptions: ['active_students'] },
+                priority: 1
+            };
+
+            const mockPolicy = {
+                id: mockPolicyId,
+                tenant_id: mockTenantId,
+                ...policyData,
+                created_by: mockUserId,
+                created_at: new Date()
+            };
+
+            pool.query.mockResolvedValue({ rows: [mockPolicy] });
+
+            const result = await retentionPolicyService.createRetentionPolicy(
+                mockTenantId,
+                policyData,
+                mockUserId
+            );
+
+            expect(result).toEqual(mockPolicy);
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.stringContaining('INSERT INTO retention_policies'),
+                expect.arrayContaining([mockTenantId, policyData.name, policyData.description])
+            );
+        });
+
+        it('should throw error for invalid retention period', async () => {
+            const policyData = {
+                name: 'Invalid Policy',
+                dataType: 'student',
+                retentionPeriodDays: -1
+            };
+
+            await expect(
+                retentionPolicyService.createRetentionPolicy(mockTenantId, policyData, mockUserId)
+            ).rejects.toThrow('Retention period must be greater than 0 days');
+        });
+
+        it('should throw error for invalid archive period', async () => {
+            const policyData = {
+                name: 'Invalid Policy',
+                dataType: 'student',
+                retentionPeriodDays: 100,
+                archiveAfterDays: 150
+            };
+
+            await expect(
+                retentionPolicyService.createRetentionPolicy(mockTenantId, policyData, mockUserId)
+            ).rejects.toThrow('Archive period must be between 0 and retention period');
+        });
     });
 
-    it('should reject archive period >= retention period', async () => {
-      await expect(
-        retentionPolicyService.createPolicy({
-          tenant_id: 'tenant-abc',
-          data_type: 'student',
-          retention_period_years: 7,
-          archive_after_years: 7,
-          created_by: 'admin-123'
-        })
-      ).rejects.toThrow('Archive period must be less than retention period');
+    describe('getRetentionPolicyById', () => {
+        it('should retrieve a policy by ID', async () => {
+            const mockPolicy = {
+                id: mockPolicyId,
+                tenant_id: mockTenantId,
+                name: 'Test Policy',
+                data_type: 'student'
+            };
+
+            pool.query.mockResolvedValue({ rows: [mockPolicy] });
+
+            const result = await retentionPolicyService.getRetentionPolicyById(
+                mockTenantId,
+                mockPolicyId
+            );
+
+            expect(result).toEqual(mockPolicy);
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.stringContaining('SELECT * FROM retention_policies'),
+                [mockTenantId, mockPolicyId]
+            );
+        });
+
+        it('should return undefined for non-existent policy', async () => {
+            pool.query.mockResolvedValue({ rows: [] });
+
+            const result = await retentionPolicyService.getRetentionPolicyById(
+                mockTenantId,
+                mockPolicyId
+            );
+
+            expect(result).toBeUndefined();
+        });
     });
 
-    it('should reject duplicate active policy for same data type', async () => {
-      const existingPolicy = {
-        id: 'policy-existing',
-        tenant_id: 'tenant-abc',
-        data_type: 'student',
-        is_active: true
-      };
+    describe('getRetentionPolicies', () => {
+        it('should retrieve all policies for a tenant', async () => {
+            const mockPolicies = [
+                { id: '1', name: 'Policy 1', data_type: 'student' },
+                { id: '2', name: 'Policy 2', data_type: 'financial' }
+            ];
 
-      pool.query.mockResolvedValueOnce({ rows: [existingPolicy] });
+            pool.query.mockResolvedValue({ rows: mockPolicies });
 
-      await expect(
-        retentionPolicyService.createPolicy({
-          tenant_id: 'tenant-abc',
-          data_type: 'student',
-          retention_period_years: 7,
-          created_by: 'admin-123'
-        })
-      ).rejects.toThrow('Active policy already exists for data type: student');
-    });
-  });
+            const result = await retentionPolicyService.getRetentionPolicies(mockTenantId);
 
-  describe('getPolicyById', () => {
-    it('should return policy by ID', async () => {
-      const mockPolicy = {
-        id: 'policy-123',
-        tenant_id: 'tenant-abc',
-        data_type: 'student',
-        retention_period_years: 7
-      };
+            expect(result).toEqual(mockPolicies);
+            expect(result.length).toBe(2);
+        });
 
-      pool.query.mockResolvedValueOnce({ rows: [mockPolicy] });
+        it('should filter policies by data type', async () => {
+            const mockPolicies = [
+                { id: '1', name: 'Policy 1', data_type: 'student' }
+            ];
 
-      const result = await retentionPolicyService.getPolicyById('policy-123', 'tenant-abc');
+            pool.query.mockResolvedValue({ rows: mockPolicies });
 
-      expect(result).toEqual(mockPolicy);
-      expect(pool.query).toHaveBeenCalledWith(
-        expect.stringContaining('SELECT * FROM retention_policies'),
-        ['policy-123', 'tenant-abc']
-      );
-    });
+            const result = await retentionPolicyService.getRetentionPolicies(mockTenantId, {
+                dataType: 'student'
+            });
 
-    it('should return null if policy not found', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [] });
+            expect(result).toEqual(mockPolicies);
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.stringContaining('data_type = $2'),
+                expect.arrayContaining([mockTenantId, 'student'])
+            );
+        });
 
-      const result = await retentionPolicyService.getPolicyById('nonexistent', 'tenant-abc');
+        it('should filter policies by active status', async () => {
+            const mockPolicies = [
+                { id: '1', name: 'Active Policy', is_active: true }
+            ];
 
-      expect(result).toBeNull();
-    });
-  });
+            pool.query.mockResolvedValue({ rows: mockPolicies });
 
-  describe('getPolicyByDataType', () => {
-    it('should return active policy for data type', async () => {
-      const mockPolicy = {
-        id: 'policy-123',
-        tenant_id: 'tenant-abc',
-        data_type: 'financial',
-        is_active: true
-      };
+            const result = await retentionPolicyService.getRetentionPolicies(mockTenantId, {
+                isActive: true
+            });
 
-      pool.query.mockResolvedValueOnce({ rows: [mockPolicy] });
-
-      const result = await retentionPolicyService.getPolicyByDataType('tenant-abc', 'financial');
-
-      expect(result).toEqual(mockPolicy);
+            expect(result).toEqual(mockPolicies);
+        });
     });
 
-    it('should return null if no active policy exists', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [] });
+    describe('getActivePolicyForDataType', () => {
+        it('should retrieve active policy for data type', async () => {
+            const mockPolicy = {
+                id: mockPolicyId,
+                data_type: 'student',
+                is_active: true
+            };
 
-      const result = await retentionPolicyService.getPolicyByDataType('tenant-abc', 'medical');
+            pool.query.mockResolvedValue({ rows: [mockPolicy] });
 
-      expect(result).toBeNull();
-    });
-  });
+            const result = await retentionPolicyService.getActivePolicyForDataType(
+                mockTenantId,
+                'student'
+            );
 
-  describe('getPolicies', () => {
-    it('should return all policies for tenant', async () => {
-      const mockPolicies = [
-        { id: 'policy-1', data_type: 'student', is_active: true },
-        { id: 'policy-2', data_type: 'financial', is_active: false }
-      ];
-
-      pool.query.mockResolvedValueOnce({ rows: mockPolicies });
-
-      const result = await retentionPolicyService.getPolicies('tenant-abc');
-
-      expect(result).toEqual(mockPolicies);
-      expect(result).toHaveLength(2);
-    });
-
-    it('should filter by is_active', async () => {
-      const mockPolicies = [
-        { id: 'policy-1', data_type: 'student', is_active: true }
-      ];
-
-      pool.query.mockResolvedValueOnce({ rows: mockPolicies });
-
-      const result = await retentionPolicyService.getPolicies('tenant-abc', { is_active: true });
-
-      expect(result).toEqual(mockPolicies);
-      expect(pool.query).toHaveBeenCalledWith(
-        expect.stringContaining('AND is_active = $2'),
-        ['tenant-abc', true]
-      );
+            expect(result).toEqual(mockPolicy);
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.stringContaining('get_active_retention_policy'),
+                [mockTenantId, 'student']
+            );
+        });
     });
 
-    it('should filter by data_type', async () => {
-      const mockPolicies = [
-        { id: 'policy-1', data_type: 'student', is_active: true }
-      ];
+    describe('updateRetentionPolicy', () => {
+        it('should update a retention policy', async () => {
+            const updates = {
+                name: 'Updated Policy',
+                retentionPeriodDays: 3650
+            };
 
-      pool.query.mockResolvedValueOnce({ rows: mockPolicies });
+            const mockUpdatedPolicy = {
+                id: mockPolicyId,
+                ...updates,
+                updated_by: mockUserId
+            };
 
-      const result = await retentionPolicyService.getPolicies('tenant-abc', { data_type: 'student' });
+            pool.query.mockResolvedValue({ rows: [mockUpdatedPolicy] });
 
-      expect(result).toEqual(mockPolicies);
-    });
-  });
+            const result = await retentionPolicyService.updateRetentionPolicy(
+                mockTenantId,
+                mockPolicyId,
+                updates,
+                mockUserId
+            );
 
-  describe('updatePolicy', () => {
-    it('should update policy fields', async () => {
-      const updatedPolicy = {
-        id: 'policy-123',
-        retention_period_years: 10,
-        description: 'Updated description'
-      };
+            expect(result).toEqual(mockUpdatedPolicy);
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.stringContaining('UPDATE retention_policies'),
+                expect.arrayContaining([mockTenantId, mockPolicyId])
+            );
+        });
 
-      pool.query.mockResolvedValueOnce({ rows: [updatedPolicy] });
+        it('should throw error when no valid fields to update', async () => {
+            const updates = { invalidField: 'value' };
 
-      const result = await retentionPolicyService.updatePolicy(
-        'policy-123',
-        'tenant-abc',
-        { retention_period_years: 10, description: 'Updated description' }
-      );
-
-      expect(result).toEqual(updatedPolicy);
-    });
-
-    it('should reject invalid retention period on update', async () => {
-      await expect(
-        retentionPolicyService.updatePolicy('policy-123', 'tenant-abc', {
-          retention_period_years: -1
-        })
-      ).rejects.toThrow('Retention period must be between 0 and 999 years');
-    });
-
-    it('should reject if no fields to update', async () => {
-      await expect(
-        retentionPolicyService.updatePolicy('policy-123', 'tenant-abc', {})
-      ).rejects.toThrow('No fields to update');
+            await expect(
+                retentionPolicyService.updateRetentionPolicy(
+                    mockTenantId,
+                    mockPolicyId,
+                    updates,
+                    mockUserId
+                )
+            ).rejects.toThrow('No valid fields to update');
+        });
     });
 
-    it('should throw error if policy not found', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [] });
+    describe('deleteRetentionPolicy', () => {
+        it('should delete a retention policy', async () => {
+            const mockDeletedPolicy = {
+                id: mockPolicyId,
+                name: 'Deleted Policy'
+            };
 
-      await expect(
-        retentionPolicyService.updatePolicy('nonexistent', 'tenant-abc', {
-          description: 'New description'
-        })
-      ).rejects.toThrow('Policy not found');
-    });
-  });
+            pool.query.mockResolvedValue({ rows: [mockDeletedPolicy] });
 
-  describe('deletePolicy', () => {
-    it('should delete policy', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [{ id: 'policy-123' }] });
+            const result = await retentionPolicyService.deleteRetentionPolicy(
+                mockTenantId,
+                mockPolicyId
+            );
 
-      const result = await retentionPolicyService.deletePolicy('policy-123', 'tenant-abc');
-
-      expect(result).toBe(true);
-    });
-
-    it('should return false if policy not found', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [] });
-
-      const result = await retentionPolicyService.deletePolicy('nonexistent', 'tenant-abc');
-
-      expect(result).toBe(false);
-    });
-  });
-
-  describe('calculateLifecycleDates', () => {
-    it('should calculate lifecycle dates with policy', async () => {
-      const mockPolicy = {
-        id: 'policy-123',
-        retention_period_years: 7,
-        archive_after_years: 5
-      };
-
-      pool.query.mockResolvedValueOnce({ rows: [mockPolicy] });
-
-      const createdAt = new Date('2020-01-01');
-      const result = await retentionPolicyService.calculateLifecycleDates(
-        'tenant-abc',
-        'student',
-        createdAt
-      );
-
-      expect(result.policy_applied).toBe(true);
-      expect(result.policy_id).toBe('policy-123');
-      expect(result.retention_period_years).toBe(7);
-      expect(result.archive_after_years).toBe(5);
-      expect(result.archive_date).toEqual(new Date('2025-01-01'));
-      expect(result.deletion_date).toEqual(new Date('2027-01-01'));
+            expect(result).toEqual(mockDeletedPolicy);
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.stringContaining('DELETE FROM retention_policies'),
+                [mockTenantId, mockPolicyId]
+            );
+        });
     });
 
-    it('should return null dates if no policy exists', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [] });
+    describe('toggleRetentionPolicy', () => {
+        it('should activate a policy', async () => {
+            const mockPolicy = {
+                id: mockPolicyId,
+                is_active: true
+            };
 
-      const result = await retentionPolicyService.calculateLifecycleDates(
-        'tenant-abc',
-        'student',
-        new Date()
-      );
+            pool.query.mockResolvedValue({ rows: [mockPolicy] });
 
-      expect(result.policy_applied).toBe(false);
-      expect(result.archive_date).toBeNull();
-      expect(result.deletion_date).toBeNull();
+            const result = await retentionPolicyService.toggleRetentionPolicy(
+                mockTenantId,
+                mockPolicyId,
+                true,
+                mockUserId
+            );
+
+            expect(result).toEqual(mockPolicy);
+        });
+
+        it('should deactivate a policy', async () => {
+            const mockPolicy = {
+                id: mockPolicyId,
+                is_active: false
+            };
+
+            pool.query.mockResolvedValue({ rows: [mockPolicy] });
+
+            const result = await retentionPolicyService.toggleRetentionPolicy(
+                mockTenantId,
+                mockPolicyId,
+                false,
+                mockUserId
+            );
+
+            expect(result).toEqual(mockPolicy);
+        });
     });
 
-    it('should handle policy without archive period', async () => {
-      const mockPolicy = {
-        id: 'policy-123',
-        retention_period_years: 7,
-        archive_after_years: null
-      };
+    describe('calculateRetentionDeadline', () => {
+        it('should calculate retention deadline', async () => {
+            const createdAt = new Date('2024-01-01');
+            const retentionDays = 365;
+            const expectedDeadline = new Date('2025-01-01');
 
-      pool.query.mockResolvedValueOnce({ rows: [mockPolicy] });
+            pool.query.mockResolvedValue({
+                rows: [{ deadline: expectedDeadline }]
+            });
 
-      const result = await retentionPolicyService.calculateLifecycleDates(
-        'tenant-abc',
-        'student',
-        new Date('2020-01-01')
-      );
+            const result = await retentionPolicyService.calculateRetentionDeadline(
+                createdAt,
+                retentionDays
+            );
 
-      expect(result.archive_date).toBeNull();
-      expect(result.deletion_date).toEqual(new Date('2027-01-01'));
-    });
-  });
-
-  describe('getRecordsForArchival', () => {
-    it('should return records eligible for archival', async () => {
-      const mockPolicy = {
-        id: 'policy-123',
-        archive_after_years: 5
-      };
-
-      const mockRecords = [
-        { id: 'record-1', created_at: new Date('2018-01-01') },
-        { id: 'record-2', created_at: new Date('2017-01-01') }
-      ];
-
-      pool.query
-        .mockResolvedValueOnce({ rows: [mockPolicy] })
-        .mockResolvedValueOnce({ rows: mockRecords });
-
-      const result = await retentionPolicyService.getRecordsForArchival('tenant-abc', 'student');
-
-      expect(result).toEqual(mockRecords);
-      expect(result).toHaveLength(2);
+            expect(result).toEqual(expectedDeadline);
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.stringContaining('calculate_retention_deadline'),
+                [createdAt, retentionDays]
+            );
+        });
     });
 
-    it('should return empty array if no policy with archive period', async () => {
-      const mockPolicy = {
-        id: 'policy-123',
-        archive_after_years: null
-      };
+    describe('getPolicyAuditHistory', () => {
+        it('should retrieve audit history for a policy', async () => {
+            const mockAuditLogs = [
+                {
+                    id: '1',
+                    policy_id: mockPolicyId,
+                    action: 'created',
+                    performed_at: new Date()
+                },
+                {
+                    id: '2',
+                    policy_id: mockPolicyId,
+                    action: 'updated',
+                    performed_at: new Date()
+                }
+            ];
 
-      pool.query.mockResolvedValueOnce({ rows: [mockPolicy] });
+            pool.query.mockResolvedValue({ rows: mockAuditLogs });
 
-      const result = await retentionPolicyService.getRecordsForArchival('tenant-abc', 'student');
+            const result = await retentionPolicyService.getPolicyAuditHistory(
+                mockTenantId,
+                mockPolicyId
+            );
 
-      expect(result).toEqual([]);
+            expect(result).toEqual(mockAuditLogs);
+            expect(result.length).toBe(2);
+        });
+
+        it('should respect limit parameter', async () => {
+            pool.query.mockResolvedValue({ rows: [] });
+
+            await retentionPolicyService.getPolicyAuditHistory(
+                mockTenantId,
+                mockPolicyId,
+                10
+            );
+
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.any(String),
+                [mockTenantId, mockPolicyId, 10]
+            );
+        });
     });
 
-    it('should return empty array if no policy exists', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [] });
+    describe('getRecordsEligibleForArchival', () => {
+        it('should return policy and archive date', async () => {
+            const mockPolicy = {
+                id: mockPolicyId,
+                data_type: 'student',
+                archive_after_days: 1825
+            };
 
-      const result = await retentionPolicyService.getRecordsForArchival('tenant-abc', 'student');
+            pool.query.mockResolvedValue({ rows: [mockPolicy] });
 
-      expect(result).toEqual([]);
+            const result = await retentionPolicyService.getRecordsEligibleForArchival(
+                mockTenantId,
+                'student'
+            );
+
+            expect(result.policy).toEqual(mockPolicy);
+            expect(result.archiveDate).toBeInstanceOf(Date);
+        });
+
+        it('should return empty array if no policy with archive period', async () => {
+            pool.query.mockResolvedValue({ rows: [{ archive_after_days: null }] });
+
+            const result = await retentionPolicyService.getRecordsEligibleForArchival(
+                mockTenantId,
+                'student'
+            );
+
+            expect(result).toEqual([]);
+        });
     });
-  });
 
-  describe('getRecordsForDeletion', () => {
-    it('should return records eligible for deletion', async () => {
-      const mockPolicy = {
-        id: 'policy-123',
-        retention_period_years: 7
-      };
+    describe('getRecordsEligibleForDeletion', () => {
+        it('should return policy and delete date', async () => {
+            const mockPolicy = {
+                id: mockPolicyId,
+                data_type: 'student',
+                retention_period_days: 2555
+            };
 
-      const mockRecords = [
-        { id: 'record-1', created_at: new Date('2015-01-01') },
-        { id: 'record-2', created_at: new Date('2014-01-01') }
-      ];
+            pool.query.mockResolvedValue({ rows: [mockPolicy] });
 
-      pool.query
-        .mockResolvedValueOnce({ rows: [mockPolicy] })
-        .mockResolvedValueOnce({ rows: mockRecords });
+            const result = await retentionPolicyService.getRecordsEligibleForDeletion(
+                mockTenantId,
+                'student'
+            );
 
-      const result = await retentionPolicyService.getRecordsForDeletion('tenant-abc', 'student');
+            expect(result.policy).toEqual(mockPolicy);
+            expect(result.deleteDate).toBeInstanceOf(Date);
+        });
 
-      expect(result).toEqual(mockRecords);
-      expect(result).toHaveLength(2);
+        it('should return empty array if no policy exists', async () => {
+            pool.query.mockResolvedValue({ rows: [] });
+
+            const result = await retentionPolicyService.getRecordsEligibleForDeletion(
+                mockTenantId,
+                'student'
+            );
+
+            expect(result).toEqual([]);
+        });
     });
-
-    it('should return empty array if no policy exists', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [] });
-
-      const result = await retentionPolicyService.getRecordsForDeletion('tenant-abc', 'student');
-
-      expect(result).toEqual([]);
-    });
-  });
-
-  describe('getPolicyStatistics', () => {
-    it('should return policy statistics', async () => {
-      const mockStats = {
-        total_policies: '5',
-        active_policies: '3',
-        inactive_policies: '2',
-        data_types_covered: '4',
-        avg_retention_years: '8.5',
-        min_retention_years: '5',
-        max_retention_years: '99'
-      };
-
-      pool.query.mockResolvedValueOnce({ rows: [mockStats] });
-
-      const result = await retentionPolicyService.getPolicyStatistics('tenant-abc');
-
-      expect(result).toEqual(mockStats);
-    });
-  });
 });

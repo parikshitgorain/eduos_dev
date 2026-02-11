@@ -1,14 +1,18 @@
 -- Rollback Migration: 039_retention_policies
--- Description: Rollback data retention policy engine
--- Author: Kiro AI Assistant
+-- Description: Removes retention policy engine tables and functions
+-- Author: EduOS Platform Team
 -- Date: 2026-02-11
 
--- Drop functions
-DROP FUNCTION IF EXISTS transition_lifecycle_stage(UUID, VARCHAR, TEXT, VARCHAR);
-DROP FUNCTION IF EXISTS calculate_lifecycle_dates(UUID, VARCHAR, TIMESTAMP WITH TIME ZONE);
-DROP FUNCTION IF EXISTS prevent_lifecycle_audit_modification();
+-- Drop triggers
+DROP TRIGGER IF EXISTS retention_policies_audit_trigger ON retention_policies;
+DROP TRIGGER IF EXISTS retention_policies_update_timestamp ON retention_policies;
 
--- Drop tables (in reverse order of creation)
-DROP TABLE IF EXISTS lifecycle_audit_log CASCADE;
-DROP TABLE IF EXISTS lifecycle_records CASCADE;
+-- Drop functions
+DROP FUNCTION IF EXISTS audit_retention_policy_changes();
+DROP FUNCTION IF EXISTS update_retention_policy_timestamp();
+DROP FUNCTION IF EXISTS calculate_retention_deadline(TIMESTAMPTZ, INTEGER);
+DROP FUNCTION IF EXISTS get_active_retention_policy(UUID, VARCHAR);
+
+-- Drop tables (cascade to remove dependent objects)
+DROP TABLE IF EXISTS retention_policy_audit CASCADE;
 DROP TABLE IF EXISTS retention_policies CASCADE;

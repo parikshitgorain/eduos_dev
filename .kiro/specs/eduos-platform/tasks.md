@@ -768,7 +768,7 @@ Each task is considered complete when:
 
 ### 5.8 Data Retention & Lifecycle Management
 
-- [ ] 5.8.1 Build retention policy engine
+- [x] 5.8.1 Build retention policy engine
   - **Definition of Done:**
     - Policy types: by data type (student, financial, medical)
     - Retention periods: configurable (e.g., 7 years, 99 years)
@@ -970,9 +970,9 @@ Each task is considered complete when:
 **Phase 2:** 14/14 tasks completed (100%) ✅  
 **Phase 3:** 11/11 tasks completed (100%) ✅  
 **Phase 4:** 7/17 tasks completed (41%) 🚀  
-**Phase 5:** 12/40 tasks completed (30%) 🚀  
+**Phase 5:** 13/40 tasks completed (33%) 🚀  
 
-**Overall Progress:** 57/95 tasks completed (60%)
+**Overall Progress:** 58/95 tasks completed (61%)
 
 **Total Timeline:** 22 weeks (5.5 months)
 
