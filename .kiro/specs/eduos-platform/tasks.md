@@ -886,7 +886,7 @@ Each task is considered complete when:
     - Access control: time-limited signed URLs
     - Audit log: all media access recorded
 
-- [ ] 5.11.5 Implement guardian & family management
+- [x] 5.11.5 Implement guardian - [ ] 5.11.5 Implement guardian & family management family management
   - **Definition of Done:**
     - Many-to-many: multiple guardians per student
     - Custody flags: full, joint, none, restricted
