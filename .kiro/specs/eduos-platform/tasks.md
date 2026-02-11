@@ -758,7 +758,7 @@ Each task is considered complete when:
     - Manual override: users can edit AI-generated alt-text
     - Quality check: confidence score for generated text
 
-- [ ] 5.7.3 Create content simplification with LLM
+- [x] 5.7.3 Create content simplification with LLM
   - **Definition of Done:**
     - LLM integration: GPT-4 or similar for text simplification
     - "Simplify Text" button: rewrite complex text to Easy Read

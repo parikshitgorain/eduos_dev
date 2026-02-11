@@ -172,6 +172,10 @@ app.use('/api/v1/approvals', approvalQueueRoutes);
 const paymentRoutes = require('./routes/payments');
 app.use('/api/v1/payments', paymentRoutes);
 
+// Content simplification routes (require tenant context)
+const contentSimplificationRoutes = require('./routes/contentSimplification');
+app.use('/api/v1/content', contentSimplificationRoutes);
+
 app.get('/api/students', async (req, res) => {
   // RLS automatically filters by tenant_id
   const result = await req.dbClient.query(

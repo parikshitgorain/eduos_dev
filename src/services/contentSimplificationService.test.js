@@ -1,221 +1,199 @@
-/**
- * Content Simplification Service Tests
- */
-
 const contentSimplificationService = require('./contentSimplificationService');
 const axios = require('axios');
-const { Pool } = require('pg');
+const { pool } = require('../config/database');
+const { logAuditEvent } = require('./auditService');
 
-// Mock axios
 jest.mock('axios');
-
-// Mock pg Pool
-jest.mock('pg', () => {
-  const mPool = {
-    query: jest.fn(),
-    end: jest.fn()
-  };
-  return { Pool: jest.fn(() => mPool) };
-});
+jest.mock('../config/database');
+jest.mock('./auditService', () => ({
+  logAuditEvent: jest.fn().mockResolvedValue(undefined)
+}));
 
 describe('Content Simplification Service', () => {
-  let pool;
-
   beforeEach(() => {
-    pool = new Pool();
     jest.clearAllMocks();
   });
 
   describe('simplifyText', () => {
     it('should simplify text successfully', async () => {
-      const mockAIResponse = {
+      const mockResponse = {
         data: {
           simplified_text: 'This is simple text.',
-          confidence: 0.85,
-          reading_level: '6th-8th grade',
-          metadata: { method: 'LLM' }
+          confidence_score: 0.92,
+          reading_level: '6-8',
+          changes_made: ['replaced complex words', 'shortened sentences']
         }
       };
 
-      const mockDBResponse = {
+      axios.post.mockResolvedValue(mockResponse);
+      pool.query.mockResolvedValue({
         rows: [{
-          id: 'simplification-123',
+          id: 'simp_123',
+          simplified_text: 'This is simple text.',
+          confidence_score: 0.92,
+          reading_level: '6-8',
           created_at: new Date()
         }]
-      };
-
-      axios.post.mockResolvedValue(mockAIResponse);
-      pool.query.mockResolvedValue(mockDBResponse);
+      });
 
       const result = await contentSimplificationService.simplifyText(
-        'This is complex text that needs simplification.',
-        'tenant-123',
-        'user-123'
+        'This is complex text.',
+        'user_123',
+        'tenant_123'
       );
 
-      expect(result).toHaveProperty('id', 'simplification-123');
-      expect(result).toHaveProperty('simplifiedText', 'This is simple text.');
-      expect(result).toHaveProperty('confidence', 0.85);
-      expect(result).toHaveProperty('readingLevel', '6th-8th grade');
+      expect(result).toHaveProperty('simplified_text', 'This is simple text.');
+      expect(result).toHaveProperty('confidence_score', 0.92);
+      expect(result).toHaveProperty('reading_level', '6-8');
+      expect(result).toHaveProperty('source', 'ai-generated');
       expect(axios.post).toHaveBeenCalledWith(
         expect.stringContaining('/simplify-text'),
         expect.objectContaining({
-          text: 'This is complex text that needs simplification.',
-          target_reading_level: '6th-8th grade',
-          tenant_id: 'tenant-123'
+          text: 'This is complex text.',
+          target_reading_level: '6-8',
+          preserve_meaning: true
         }),
         expect.any(Object)
       );
+      expect(logAuditEvent).toHaveBeenCalled();
     });
 
-    it('should throw error if original text is missing', async () => {
+    it('should throw error when AI service is unavailable', async () => {
+      axios.post.mockRejectedValue({ code: 'ECONNREFUSED' });
+
       await expect(
-        contentSimplificationService.simplifyText('', 'tenant-123', 'user-123')
-      ).rejects.toThrow('Original text is required and must be a string');
+        contentSimplificationService.simplifyText('text', 'user_123', 'tenant_123')
+      ).rejects.toThrow('AI service unavailable');
     });
 
-    it('should throw error if tenant ID is missing', async () => {
+    it('should throw error on timeout', async () => {
+      axios.post.mockRejectedValue({ code: 'ETIMEDOUT' });
+
       await expect(
-        contentSimplificationService.simplifyText('Some text', '', 'user-123')
-      ).rejects.toThrow('Tenant ID is required');
+        contentSimplificationService.simplifyText('text', 'user_123', 'tenant_123')
+      ).rejects.toThrow('AI service unavailable');
     });
 
-    it('should throw error if user ID is missing', async () => {
-      await expect(
-        contentSimplificationService.simplifyText('Some text', 'tenant-123', '')
-      ).rejects.toThrow('User ID is required');
-    });
-
-    it('should throw error if text is too short', async () => {
-      await expect(
-        contentSimplificationService.simplifyText('Short', 'tenant-123', 'user-123')
-      ).rejects.toThrow('Text must be at least 10 characters long');
-    });
-
-    it('should throw error if text is too long', async () => {
-      const longText = 'a'.repeat(10001);
-      await expect(
-        contentSimplificationService.simplifyText(longText, 'tenant-123', 'user-123')
-      ).rejects.toThrow('Text must not exceed 10,000 characters');
-    });
-
-    it('should handle AI service errors', async () => {
-      axios.post.mockRejectedValue({
-        response: {
-          data: { detail: 'AI service error' },
-          statusText: 'Internal Server Error'
+    it('should store simplification in database', async () => {
+      const mockResponse = {
+        data: {
+          simplified_text: 'Simple text',
+          confidence_score: 0.88,
+          reading_level: '6-8',
+          changes_made: []
         }
+      };
+
+      axios.post.mockResolvedValue(mockResponse);
+      pool.query.mockResolvedValue({
+        rows: [{
+          id: 'simp_456',
+          simplified_text: 'Simple text',
+          confidence_score: 0.88,
+          reading_level: '6-8',
+          created_at: new Date()
+        }]
       });
 
-      await expect(
-        contentSimplificationService.simplifyText(
-          'This is complex text.',
-          'tenant-123',
-          'user-123'
-        )
-      ).rejects.toThrow('AI service error: AI service error');
+      await contentSimplificationService.simplifyText('text', 'user_123', 'tenant_123');
+
+      expect(pool.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO content_simplifications'),
+        expect.arrayContaining(['tenant_123', 'user_123', 'text', 'Simple text'])
+      );
+    });
+  });
+
+  describe('getUserPreference', () => {
+    it('should return user preference if exists', async () => {
+      pool.query.mockResolvedValue({
+        rows: [{
+          auto_simplify: true,
+          preferred_reading_level: '6-8'
+        }]
+      });
+
+      const result = await contentSimplificationService.getUserPreference('user_123', 'tenant_123');
+
+      expect(result).toEqual({
+        auto_simplify: true,
+        preferred_reading_level: '6-8'
+      });
     });
 
-    it('should handle AI service unavailable', async () => {
-      axios.post.mockRejectedValue({ request: {} });
+    it('should return default preference if not exists', async () => {
+      pool.query.mockResolvedValue({ rows: [] });
 
-      await expect(
-        contentSimplificationService.simplifyText(
-          'This is complex text.',
-          'tenant-123',
-          'user-123'
-        )
-      ).rejects.toThrow('AI service is unavailable');
+      const result = await contentSimplificationService.getUserPreference('user_123', 'tenant_123');
+
+      expect(result).toEqual({
+        auto_simplify: false,
+        preferred_reading_level: '6-8'
+      });
     });
+  });
 
-    it('should use custom target reading level', async () => {
-      const mockAIResponse = {
-        data: {
-          simplified_text: 'Simple text.',
-          confidence: 0.90,
-          reading_level: '4th-6th grade',
-          metadata: {}
-        }
-      };
+  describe('setUserPreference', () => {
+    it('should set user preference successfully', async () => {
+      pool.query.mockResolvedValue({
+        rows: [{
+          auto_simplify: true,
+          preferred_reading_level: '9-12',
+          updated_at: new Date()
+        }]
+      });
 
-      const mockDBResponse = {
-        rows: [{ id: 'simplification-123', created_at: new Date() }]
-      };
-
-      axios.post.mockResolvedValue(mockAIResponse);
-      pool.query.mockResolvedValue(mockDBResponse);
-
-      await contentSimplificationService.simplifyText(
-        'This is complex text.',
-        'tenant-123',
-        'user-123',
-        { targetReadingLevel: '4th-6th grade' }
+      const result = await contentSimplificationService.setUserPreference(
+        'user_123',
+        'tenant_123',
+        true,
+        '9-12'
       );
 
-      expect(axios.post).toHaveBeenCalledWith(
+      expect(result).toHaveProperty('auto_simplify', true);
+      expect(result).toHaveProperty('preferred_reading_level', '9-12');
+      expect(pool.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO user_accessibility_preferences'),
+        expect.arrayContaining(['tenant_123', 'user_123', true, '9-12'])
+      );
+      expect(logAuditEvent).toHaveBeenCalled();
+    });
+
+    it('should use default reading level if not provided', async () => {
+      pool.query.mockResolvedValue({
+        rows: [{
+          auto_simplify: false,
+          preferred_reading_level: '6-8',
+          updated_at: new Date()
+        }]
+      });
+
+      await contentSimplificationService.setUserPreference('user_123', 'tenant_123', false);
+
+      expect(pool.query).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({
-          target_reading_level: '4th-6th grade'
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle preserve formatting option', async () => {
-      const mockAIResponse = {
-        data: {
-          simplified_text: 'Simple text.',
-          confidence: 0.85,
-          reading_level: '6th-8th grade',
-          metadata: {}
-        }
-      };
-
-      const mockDBResponse = {
-        rows: [{ id: 'simplification-123', created_at: new Date() }]
-      };
-
-      axios.post.mockResolvedValue(mockAIResponse);
-      pool.query.mockResolvedValue(mockDBResponse);
-
-      await contentSimplificationService.simplifyText(
-        'This is complex text.',
-        'tenant-123',
-        'user-123',
-        { preserveFormatting: false }
-      );
-
-      expect(axios.post).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          preserve_formatting: false
-        }),
-        expect.any(Object)
+        expect.arrayContaining(['tenant_123', 'user_123', false, '6-8'])
       );
     });
   });
 
   describe('getSimplificationHistory', () => {
-    it('should get simplification history successfully', async () => {
+    it('should return simplification history', async () => {
       const mockHistory = [
         {
-          id: 'simplification-1',
-          original_text: 'Original 1',
-          simplified_text: 'Simple 1',
-          confidence: 0.85,
-          reading_level: '6th-8th grade',
-          target_reading_level: '6th-8th grade',
-          metadata: {},
+          id: 'simp_1',
+          original_text: 'Complex text 1',
+          simplified_text: 'Simple text 1',
+          confidence_score: 0.9,
+          reading_level: '6-8',
           created_at: new Date()
         },
         {
-          id: 'simplification-2',
-          original_text: 'Original 2',
-          simplified_text: 'Simple 2',
-          confidence: 0.90,
-          reading_level: '6th-8th grade',
-          target_reading_level: '6th-8th grade',
-          metadata: {},
+          id: 'simp_2',
+          original_text: 'Complex text 2',
+          simplified_text: 'Simple text 2',
+          confidence_score: 0.85,
+          reading_level: '6-8',
           created_at: new Date()
         }
       ];
@@ -223,337 +201,68 @@ describe('Content Simplification Service', () => {
       pool.query.mockResolvedValue({ rows: mockHistory });
 
       const result = await contentSimplificationService.getSimplificationHistory(
-        'user-123',
-        'tenant-123'
+        'user_123',
+        'tenant_123',
+        10
       );
 
-      expect(result).toHaveLength(2);
-      expect(result[0]).toHaveProperty('id', 'simplification-1');
-      expect(result[1]).toHaveProperty('id', 'simplification-2');
+      expect(result).toEqual(mockHistory);
+      expect(pool.query).toHaveBeenCalledWith(
+        expect.stringContaining('SELECT id, original_text, simplified_text'),
+        ['tenant_123', 'user_123', 10]
+      );
     });
 
-    it('should throw error if user ID is missing', async () => {
-      await expect(
-        contentSimplificationService.getSimplificationHistory('', 'tenant-123')
-      ).rejects.toThrow('User ID is required');
-    });
-
-    it('should throw error if tenant ID is missing', async () => {
-      await expect(
-        contentSimplificationService.getSimplificationHistory('user-123', '')
-      ).rejects.toThrow('Tenant ID is required');
-    });
-
-    it('should use custom limit and offset', async () => {
+    it('should use default limit if not provided', async () => {
       pool.query.mockResolvedValue({ rows: [] });
 
-      await contentSimplificationService.getSimplificationHistory(
-        'user-123',
-        'tenant-123',
-        { limit: 10, offset: 20 }
-      );
+      await contentSimplificationService.getSimplificationHistory('user_123', 'tenant_123');
 
       expect(pool.query).toHaveBeenCalledWith(
         expect.any(String),
-        ['tenant-123', 'user-123', 10, 20]
-      );
-    });
-
-    it('should use default limit and offset', async () => {
-      pool.query.mockResolvedValue({ rows: [] });
-
-      await contentSimplificationService.getSimplificationHistory(
-        'user-123',
-        'tenant-123'
-      );
-
-      expect(pool.query).toHaveBeenCalledWith(
-        expect.any(String),
-        ['tenant-123', 'user-123', 50, 0]
+        expect.arrayContaining([10])
       );
     });
   });
 
-  describe('getSimplificationById', () => {
-    it('should get simplification by ID successfully', async () => {
-      const mockSimplification = {
-        id: 'simplification-123',
-        user_id: 'user-123',
-        original_text: 'Original text',
-        simplified_text: 'Simple text',
-        confidence: 0.85,
-        reading_level: '6th-8th grade',
-        target_reading_level: '6th-8th grade',
-        metadata: {},
-        created_at: new Date()
-      };
+  describe('overrideSimplification', () => {
+    it('should override simplification successfully', async () => {
+      pool.query.mockResolvedValue({
+        rows: [{
+          id: 'simp_123',
+          simplified_text: 'Manually edited text',
+          manual_override: true,
+          overridden_at: new Date()
+        }]
+      });
 
-      pool.query.mockResolvedValue({ rows: [mockSimplification] });
-
-      const result = await contentSimplificationService.getSimplificationById(
-        'simplification-123',
-        'tenant-123'
+      const result = await contentSimplificationService.overrideSimplification(
+        'simp_123',
+        'Manually edited text',
+        'user_123',
+        'tenant_123'
       );
 
-      expect(result).toHaveProperty('id', 'simplification-123');
-      expect(result).toHaveProperty('userId', 'user-123');
-      expect(result).toHaveProperty('simplifiedText', 'Simple text');
+      expect(result).toHaveProperty('simplified_text', 'Manually edited text');
+      expect(result).toHaveProperty('manual_override', true);
+      expect(pool.query).toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE content_simplifications'),
+        ['Manually edited text', 'user_123', 'simp_123', 'tenant_123']
+      );
+      expect(logAuditEvent).toHaveBeenCalled();
     });
 
     it('should throw error if simplification not found', async () => {
       pool.query.mockResolvedValue({ rows: [] });
 
       await expect(
-        contentSimplificationService.getSimplificationById('invalid-id', 'tenant-123')
+        contentSimplificationService.overrideSimplification(
+          'invalid_id',
+          'text',
+          'user_123',
+          'tenant_123'
+        )
       ).rejects.toThrow('Simplification not found');
-    });
-
-    it('should throw error if simplification ID is missing', async () => {
-      await expect(
-        contentSimplificationService.getSimplificationById('', 'tenant-123')
-      ).rejects.toThrow('Simplification ID is required');
-    });
-
-    it('should throw error if tenant ID is missing', async () => {
-      await expect(
-        contentSimplificationService.getSimplificationById('simplification-123', '')
-      ).rejects.toThrow('Tenant ID is required');
-    });
-  });
-
-  describe('setUserPreference', () => {
-    it('should set user preference successfully', async () => {
-      const mockPreference = {
-        user_id: 'user-123',
-        auto_simplify: true,
-        target_reading_level: '6th-8th grade',
-        preserve_formatting: true,
-        updated_at: new Date()
-      };
-
-      pool.query.mockResolvedValue({ rows: [mockPreference] });
-
-      const result = await contentSimplificationService.setUserPreference(
-        'user-123',
-        'tenant-123',
-        {
-          autoSimplify: true,
-          targetReadingLevel: '6th-8th grade',
-          preserveFormatting: true
-        }
-      );
-
-      expect(result).toHaveProperty('userId', 'user-123');
-      expect(result).toHaveProperty('autoSimplify', true);
-      expect(result).toHaveProperty('targetReadingLevel', '6th-8th grade');
-    });
-
-    it('should throw error if user ID is missing', async () => {
-      await expect(
-        contentSimplificationService.setUserPreference('', 'tenant-123', {})
-      ).rejects.toThrow('User ID is required');
-    });
-
-    it('should throw error if tenant ID is missing', async () => {
-      await expect(
-        contentSimplificationService.setUserPreference('user-123', '', {})
-      ).rejects.toThrow('Tenant ID is required');
-    });
-
-    it('should throw error if preferences is not an object', async () => {
-      await expect(
-        contentSimplificationService.setUserPreference('user-123', 'tenant-123', null)
-      ).rejects.toThrow('Preferences must be an object');
-    });
-
-    it('should use default values for missing preferences', async () => {
-      const mockPreference = {
-        user_id: 'user-123',
-        auto_simplify: false,
-        target_reading_level: '6th-8th grade',
-        preserve_formatting: true,
-        updated_at: new Date()
-      };
-
-      pool.query.mockResolvedValue({ rows: [mockPreference] });
-
-      await contentSimplificationService.setUserPreference(
-        'user-123',
-        'tenant-123',
-        {}
-      );
-
-      expect(pool.query).toHaveBeenCalledWith(
-        expect.any(String),
-        ['tenant-123', 'user-123', false, '6th-8th grade', true]
-      );
-    });
-  });
-
-  describe('getUserPreference', () => {
-    it('should get user preference successfully', async () => {
-      const mockPreference = {
-        user_id: 'user-123',
-        auto_simplify: true,
-        target_reading_level: '6th-8th grade',
-        preserve_formatting: true,
-        updated_at: new Date()
-      };
-
-      pool.query.mockResolvedValue({ rows: [mockPreference] });
-
-      const result = await contentSimplificationService.getUserPreference(
-        'user-123',
-        'tenant-123'
-      );
-
-      expect(result).toHaveProperty('userId', 'user-123');
-      expect(result).toHaveProperty('autoSimplify', true);
-    });
-
-    it('should return default preferences if not found', async () => {
-      pool.query.mockResolvedValue({ rows: [] });
-
-      const result = await contentSimplificationService.getUserPreference(
-        'user-123',
-        'tenant-123'
-      );
-
-      expect(result).toHaveProperty('userId', 'user-123');
-      expect(result).toHaveProperty('autoSimplify', false);
-      expect(result).toHaveProperty('targetReadingLevel', '6th-8th grade');
-      expect(result).toHaveProperty('preserveFormatting', true);
-      expect(result).toHaveProperty('updatedAt', null);
-    });
-
-    it('should throw error if user ID is missing', async () => {
-      await expect(
-        contentSimplificationService.getUserPreference('', 'tenant-123')
-      ).rejects.toThrow('User ID is required');
-    });
-
-    it('should throw error if tenant ID is missing', async () => {
-      await expect(
-        contentSimplificationService.getUserPreference('user-123', '')
-      ).rejects.toThrow('Tenant ID is required');
-    });
-  });
-
-  describe('batchSimplifyTexts', () => {
-    it('should batch simplify texts successfully', async () => {
-      const mockAIResponse = {
-        data: {
-          simplified_text: 'Simple text.',
-          confidence: 0.85,
-          reading_level: '6th-8th grade',
-          metadata: {}
-        }
-      };
-
-      const mockDBResponse = {
-        rows: [{ id: 'simplification-123', created_at: new Date() }]
-      };
-
-      axios.post.mockResolvedValue(mockAIResponse);
-      pool.query.mockResolvedValue(mockDBResponse);
-
-      const texts = [
-        { id: 'text-1', text: 'Complex text one that needs simplification.' },
-        { id: 'text-2', text: 'Complex text two that needs simplification.' }
-      ];
-
-      const result = await contentSimplificationService.batchSimplifyTexts(
-        texts,
-        'tenant-123',
-        'user-123'
-      );
-
-      expect(result).toHaveProperty('total', 2);
-      expect(result).toHaveProperty('successful', 2);
-      expect(result).toHaveProperty('failed', 0);
-      expect(result.results).toHaveLength(2);
-    });
-
-    it('should handle partial failures in batch', async () => {
-      axios.post
-        .mockResolvedValueOnce({
-          data: {
-            simplified_text: 'Simple text.',
-            confidence: 0.85,
-            reading_level: '6th-8th grade',
-            metadata: {}
-          }
-        })
-        .mockRejectedValueOnce(new Error('AI service error'));
-
-      pool.query.mockResolvedValue({
-        rows: [{ id: 'simplification-123', created_at: new Date() }]
-      });
-
-      const texts = [
-        { id: 'text-1', text: 'Complex text one that needs simplification.' },
-        { id: 'text-2', text: 'Complex text two that needs simplification.' }
-      ];
-
-      const result = await contentSimplificationService.batchSimplifyTexts(
-        texts,
-        'tenant-123',
-        'user-123'
-      );
-
-      expect(result).toHaveProperty('total', 2);
-      expect(result).toHaveProperty('successful', 1);
-      expect(result).toHaveProperty('failed', 1);
-      expect(result.results).toHaveLength(1);
-      expect(result.errors).toHaveLength(1);
-    });
-
-    it('should throw error if texts is not an array', async () => {
-      await expect(
-        contentSimplificationService.batchSimplifyTexts(
-          'not-an-array',
-          'tenant-123',
-          'user-123'
-        )
-      ).rejects.toThrow('Texts must be a non-empty array');
-    });
-
-    it('should throw error if texts array is empty', async () => {
-      await expect(
-        contentSimplificationService.batchSimplifyTexts(
-          [],
-          'tenant-123',
-          'user-123'
-        )
-      ).rejects.toThrow('Texts must be a non-empty array');
-    });
-
-    it('should throw error if more than 100 texts', async () => {
-      const texts = Array(101).fill({ id: 'text-1', text: 'Complex text that needs simplification.' });
-
-      await expect(
-        contentSimplificationService.batchSimplifyTexts(
-          texts,
-          'tenant-123',
-          'user-123'
-        )
-      ).rejects.toThrow('Cannot simplify more than 100 texts at once');
-    });
-
-    it('should throw error if tenant ID is missing', async () => {
-      const texts = [{ id: 'text-1', text: 'Complex text that needs simplification.' }];
-
-      await expect(
-        contentSimplificationService.batchSimplifyTexts(texts, '', 'user-123')
-      ).rejects.toThrow('Tenant ID is required');
-    });
-
-    it('should throw error if user ID is missing', async () => {
-      const texts = [{ id: 'text-1', text: 'Complex text that needs simplification.' }];
-
-      await expect(
-        contentSimplificationService.batchSimplifyTexts(texts, 'tenant-123', '')
-      ).rejects.toThrow('User ID is required');
     });
   });
 });

@@ -2836,7 +2836,7 @@ async def simplify_text(request: TextSimplificationRequest):
     
     try:
         # Check AI Kill Switch
-        if governance_manager.kill_switch_active:
+        if not governance_manager.kill_switch_status.enabled:
             logger.warning("Text simplification blocked: AI Kill Switch is active")
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

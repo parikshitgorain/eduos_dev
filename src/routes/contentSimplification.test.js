@@ -1,18 +1,13 @@
-/**
- * Content Simplification Routes Tests
- */
-
 const request = require('supertest');
 const express = require('express');
-const contentSimplificationRoutes = require('./contentSimplification');
+const contentSimplificationRouter = require('./contentSimplification');
 const contentSimplificationService = require('../services/contentSimplificationService');
 
-// Mock the service
 jest.mock('../services/contentSimplificationService');
 
 const app = express();
 app.use(express.json());
-app.use('/api/v1/content', contentSimplificationRoutes);
+app.use('/api/v1/content', contentSimplificationRouter);
 
 describe('Content Simplification Routes', () => {
   beforeEach(() => {
@@ -22,421 +17,378 @@ describe('Content Simplification Routes', () => {
   describe('POST /api/v1/content/simplify', () => {
     it('should simplify text successfully', async () => {
       const mockResult = {
-        id: 'simplification-123',
-        originalText: 'Complex text',
-        simplifiedText: 'Simple text',
-        confidence: 0.85,
-        readingLevel: '6th-8th grade',
-        targetReadingLevel: '6th-8th grade',
-        metadata: {},
-        createdAt: new Date()
+        id: 'simp_123',
+        simplified_text: 'This is simple text.',
+        confidence_score: 0.92,
+        reading_level: '6-8',
+        changes_made: ['replaced complex words'],
+        created_at: '2026-02-10T19:40:38.119Z',
+        source: 'ai-generated'
       };
 
       contentSimplificationService.simplifyText.mockResolvedValue(mockResult);
 
       const response = await request(app)
         .post('/api/v1/content/simplify')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123')
-        .send({
-          text: 'Complex text that needs simplification',
-          options: {}
+        .send({ 
+          text: 'This is complex text.',
+          user_id: 'user_123',
+          tenant_id: 'tenant_123'
         });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('id', 'simplification-123');
-      expect(response.body.data).toHaveProperty('simplifiedText', 'Simple text');
+      expect(response.body.data).toEqual(mockResult);
+      expect(contentSimplificationService.simplifyText).toHaveBeenCalledWith(
+        'This is complex text.',
+        'user_123',
+        'tenant_123'
+      );
     });
 
     it('should return 400 if text is missing', async () => {
       const response = await request(app)
         .post('/api/v1/content/simplify')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123')
-        .send({});
+        .send({ user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe('Text is required');
-      expect(response.body.code).toBe('MISSING_TEXT');
+      expect(response.body.error).toContain('Text is required');
     });
 
-    it('should return 400 if tenant ID is missing', async () => {
+    it('should return 400 if text is not a string', async () => {
       const response = await request(app)
         .post('/api/v1/content/simplify')
-        .set('x-user-id', 'user-123')
-        .send({ text: 'Some text' });
+        .send({ text: 123, user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe('Tenant ID is required');
-      expect(response.body.code).toBe('MISSING_TENANT_ID');
+      expect(response.body.error).toContain('must be a string');
     });
 
-    it('should return 400 if user ID is missing', async () => {
+    it('should return 400 if text is empty', async () => {
       const response = await request(app)
         .post('/api/v1/content/simplify')
-        .set('x-tenant-id', 'tenant-123')
-        .send({ text: 'Some text' });
+        .send({ text: '   ', user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe('User ID is required');
-      expect(response.body.code).toBe('MISSING_USER_ID');
+      expect(response.body.error).toContain('cannot be empty');
     });
 
-    it('should return 500 if service throws error', async () => {
+    it('should return 400 if text exceeds maximum length', async () => {
+      const longText = 'a'.repeat(10001);
+      const response = await request(app)
+        .post('/api/v1/content/simplify')
+        .send({ text: longText, user_id: 'user_123', tenant_id: 'tenant_123' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('exceeds maximum length');
+    });
+
+    it('should return 503 if AI service is unavailable', async () => {
       contentSimplificationService.simplifyText.mockRejectedValue(
-        new Error('Service error')
+        new Error('AI service unavailable')
       );
 
       const response = await request(app)
         .post('/api/v1/content/simplify')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123')
-        .send({ text: 'Some text' });
+        .send({ text: 'Some text', user_id: 'user_123', tenant_id: 'tenant_123' });
+
+      expect(response.status).toBe(503);
+      expect(response.body.error).toContain('temporarily unavailable');
+    });
+
+    it('should return 500 on other errors', async () => {
+      contentSimplificationService.simplifyText.mockRejectedValue(
+        new Error('Database error')
+      );
+
+      const response = await request(app)
+        .post('/api/v1/content/simplify')
+        .send({ text: 'Some text', user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toBe('Service error');
-      expect(response.body.code).toBe('SIMPLIFICATION_ERROR');
+      expect(response.body.error).toContain('Failed to simplify text');
     });
   });
 
-  describe('POST /api/v1/content/simplify/batch', () => {
-    it('should batch simplify texts successfully', async () => {
-      const mockResult = {
-        results: [
-          { id: 'text-1', success: true, simplifiedText: 'Simple 1' },
-          { id: 'text-2', success: true, simplifiedText: 'Simple 2' }
-        ],
-        errors: [],
-        total: 2,
-        successful: 2,
-        failed: 0
+  describe('GET /api/v1/content/preferences', () => {
+    it('should get user preferences successfully', async () => {
+      const mockPreferences = {
+        auto_simplify: true,
+        preferred_reading_level: '6-8'
       };
 
-      contentSimplificationService.batchSimplifyTexts.mockResolvedValue(mockResult);
+      contentSimplificationService.getUserPreference.mockResolvedValue(mockPreferences);
 
       const response = await request(app)
-        .post('/api/v1/content/simplify/batch')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123')
+        .get('/api/v1/content/preferences')
+        .query({ user_id: 'user_123', tenant_id: 'tenant_123' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toEqual(mockPreferences);
+    });
+
+    it('should return 500 on error', async () => {
+      contentSimplificationService.getUserPreference.mockRejectedValue(
+        new Error('Database error')
+      );
+
+      const response = await request(app)
+        .get('/api/v1/content/preferences')
+        .query({ user_id: 'user_123', tenant_id: 'tenant_123' });
+
+      expect(response.status).toBe(500);
+      expect(response.body.error).toContain('Failed to get preferences');
+    });
+  });
+
+  describe('PUT /api/v1/content/preferences', () => {
+    it('should set user preferences successfully', async () => {
+      const mockPreferences = {
+        auto_simplify: true,
+        preferred_reading_level: '9-12',
+        updated_at: '2026-02-10T19:40:38.383Z'
+      };
+
+      contentSimplificationService.setUserPreference.mockResolvedValue(mockPreferences);
+
+      const response = await request(app)
+        .put('/api/v1/content/preferences')
         .send({
-          texts: [
-            { id: 'text-1', text: 'Complex text one that needs simplification.' },
-            { id: 'text-2', text: 'Complex text two that needs simplification.' }
-          ],
-          options: {}
+          auto_simplify: true,
+          preferred_reading_level: '9-12',
+          user_id: 'user_123',
+          tenant_id: 'tenant_123'
         });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.data.total).toBe(2);
-      expect(response.body.data.successful).toBe(2);
+      expect(response.body.data).toEqual(mockPreferences);
+      expect(contentSimplificationService.setUserPreference).toHaveBeenCalledWith(
+        'user_123',
+        'tenant_123',
+        true,
+        '9-12'
+      );
     });
 
-    it('should return 400 if texts is not an array', async () => {
+    it('should return 400 if auto_simplify is not boolean', async () => {
       const response = await request(app)
-        .post('/api/v1/content/simplify/batch')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123')
-        .send({ texts: 'not-an-array' });
+        .put('/api/v1/content/preferences')
+        .send({
+          auto_simplify: 'yes',
+          preferred_reading_level: '6-8',
+          user_id: 'user_123',
+          tenant_id: 'tenant_123'
+        });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe('Texts must be an array');
-      expect(response.body.code).toBe('INVALID_TEXTS');
+      expect(response.body.error).toContain('must be a boolean');
     });
 
-    it('should return 400 if tenant ID is missing', async () => {
+    it('should return 400 if reading level is invalid', async () => {
       const response = await request(app)
-        .post('/api/v1/content/simplify/batch')
-        .set('x-user-id', 'user-123')
-        .send({ texts: [] });
+        .put('/api/v1/content/preferences')
+        .send({
+          auto_simplify: true,
+          preferred_reading_level: 'invalid',
+          user_id: 'user_123',
+          tenant_id: 'tenant_123'
+        });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe('Tenant ID is required');
+      expect(response.body.error).toContain('Invalid reading level');
     });
 
-    it('should return 400 if user ID is missing', async () => {
+    it('should use default reading level if not provided', async () => {
+      const mockPreferences = {
+        auto_simplify: false,
+        preferred_reading_level: '6-8',
+        updated_at: '2026-02-10T19:40:38.383Z'
+      };
+
+      contentSimplificationService.setUserPreference.mockResolvedValue(mockPreferences);
+
       const response = await request(app)
-        .post('/api/v1/content/simplify/batch')
-        .set('x-tenant-id', 'tenant-123')
-        .send({ texts: [] });
+        .put('/api/v1/content/preferences')
+        .send({ auto_simplify: false, user_id: 'user_123', tenant_id: 'tenant_123' });
 
-      expect(response.status).toBe(400);
-      expect(response.body.error).toBe('User ID is required');
+      expect(response.status).toBe(200);
+      expect(contentSimplificationService.setUserPreference).toHaveBeenCalledWith(
+        'user_123',
+        'tenant_123',
+        false,
+        '6-8'
+      );
     });
 
-    it('should return 500 if service throws error', async () => {
-      contentSimplificationService.batchSimplifyTexts.mockRejectedValue(
-        new Error('Batch error')
+    it('should return 500 on error', async () => {
+      contentSimplificationService.setUserPreference.mockRejectedValue(
+        new Error('Database error')
       );
 
       const response = await request(app)
-        .post('/api/v1/content/simplify/batch')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123')
-        .send({ texts: [{ id: 'text-1', text: 'Complex text that needs simplification.' }] });
+        .put('/api/v1/content/preferences')
+        .send({ auto_simplify: true, user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toBe('Batch error');
+      expect(response.body.error).toContain('Failed to set preferences');
     });
   });
 
-  describe('GET /api/v1/content/simplify/history', () => {
+  describe('GET /api/v1/content/history', () => {
     it('should get simplification history successfully', async () => {
       const mockHistory = [
         {
-          id: 'simplification-1',
-          originalText: 'Original 1',
-          simplifiedText: 'Simple 1',
-          confidence: 0.85,
-          readingLevel: '6th-8th grade',
-          createdAt: new Date()
-        },
-        {
-          id: 'simplification-2',
-          originalText: 'Original 2',
-          simplifiedText: 'Simple 2',
-          confidence: 0.90,
-          readingLevel: '6th-8th grade',
-          createdAt: new Date()
+          id: 'simp_1',
+          original_text: 'Complex text',
+          simplified_text: 'Simple text',
+          confidence_score: 0.9,
+          reading_level: '6-8',
+          created_at: '2026-02-10T19:40:38.416Z'
         }
       ];
 
       contentSimplificationService.getSimplificationHistory.mockResolvedValue(mockHistory);
 
       const response = await request(app)
-        .get('/api/v1/content/simplify/history')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123');
+        .get('/api/v1/content/history')
+        .query({ limit: 5, user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveLength(2);
-      expect(response.body.count).toBe(2);
+      expect(response.body.data).toEqual(mockHistory);
+      expect(contentSimplificationService.getSimplificationHistory).toHaveBeenCalledWith(
+        'user_123',
+        'tenant_123',
+        5
+      );
     });
 
-    it('should use query parameters for limit and offset', async () => {
+    it('should use default limit if not provided', async () => {
       contentSimplificationService.getSimplificationHistory.mockResolvedValue([]);
 
-      await request(app)
-        .get('/api/v1/content/simplify/history?limit=10&offset=20')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123');
-
-      expect(contentSimplificationService.getSimplificationHistory).toHaveBeenCalledWith(
-        'user-123',
-        'tenant-123',
-        { limit: 10, offset: 20 }
-      );
-    });
-
-    it('should return 400 if tenant ID is missing', async () => {
       const response = await request(app)
-        .get('/api/v1/content/simplify/history')
-        .set('x-user-id', 'user-123');
-
-      expect(response.status).toBe(400);
-      expect(response.body.error).toBe('Tenant ID is required');
-    });
-
-    it('should return 400 if user ID is missing', async () => {
-      const response = await request(app)
-        .get('/api/v1/content/simplify/history')
-        .set('x-tenant-id', 'tenant-123');
-
-      expect(response.status).toBe(400);
-      expect(response.body.error).toBe('User ID is required');
-    });
-
-    it('should return 500 if service throws error', async () => {
-      contentSimplificationService.getSimplificationHistory.mockRejectedValue(
-        new Error('History error')
-      );
-
-      const response = await request(app)
-        .get('/api/v1/content/simplify/history')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123');
-
-      expect(response.status).toBe(500);
-      expect(response.body.error).toBe('History error');
-    });
-  });
-
-  describe('GET /api/v1/content/simplify/:id', () => {
-    it('should get simplification by ID successfully', async () => {
-      const mockSimplification = {
-        id: 'simplification-123',
-        userId: 'user-123',
-        originalText: 'Original text',
-        simplifiedText: 'Simple text',
-        confidence: 0.85,
-        readingLevel: '6th-8th grade',
-        createdAt: new Date()
-      };
-
-      contentSimplificationService.getSimplificationById.mockResolvedValue(mockSimplification);
-
-      const response = await request(app)
-        .get('/api/v1/content/simplify/simplification-123')
-        .set('x-tenant-id', 'tenant-123');
+        .get('/api/v1/content/history')
+        .query({ user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('id', 'simplification-123');
-    });
-
-    it('should return 404 if simplification not found', async () => {
-      contentSimplificationService.getSimplificationById.mockRejectedValue(
-        new Error('Simplification not found')
+      expect(contentSimplificationService.getSimplificationHistory).toHaveBeenCalledWith(
+        'user_123',
+        'tenant_123',
+        10
       );
-
-      const response = await request(app)
-        .get('/api/v1/content/simplify/invalid-id')
-        .set('x-tenant-id', 'tenant-123');
-
-      expect(response.status).toBe(404);
-      expect(response.body.error).toBe('Simplification not found');
-      expect(response.body.code).toBe('NOT_FOUND');
     });
 
-    it('should return 400 if tenant ID is missing', async () => {
+    it('should return 400 if limit is less than 1', async () => {
       const response = await request(app)
-        .get('/api/v1/content/simplify/simplification-123');
+        .get('/api/v1/content/history')
+        .query({ limit: 0, user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe('Tenant ID is required');
+      expect(response.body.error).toContain('must be between 1 and 100');
     });
 
-    it('should return 500 for other errors', async () => {
-      contentSimplificationService.getSimplificationById.mockRejectedValue(
+    it('should return 400 if limit is greater than 100', async () => {
+      const response = await request(app)
+        .get('/api/v1/content/history')
+        .query({ limit: 101, user_id: 'user_123', tenant_id: 'tenant_123' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('must be between 1 and 100');
+    });
+
+    it('should return 500 on error', async () => {
+      contentSimplificationService.getSimplificationHistory.mockRejectedValue(
         new Error('Database error')
       );
 
       const response = await request(app)
-        .get('/api/v1/content/simplify/simplification-123')
-        .set('x-tenant-id', 'tenant-123');
+        .get('/api/v1/content/history')
+        .query({ user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toBe('Database error');
+      expect(response.body.error).toContain('Failed to get history');
     });
   });
 
-  describe('POST /api/v1/content/preferences', () => {
-    it('should set user preferences successfully', async () => {
-      const mockPreference = {
-        userId: 'user-123',
-        autoSimplify: true,
-        targetReadingLevel: '6th-8th grade',
-        preserveFormatting: true,
-        updatedAt: new Date()
+  describe('PUT /api/v1/content/simplifications/:id/override', () => {
+    it('should override simplification successfully', async () => {
+      const mockResult = {
+        id: 'simp_123',
+        simplified_text: 'Manually edited text',
+        manual_override: true,
+        overridden_at: '2026-02-10T19:40:38.447Z'
       };
 
-      contentSimplificationService.setUserPreference.mockResolvedValue(mockPreference);
+      contentSimplificationService.overrideSimplification.mockResolvedValue(mockResult);
 
       const response = await request(app)
-        .post('/api/v1/content/preferences')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123')
-        .send({
-          autoSimplify: true,
-          targetReadingLevel: '6th-8th grade',
-          preserveFormatting: true
-        });
+        .put('/api/v1/content/simplifications/simp_123/override')
+        .send({ manual_text: 'Manually edited text', user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('autoSimplify', true);
+      expect(response.body.data).toEqual(mockResult);
+      expect(contentSimplificationService.overrideSimplification).toHaveBeenCalledWith(
+        'simp_123',
+        'Manually edited text',
+        'user_123',
+        'tenant_123'
+      );
     });
 
-    it('should return 400 if tenant ID is missing', async () => {
+    it('should return 400 if manual_text is missing', async () => {
       const response = await request(app)
-        .post('/api/v1/content/preferences')
-        .set('x-user-id', 'user-123')
-        .send({});
+        .put('/api/v1/content/simplifications/simp_123/override')
+        .send({ user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe('Tenant ID is required');
+      expect(response.body.error).toContain('manual_text is required');
     });
 
-    it('should return 400 if user ID is missing', async () => {
+    it('should return 400 if manual_text is not a string', async () => {
       const response = await request(app)
-        .post('/api/v1/content/preferences')
-        .set('x-tenant-id', 'tenant-123')
-        .send({});
+        .put('/api/v1/content/simplifications/simp_123/override')
+        .send({ manual_text: 123, user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe('User ID is required');
+      expect(response.body.error).toContain('must be a string');
     });
 
-    it('should return 500 if service throws error', async () => {
-      contentSimplificationService.setUserPreference.mockRejectedValue(
-        new Error('Preference error')
+    it('should return 400 if manual_text is empty', async () => {
+      const response = await request(app)
+        .put('/api/v1/content/simplifications/simp_123/override')
+        .send({ manual_text: '   ', user_id: 'user_123', tenant_id: 'tenant_123' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('cannot be empty');
+    });
+
+    it('should return 404 if simplification not found', async () => {
+      contentSimplificationService.overrideSimplification.mockRejectedValue(
+        new Error('Simplification not found')
       );
 
       const response = await request(app)
-        .post('/api/v1/content/preferences')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123')
-        .send({});
+        .put('/api/v1/content/simplifications/invalid_id/override')
+        .send({ manual_text: 'text', user_id: 'user_123', tenant_id: 'tenant_123' });
 
-      expect(response.status).toBe(500);
-      expect(response.body.error).toBe('Preference error');
-    });
-  });
-
-  describe('GET /api/v1/content/preferences', () => {
-    it('should get user preferences successfully', async () => {
-      const mockPreference = {
-        userId: 'user-123',
-        autoSimplify: true,
-        targetReadingLevel: '6th-8th grade',
-        preserveFormatting: true,
-        updatedAt: new Date()
-      };
-
-      contentSimplificationService.getUserPreference.mockResolvedValue(mockPreference);
-
-      const response = await request(app)
-        .get('/api/v1/content/preferences')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123');
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('autoSimplify', true);
+      expect(response.status).toBe(404);
+      expect(response.body.error).toContain('not found');
     });
 
-    it('should return 400 if tenant ID is missing', async () => {
-      const response = await request(app)
-        .get('/api/v1/content/preferences')
-        .set('x-user-id', 'user-123');
-
-      expect(response.status).toBe(400);
-      expect(response.body.error).toBe('Tenant ID is required');
-    });
-
-    it('should return 400 if user ID is missing', async () => {
-      const response = await request(app)
-        .get('/api/v1/content/preferences')
-        .set('x-tenant-id', 'tenant-123');
-
-      expect(response.status).toBe(400);
-      expect(response.body.error).toBe('User ID is required');
-    });
-
-    it('should return 500 if service throws error', async () => {
-      contentSimplificationService.getUserPreference.mockRejectedValue(
-        new Error('Preference error')
+    it('should return 500 on other errors', async () => {
+      contentSimplificationService.overrideSimplification.mockRejectedValue(
+        new Error('Database error')
       );
 
       const response = await request(app)
-        .get('/api/v1/content/preferences')
-        .set('x-tenant-id', 'tenant-123')
-        .set('x-user-id', 'user-123');
+        .put('/api/v1/content/simplifications/simp_123/override')
+        .send({ manual_text: 'text', user_id: 'user_123', tenant_id: 'tenant_123' });
 
       expect(response.status).toBe(500);
-      expect(response.body.error).toBe('Preference error');
+      expect(response.body.error).toContain('Failed to override simplification');
     });
   });
 });

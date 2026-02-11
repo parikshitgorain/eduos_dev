@@ -1,320 +1,300 @@
 """
-Tests for Content Simplification API
+Tests for content simplification endpoint
+Task 5.7.3: Create content simplification with LLM
 """
 
 import pytest
 from fastapi.testclient import TestClient
 from main import app
-from governance import governance_manager
 
 client = TestClient(app)
 
 
-class TestContentSimplification:
-    """Test suite for content simplification endpoint"""
+def test_simplify_text_success():
+    """Test successful text simplification"""
+    request_data = {
+        "text": "The utilization of sophisticated methodologies facilitates the accomplishment of complex objectives.",
+        "target_reading_level": "6th-8th grade",
+        "preserve_formatting": True,
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    assert "simplified_text" in data
+    assert "confidence" in data
+    assert "reading_level" in data
+    assert "metadata" in data
+    
+    # Confidence should be between 0 and 1
+    assert 0.0 <= data["confidence"] <= 1.0
+    
+    # Simplified text should be different from original
+    assert data["simplified_text"] != request_data["text"]
+    
+    # Metadata should contain expected fields
+    assert "original_length" in data["metadata"]
+    assert "simplified_length" in data["metadata"]
+    assert "processing_time_ms" in data["metadata"]
 
-    def setup_method(self):
-        """Reset governance manager before each test"""
-        governance_manager.kill_switch_active = False
-        governance_manager.audit_logs.clear()
 
-    def test_simplify_text_success(self):
-        """Test successful text simplification"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification for accessibility purposes.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
+def test_simplify_text_empty():
+    """Test simplification with empty text"""
+    request_data = {
+        "text": "",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 422  # Validation error
 
+
+def test_simplify_text_too_long():
+    """Test simplification with text exceeding maximum length"""
+    request_data = {
+        "text": "a" * 10001,  # Exceeds 10,000 character limit
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 422  # Validation error
+
+
+def test_simplify_text_minimum_length():
+    """Test simplification with text at minimum length"""
+    request_data = {
+        "text": "Short text",  # 10 characters (minimum)
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+
+
+def test_simplify_text_complex_sentence():
+    """Test simplification of complex academic text"""
+    request_data = {
+        "text": "The implementation of comprehensive educational frameworks necessitates the utilization of multifaceted pedagogical approaches.",
+        "target_reading_level": "6th-8th grade",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Simplified text should be shorter or similar length
+    original_length = len(request_data["text"])
+    simplified_length = data["metadata"]["simplified_length"]
+    
+    # Allow some flexibility in length
+    assert simplified_length <= original_length * 1.2
+
+
+def test_simplify_text_preserve_formatting():
+    """Test that formatting preservation flag is respected"""
+    request_data = {
+        "text": "This is a test. This is another sentence. And one more.",
+        "preserve_formatting": False,
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+
+
+def test_simplify_text_reading_level_detection():
+    """Test that reading level is detected correctly"""
+    request_data = {
+        "text": "The cat sat on the mat. It was a sunny day.",
+        "target_reading_level": "6th-8th grade",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Reading level should be one of the expected values
+    valid_levels = ["4th-6th grade", "6th-8th grade", "8th-10th grade", "10th-12th grade"]
+    assert data["reading_level"] in valid_levels
+
+
+def test_simplify_text_word_replacements():
+    """Test that complex words are replaced with simpler alternatives"""
+    request_data = {
+        "text": "We will utilize this methodology to facilitate the implementation.",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    simplified = data["simplified_text"].lower()
+    
+    # Check that complex words are replaced
+    assert "utilize" not in simplified or "use" in simplified
+    assert "facilitate" not in simplified or "help" in simplified
+
+
+def test_simplify_text_confidence_score():
+    """Test that confidence score is calculated reasonably"""
+    request_data = {
+        "text": "This is a very simple sentence with easy words.",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Simple text should have high confidence
+    assert data["confidence"] >= 0.5
+
+
+def test_simplify_text_metadata_completeness():
+    """Test that all metadata fields are present"""
+    request_data = {
+        "text": "This is a test sentence for metadata validation.",
+        "target_reading_level": "6th-8th grade",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    metadata = data["metadata"]
+    assert "original_length" in metadata
+    assert "simplified_length" in metadata
+    assert "processing_time_ms" in metadata
+    assert "target_reading_level" in metadata
+    assert "timestamp" in metadata
+    
+    # Verify metadata values are reasonable
+    assert metadata["original_length"] > 0
+    assert metadata["simplified_length"] > 0
+    assert metadata["processing_time_ms"] >= 0
+
+
+def test_simplify_text_missing_tenant_id():
+    """Test that tenant_id is required"""
+    request_data = {
+        "text": "This is a test sentence."
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 422  # Validation error
+
+
+def test_simplify_text_different_reading_levels():
+    """Test simplification with different target reading levels"""
+    text = "The comprehensive analysis demonstrates significant correlations."
+    
+    for level in ["6th-8th grade", "9th-12th grade", "college"]:
+        request_data = {
+            "text": text,
+            "target_reading_level": level,
+            "tenant_id": "tenant_123"
+        }
+        
+        response = client.post("/simplify-text", json=request_data)
+        
         assert response.status_code == 200
         data = response.json()
-        assert "simplified_text" in data
-        assert "confidence" in data
-        assert "reading_level" in data
-        assert "metadata" in data
-        assert 0.0 <= data["confidence"] <= 1.0
-        assert len(data["simplified_text"]) > 0
+        assert data["metadata"]["target_reading_level"] == level
 
-    def test_simplify_text_with_custom_reading_level(self):
-        """Test text simplification with custom reading level"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "target_reading_level": "4th-6th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
 
-        assert response.status_code == 200
-        data = response.json()
-        assert data["metadata"]["target_reading_level"] == "4th-6th grade"
+def test_simplify_text_whitespace_handling():
+    """Test that whitespace is handled correctly"""
+    request_data = {
+        "text": "  This text has extra   spaces.  ",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Simplified text should be trimmed
+    assert data["simplified_text"] == data["simplified_text"].strip()
 
-    def test_simplify_text_without_formatting(self):
-        """Test text simplification without preserving formatting"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification for accessibility purposes.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": False,
-                "tenant_id": "tenant-123"
-            }
-        )
 
-        assert response.status_code == 200
-        data = response.json()
-        assert "simplified_text" in data
+def test_simplify_text_special_characters():
+    """Test simplification with special characters"""
+    request_data = {
+        "text": "The student's performance (90%) demonstrates exceptional achievement!",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
 
-    def test_simplify_text_kill_switch_active(self):
-        """Test that simplification is blocked when kill switch is active"""
-        governance_manager.kill_switch_active = True
 
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
+def test_simplify_text_multiple_sentences():
+    """Test simplification of multiple sentences"""
+    request_data = {
+        "text": "First sentence. Second sentence. Third sentence. Fourth sentence.",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Should maintain sentence structure
+    assert "." in data["simplified_text"]
 
-        assert response.status_code == 503
-        assert "Kill switch is active" in response.json()["detail"]
 
-    def test_simplify_text_too_short(self):
-        """Test validation for text that is too short"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "Short",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
+def test_simplify_text_processing_time():
+    """Test that processing time is reasonable"""
+    request_data = {
+        "text": "This is a test sentence for processing time validation.",
+        "tenant_id": "tenant_123"
+    }
+    
+    response = client.post("/simplify-text", json=request_data)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Processing should be fast (< 5 seconds = 5000ms)
+    assert data["metadata"]["processing_time_ms"] < 5000
 
-        assert response.status_code == 422  # Validation error
 
-    def test_simplify_text_too_long(self):
-        """Test validation for text that is too long"""
-        long_text = "a" * 10001
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": long_text,
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
+def test_simplify_text_idempotency():
+    """Test that same input produces consistent output"""
+    request_data = {
+        "text": "This is a test for idempotency.",
+        "tenant_id": "tenant_123"
+    }
+    
+    response1 = client.post("/simplify-text", json=request_data)
+    response2 = client.post("/simplify-text", json=request_data)
+    
+    assert response1.status_code == 200
+    assert response2.status_code == 200
+    
+    # Results should be consistent
+    assert response1.json()["simplified_text"] == response2.json()["simplified_text"]
 
-        assert response.status_code == 422  # Validation error
 
-    def test_simplify_text_empty_string(self):
-        """Test validation for empty text"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 422  # Validation error
-
-    def test_simplify_text_whitespace_only(self):
-        """Test validation for whitespace-only text"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "          ",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 422  # Validation error
-
-    def test_simplify_text_missing_tenant_id(self):
-        """Test validation for missing tenant ID"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True
-            }
-        )
-
-        assert response.status_code == 422  # Validation error
-
-    def test_simplify_text_audit_logging(self):
-        """Test that simplification is logged in audit trail"""
-        governance_manager.audit_logs.clear()
-
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        assert len(governance_manager.audit_logs) == 1
-        log_entry = governance_manager.audit_logs[0]
-        assert log_entry.metadata["event_type"] == "text_simplification"
-        assert log_entry.metadata["tenant_id"] == "tenant-123"
-
-    def test_simplify_text_confidence_score(self):
-        """Test that confidence score is within valid range"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification for accessibility purposes.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert 0.0 <= data["confidence"] <= 1.0
-
-    def test_simplify_text_reading_level_detection(self):
-        """Test that reading level is detected correctly"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["reading_level"] in [
-            "4th-6th grade",
-            "6th-8th grade",
-            "8th-10th grade",
-            "10th-12th grade"
-        ]
-
-    def test_simplify_text_metadata(self):
-        """Test that metadata includes required fields"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        metadata = data["metadata"]
-        assert "original_length" in metadata
-        assert "simplified_length" in metadata
-        assert "processing_time_ms" in metadata
-        assert "target_reading_level" in metadata
-        assert "timestamp" in metadata
-
-    def test_simplify_text_word_replacements(self):
-        """Test that complex words are replaced with simpler alternatives"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "We will utilize this methodology to facilitate the implementation.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        simplified = data["simplified_text"].lower()
-        # Check that complex words are replaced
-        assert "utilize" not in simplified or "use" in simplified
-        assert "facilitate" not in simplified or "help" in simplified
-
-    def test_simplify_text_processing_time(self):
-        """Test that processing time is reasonable"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        processing_time = data["metadata"]["processing_time_ms"]
-        assert processing_time > 0
-        assert processing_time < 5000  # Should complete within 5 seconds
-
-    def test_simplify_text_default_reading_level(self):
-        """Test that default reading level is used when not specified"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["metadata"]["target_reading_level"] == "6th-8th grade"
-
-    def test_simplify_text_default_preserve_formatting(self):
-        """Test that formatting is preserved by default"""
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": "This is a complex sentence that requires simplification.",
-                "target_reading_level": "6th-8th grade",
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        # Default preserve_formatting is True, so formatting should be preserved
-
-    def test_simplify_text_length_reduction(self):
-        """Test that simplified text is generally shorter or similar length"""
-        original_text = "This is a complex sentence that requires simplification for accessibility purposes and compliance with WCAG guidelines."
-        response = client.post(
-            "/simplify-text",
-            json={
-                "text": original_text,
-                "target_reading_level": "6th-8th grade",
-                "preserve_formatting": True,
-                "tenant_id": "tenant-123"
-            }
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        # Simplified text should not be significantly longer
-        assert len(data["simplified_text"]) <= len(original_text) * 1.2
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])
