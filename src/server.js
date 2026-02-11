@@ -208,6 +208,10 @@ app.use('/api/v1/lti', ltiRoutes);
 const oneRosterRoutes = require('./routes/oneRoster');
 app.use('/api/v1/oneroster', oneRosterRoutes);
 
+// Workflow engine routes (require tenant context)
+const workflowRoutes = require('./routes/workflow');
+app.use('/api/v1/workflows', workflowRoutes);
+
 app.get('/api/students', async (req, res) => {
   // RLS automatically filters by tenant_id
   const result = await req.dbClient.query(

@@ -870,7 +870,7 @@ Each task is considered complete when:
     - SFTP delivery: secure file transfer to external systems
     - Validation: verify export format compliance
 
-- [ ] 5.11.3 Create workflow engine with sandbox
+- [x] 5.11.3 Create workflow engine with sandbox
   - **Definition of Done:**
     - Workflow builder: visual drag-and-drop editor
     - Sandbox environment: test workflows with dummy data
