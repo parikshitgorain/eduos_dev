@@ -30,13 +30,13 @@ const poolConfig = {
 const pool = new Pool(poolConfig);
 
 // Pool error handler
-pool.on('error', (err, client) => {
+pool.on('error', (err, _client) => {
   console.error('Unexpected error on idle client', err);
   process.exit(-1);
 });
 
 // Pool connection handler
-pool.on('connect', (client) => {
+pool.on('connect', (_client) => {
   console.log('New database connection established');
 });
 

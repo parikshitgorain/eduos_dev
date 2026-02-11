@@ -16,7 +16,7 @@ const sqlInjectionProtection = (req, res, next) => {
   // SQL injection patterns to detect
   const sqlPatterns = [
     /(\b(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|EXEC|EXECUTE|UNION|DECLARE)\b)/gi,
-    /(--|\#|\/\*|\*\/)/g, // SQL comments
+    /(--|#|\/\*|\*\/)/g, // SQL comments
     /(\bOR\b.*=.*)/gi, // OR 1=1 patterns
     /(\bAND\b.*=.*)/gi, // AND 1=1 patterns
     /(;|\||&&)/g, // Command separators

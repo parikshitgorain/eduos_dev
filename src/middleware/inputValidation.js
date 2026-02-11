@@ -28,9 +28,9 @@ const validate = (req, res, next) => {
  * UUID validation rules
  */
 const uuidValidation = (field, location = 'param') => {
-  const validator = location === 'param' ? param(field) : 
-                    location === 'body' ? body(field) : 
-                    query(field);
+  const validator = location === 'param' ? param(field) :
+    location === 'body' ? body(field) :
+      query(field);
   
   return validator
     .isUUID(4)
@@ -52,7 +52,7 @@ const emailValidation = (field = 'email') => {
  */
 const domainValidation = (field = 'domain') => {
   return body(field)
-    .matches(/^[a-z0-9]+([\-\.]{1}[a-z0-9]+)*\.[a-z]{2,}$/i)
+    .matches(/^[a-z0-9]+([-. ]{1}[a-z0-9]+)*\.[a-z]{2,}$/i)
     .withMessage('Must be a valid domain name')
     .isLength({ max: 253 })
     .withMessage('Domain name too long');

@@ -104,10 +104,10 @@ describe('TLS Configuration', () => {
 
       expect(config).toBeTruthy();
       expect(fs.existsSync).toHaveBeenCalledWith(
-        expect.stringMatching(/certs[\\\/]server\.crt$/)
+        expect.stringMatching(/certs[\\/]server\.crt$/)
       );
       expect(fs.existsSync).toHaveBeenCalledWith(
-        expect.stringMatching(/certs[\\\/]server\.key$/)
+        expect.stringMatching(/certs[\\/]server\.key$/)
       );
     });
 

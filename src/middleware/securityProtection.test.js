@@ -51,7 +51,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block SELECT statement in body', () => {
       req.body = {
-        name: "John'; SELECT * FROM users; --"
+        name: 'John\'; SELECT * FROM users; --'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -68,7 +68,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block INSERT statement in query', () => {
       req.query = {
-        search: "test'; INSERT INTO users VALUES ('hacker'); --"
+        search: 'test\'; INSERT INTO users VALUES (\'hacker\'); --'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -79,7 +79,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block UPDATE statement', () => {
       req.body = {
-        comment: "Nice post'; UPDATE posts SET content='hacked'; --"
+        comment: 'Nice post\'; UPDATE posts SET content=\'hacked\'; --'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -90,7 +90,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block DELETE statement', () => {
       req.body = {
-        id: "1; DELETE FROM users WHERE 1=1; --"
+        id: '1; DELETE FROM users WHERE 1=1; --'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -101,7 +101,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block DROP statement', () => {
       req.body = {
-        table: "users; DROP TABLE users; --"
+        table: 'users; DROP TABLE users; --'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -112,7 +112,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block UNION attacks', () => {
       req.body = {
-        id: "1 UNION SELECT password FROM users"
+        id: '1 UNION SELECT password FROM users'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -123,7 +123,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block OR 1=1 attacks', () => {
       req.body = {
-        username: "admin' OR 1=1 --"
+        username: 'admin\' OR 1=1 --'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -134,7 +134,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block SQL comments', () => {
       req.body = {
-        comment: "test -- this is a comment"
+        comment: 'test -- this is a comment'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -145,7 +145,7 @@ describe('Security Protection Middleware', () => {
 
     it('should block time-based injection (SLEEP)', () => {
       req.body = {
-        id: "1; SELECT SLEEP(10); --"
+        id: '1; SELECT SLEEP(10); --'
       };
 
       sqlInjectionProtection(req, res, next);
@@ -158,7 +158,7 @@ describe('Security Protection Middleware', () => {
       req.body = {
         user: {
           profile: {
-            bio: "Hello'; DROP TABLE users; --"
+            bio: 'Hello\'; DROP TABLE users; --'
           }
         }
       };
@@ -345,7 +345,7 @@ describe('Security Protection Middleware', () => {
 
     it('should reject string concatenation', () => {
       // Simulate a query with concatenation pattern
-      const query = "SELECT * FROM users WHERE id = '123'";
+      const query = 'SELECT * FROM users WHERE id = \'123\'';
       
       const result = validateParameterizedQueries(query);
 
@@ -423,9 +423,9 @@ describe('Security Protection Middleware', () => {
   describe('Integration Tests', () => {
     it('should handle multiple security threats in one request', () => {
       req.body = {
-        username: "admin' OR 1=1 --",
+        username: 'admin\' OR 1=1 --',
         comment: '<script>alert("XSS")</script>',
-        bio: "Normal text"
+        bio: 'Normal text'
       };
 
       // First apply SQL injection protection

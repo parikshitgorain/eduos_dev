@@ -2,8 +2,6 @@
  * Tests for Database Configuration
  */
 
-const { Pool } = require('pg');
-
 // Mock pg module
 jest.mock('pg', () => {
   const mockQuery = jest.fn();
@@ -110,7 +108,7 @@ describe('Database Configuration', () => {
       process.env.DB_USER = 'test_user';
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -123,7 +121,7 @@ describe('Database Configuration', () => {
       process.env.DB_USER = 'test_user';
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -136,7 +134,7 @@ describe('Database Configuration', () => {
       process.env.DB_USER = 'test_user';
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -149,7 +147,7 @@ describe('Database Configuration', () => {
       delete process.env.DB_USER;
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -163,7 +161,7 @@ describe('Database Configuration', () => {
       delete process.env.DB_POOL_MAX;
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -177,7 +175,7 @@ describe('Database Configuration', () => {
       delete process.env.DB_POOL_MIN;
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -191,7 +189,7 @@ describe('Database Configuration', () => {
       delete process.env.DB_IDLE_TIMEOUT;
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -205,7 +203,7 @@ describe('Database Configuration', () => {
       delete process.env.DB_CONNECTION_TIMEOUT;
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -219,7 +217,7 @@ describe('Database Configuration', () => {
       delete process.env.DB_STATEMENT_TIMEOUT;
       
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();
@@ -240,7 +238,7 @@ describe('Database Configuration', () => {
       
       // Reset modules to trigger new config
       jest.resetModules();
-      const { Pool: Pool2 } = require('pg');
+      require('pg');
       const database2 = require('./database');
       
       expect(database2.pool).toBeDefined();

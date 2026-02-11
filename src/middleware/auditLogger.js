@@ -94,8 +94,8 @@ function auditLogger(options = {}) {
             response_time_ms: responseTime,
           },
           severity: res.statusCode >= 500 ? auditService.SEVERITY.ERROR :
-                   res.statusCode >= 400 ? auditService.SEVERITY.WARNING :
-                   auditService.SEVERITY.INFO,
+            res.statusCode >= 400 ? auditService.SEVERITY.WARNING :
+              auditService.SEVERITY.INFO,
           status: res.statusCode >= 200 && res.statusCode < 300 ? 'success' : 'failure',
         }, req.db).catch(err => {
           console.error('Failed to create audit log:', err);
