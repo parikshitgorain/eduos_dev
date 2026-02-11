@@ -492,3 +492,182 @@ router.post('/validations/:validationId/reject', async (req, res) => {
     });
   }
 });
+/**
+ * @route   POST /api/v1/ai/models/:modelId/rollback
+ * @desc    Rollback model to previous version
+ * @access  Private (Admin only)
+ */
+router.post('/:modelId/rollback', async (req, res) => {
+  try {
+    const { reason } = req.body;
+
+    if (!reason) {
+      return res.status(400).json({
+        success: false,
+        error: 'Rollback reason is required'
+      });
+    }
+
+    const result = await aiModelService.rollbackModel(
+      req.headers['x-tenant-id'] || 'default-tenant',
+      req.params.modelId,
+      req.headers['x-user-id'] || 'default-user',
+      reason,
+      false // Manual rollback
+    );
+
+    res.json({
+      success: true,
+      data: result,
+      message: 'Model rolled back successfully'
+    });
+  } catch (error) {
+    console.error('Error rolling back model:', error);
+
+    if (error.message === 'Model not found') {
+      return res.status(404).json({
+        success: false,
+        error: 'Model not found'
+      });
+    }
+
+    if (error.message.includes('Only production models') || error.message.includes('No previous model')) {
+      return res.status(400).json({
+        success: false,
+        error: error.message
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      error: 'Failed to rollback model'
+    });
+  }
+});
+
+/**
+ * @route   POST /api/v1/ai/models/:modelId/monitor
+ * @desc    Monitor model performance and trigger automatic rollback if needed
+ * @access  Private (System, Admin)
+ */
+router.post('/:modelId/monitor', async (req, res) => {
+  try {
+    const { currentMetrics } = req.body;
+
+    if (!currentMetrics) {
+      return res.status(400).json({
+        success: false,
+        error: 'Current metrics are required'
+      });
+    }
+
+    const requiredMetrics = ['accuracy', 'precision', 'recall', 'f1_score'];
+    for (const metric of requiredMetrics) {
+      if (currentMetrics[metric] === undefined) {
+        return res.status(400).json({
+          success: false,
+          error: `Missing required metric: ${metric}`
+        });
+      }
+    }
+
+    const result = await aiModelService.monitorModelPerformance(
+      req.headers['x-tenant-id'] || 'default-tenant',
+      req.params.modelId,
+      currentMetrics,
+      req.headers['x-user-id'] || 'default-user'
+    );
+
+    res.json({
+      success: true,
+      data: result,
+      message: result.rollbackTriggered
+        ? 'Performance degradation detected - automatic rollback triggered'
+        : 'Performance monitoring completed'
+    });
+  } catch (error) {
+    console.error('Error monitoring model performance:', error);
+
+    if (error.message === 'Model not found') {
+      return res.status(404).json({
+        success: false,
+        error: 'Model not found'
+      });
+    }
+
+    if (error.message.includes('Only production models') || error.message.includes('No approved validation')) {
+      return res.status(400).json({
+        success: false,
+        error: error.message
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      error: 'Failed to monitor model performance'
+    });
+  }
+});
+
+/**
+ * @route   GET /api/v1/ai/models/name/:modelName/rollback-history
+ * @desc    Get rollback history for a model
+ * @access  Private (Admin, Data Scientist)
+ */
+router.get('/name/:modelName/rollback-history', async (req, res) => {
+  try {
+    const history = await aiModelService.getRollbackHistory(
+      req.headers['x-tenant-id'] || 'default-tenant',
+      req.params.modelName
+    );
+
+    res.json({
+      success: true,
+      data: history,
+      count: history.length
+    });
+  } catch (error) {
+    console.error('Error fetching rollback history:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch rollback history'
+    });
+  }
+});
+
+/**
+ * @route   GET /api/v1/ai/models/:modelId/performance-monitoring
+ * @desc    Get performance monitoring history for a model
+ * @access  Private (Admin, Data Scientist)
+ */
+router.get('/:modelId/performance-monitoring', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 50;
+
+    const monitoring = await aiModelService.getPerformanceMonitoring(
+      req.headers['x-tenant-id'] || 'default-tenant',
+      req.params.modelId,
+      limit
+    );
+
+    res.json({
+      success: true,
+      data: monitoring,
+      count: monitoring.length
+    });
+  } catch (error) {
+    console.error('Error fetching performance monitoring:', error);
+
+    if (error.message === 'Model not found') {
+      return res.status(404).json({
+        success: false,
+        error: 'Model not found'
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch performance monitoring'
+    });
+  }
+});

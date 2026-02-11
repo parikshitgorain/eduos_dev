@@ -452,6 +452,237 @@ class AIModelService {
 
       return this.getModelValidations(tenantId, validation.model_id);
     }
+    /**
+     * Rollback to previous model version
+     */
+    async rollbackModel(tenantId, modelId, userId, reason, isAutomatic = false) {
+      const currentModel = await this.getModelById(tenantId, modelId);
+
+      // Only production models can be rolled back
+      if (currentModel.status !== 'production') {
+        throw new Error('Only production models can be rolled back');
+      }
+
+      // Find the previous production model for this model name
+      const previousModel = await db('ai_model_registry')
+        .where({
+          tenant_id: tenantId,
+          model_name: currentModel.modelName,
+          status: 'deprecated'
+        })
+        .whereNotNull('promoted_at')
+        .orderBy('promoted_at', 'desc')
+        .first();
+
+      if (!previousModel) {
+        throw new Error('No previous model version available for rollback');
+      }
+
+      await db.transaction(async (trx) => {
+        // Demote current model to deprecated
+        await trx('ai_model_registry')
+          .where({ model_id: modelId })
+          .update({
+            status: 'deprecated',
+            deprecated_at: new Date()
+          });
+
+        // Promote previous model back to production
+        await trx('ai_model_registry')
+          .where({ model_id: previousModel.model_id })
+          .update({
+            status: 'production',
+            promoted_at: new Date()
+          });
+
+        // Log rollback in changelog for current model
+        await trx('ai_model_changelog').insert({
+          changelog_id: uuidv4(),
+          model_id: modelId,
+          change_type: 'rolled_back',
+          previous_status: 'production',
+          new_status: 'deprecated',
+          change_details: JSON.stringify({
+            reason: reason,
+            rolled_back_to: previousModel.model_id,
+            rolled_back_to_version: previousModel.version,
+            automatic: isAutomatic
+          }),
+          changed_by: userId,
+          changed_at: new Date()
+        });
+
+        // Log promotion in changelog for previous model
+        await trx('ai_model_changelog').insert({
+          changelog_id: uuidv4(),
+          model_id: previousModel.model_id,
+          change_type: 'promoted',
+          previous_status: 'deprecated',
+          new_status: 'production',
+          change_details: JSON.stringify({
+            reason: 'Rollback from ' + currentModel.version,
+            rolled_back_from: modelId,
+            automatic: isAutomatic
+          }),
+          changed_by: userId,
+          changed_at: new Date()
+        });
+      });
+
+      return {
+        rolledBackFrom: {
+          modelId: currentModel.modelId,
+          version: currentModel.version
+        },
+        rolledBackTo: {
+          modelId: previousModel.model_id,
+          version: previousModel.version
+        },
+        reason: reason,
+        automatic: isAutomatic,
+        rolledBackAt: new Date()
+      };
+    }
+
+    /**
+     * Monitor model performance and trigger automatic rollback if needed
+     */
+    async monitorModelPerformance(tenantId, modelId, currentMetrics, userId) {
+      const model = await this.getModelById(tenantId, modelId);
+
+      if (model.status !== 'production') {
+        throw new Error('Only production models can be monitored');
+      }
+
+      // Get the latest approved validation for this model
+      const latestValidation = await db('ai_model_validations')
+        .where({
+          model_id: modelId,
+          tenant_id: tenantId,
+          approval_status: 'approved'
+        })
+        .orderBy('validated_at', 'desc')
+        .first();
+
+      if (!latestValidation) {
+        throw new Error('No approved validation found for this model');
+      }
+
+      const thresholds = JSON.parse(latestValidation.thresholds || '{}');
+      const degradationDetected = this._detectPerformanceDegradation(
+        currentMetrics,
+        thresholds
+      );
+
+      // Record performance monitoring
+      const monitoringId = uuidv4();
+      await db('ai_model_performance_monitoring').insert({
+        monitoring_id: monitoringId,
+        model_id: modelId,
+        tenant_id: tenantId,
+        current_metrics: JSON.stringify(currentMetrics),
+        baseline_thresholds: JSON.stringify(thresholds),
+        degradation_detected: degradationDetected,
+        monitored_at: new Date(),
+        monitored_by: userId
+      });
+
+      // Trigger automatic rollback if degradation detected
+      if (degradationDetected) {
+        const rollbackResult = await this.rollbackModel(
+          tenantId,
+          modelId,
+          userId,
+          'Automatic rollback due to performance degradation',
+          true
+        );
+
+        return {
+          monitoringId,
+          degradationDetected: true,
+          rollbackTriggered: true,
+          rollbackResult,
+          currentMetrics,
+          thresholds
+        };
+      }
+
+      return {
+        monitoringId,
+        degradationDetected: false,
+        rollbackTriggered: false,
+        currentMetrics,
+        thresholds
+      };
+    }
+
+    /**
+     * Detect if current metrics show performance degradation
+     */
+    _detectPerformanceDegradation(currentMetrics, thresholds) {
+      if (!thresholds || Object.keys(thresholds).length === 0) {
+        return false;
+      }
+
+      for (const [metric, threshold] of Object.entries(thresholds)) {
+        if (currentMetrics[metric] !== undefined && currentMetrics[metric] < threshold) {
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+    /**
+     * Get rollback history for a model
+     */
+    async getRollbackHistory(tenantId, modelName) {
+      const rollbacks = await db('ai_model_changelog')
+        .join('ai_model_registry', 'ai_model_changelog.model_id', 'ai_model_registry.model_id')
+        .where({
+          'ai_model_registry.tenant_id': tenantId,
+          'ai_model_registry.model_name': modelName,
+          'ai_model_changelog.change_type': 'rolled_back'
+        })
+        .select(
+          'ai_model_changelog.*',
+          'ai_model_registry.version',
+          'ai_model_registry.model_name'
+        )
+        .orderBy('ai_model_changelog.changed_at', 'desc');
+
+      return rollbacks.map(rollback => ({
+        changelogId: rollback.changelog_id,
+        modelId: rollback.model_id,
+        modelName: rollback.model_name,
+        version: rollback.version,
+        changeDetails: rollback.change_details,
+        changedBy: rollback.changed_by,
+        changedAt: rollback.changed_at
+      }));
+    }
+
+    /**
+     * Get performance monitoring history
+     */
+    async getPerformanceMonitoring(tenantId, modelId, limit = 50) {
+      await this.getModelById(tenantId, modelId);
+
+      const monitoring = await db('ai_model_performance_monitoring')
+        .where({ model_id: modelId, tenant_id: tenantId })
+        .orderBy('monitored_at', 'desc')
+        .limit(limit);
+
+      return monitoring.map(record => ({
+        monitoringId: record.monitoring_id,
+        modelId: record.model_id,
+        currentMetrics: record.current_metrics,
+        baselineThresholds: record.baseline_thresholds,
+        degradationDetected: record.degradation_detected,
+        monitoredAt: record.monitored_at,
+        monitoredBy: record.monitored_by
+      }));
+    }
 }
 
 module.exports = new AIModelService();
