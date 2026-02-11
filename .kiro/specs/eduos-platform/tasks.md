@@ -878,7 +878,7 @@ Each task is considered complete when:
     - Blue/Green deployment: switch between workflow versions
     - Audit log: all workflow executions recorded
 
-- [ ] 5.11.4 Build secure media pipeline
+- [x] 5.11.4 Build secure media pipeline
   - **Definition of Done:**
     - Malware scan: scan all uploads with ClamAV or similar
     - Tiered storage: Hot (S3) → Warm (S3-IA) → Cold (Glacier)

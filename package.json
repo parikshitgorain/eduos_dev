@@ -25,6 +25,7 @@
   "license": "MIT",
   "dependencies": {
     "archiver": "^7.0.1",
+    "aws-sdk": "^2.1693.0",
     "axios": "^1.13.4",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
