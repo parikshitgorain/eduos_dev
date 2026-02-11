@@ -1580,4 +1580,33 @@ services:
    - Test coverage: 100% service statements, 100% route statements
    - [Implementation Summary](tasks/TASK_5.8.3_IMPLEMENTATION_SUMMARY.md)
 
----ARTED
+### 5.9 Consent Management & DSAR
+
+**Progress:** 1/4 tasks complete (25%) 🚀
+
+#### ✅ Completed Tasks
+
+1. **Task 5.9.1: Build Granular Consent Management** - COMPLETE ✅
+   - Per-purpose consent tracking (data_processing, marketing, analytics, third_party_sharing, profiling, automated_decision_making)
+   - Consent statuses: granted, denied, withdrawn, expired
+   - Complete consent versioning with policy version tracking
+   - Consent history tracking for audit trails
+   - Bulk consent recording for efficient onboarding
+   - Consent statistics and analytics
+   - 8 RESTful API endpoints for full CRUD operations
+   - Database migration 041 with RLS-enabled tables
+   - Immutable audit trail (append-only, no updates/deletes)
+   - 46 unit tests passing (21 service + 25 routes)
+   - Test coverage: 100% service, 92.3% routes
+   - GDPR-compliant design (Articles 7, 13, 30)
+   - [Implementation Summary](tasks/TASK_5.9.1_IMPLEMENTATION_SUMMARY.md)
+
+#### 🔄 Next Tasks
+
+2. **Task 5.9.2: Implement Consent Withdrawal** - NOT STARTED
+3. **Task 5.9.3: Create Data Subject Access Request (DSAR) System** - NOT STARTED
+4. **Task 5.9.4: Implement Minors Protection and Parental Consent** - NOT STARTED
+
+---
+
+**Updated Status:** Phase 5: 19/40 (47.5%) 🚀

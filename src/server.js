@@ -188,6 +188,10 @@ app.use('/api/v1/lifecycle', dataLifecycleRoutes);
 const dataMinimizationRoutes = require('./routes/dataMinimization');
 app.use('/api/v1/minimization', dataMinimizationRoutes);
 
+// Consent management routes (require tenant context)
+const consentRoutes = require('./routes/consents');
+app.use('/api/v1/consents', consentRoutes);
+
 app.get('/api/students', async (req, res) => {
   // RLS automatically filters by tenant_id
   const result = await req.dbClient.query(

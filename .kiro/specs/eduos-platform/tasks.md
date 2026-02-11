@@ -794,7 +794,7 @@ Each task is considered complete when:
 
 ### 5.9 Consent Management & DSAR
 
-- [ ] 5.9.1 Build granular consent management
+- [x] 5.9.1 Build granular consent management
   - **Definition of Done:**
     - Consent types: data processing, marketing, analytics
     - Granular control: per-purpose consent
