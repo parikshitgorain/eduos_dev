@@ -289,3 +289,206 @@ router.get('/name/:modelName/production', async (req, res) => {
 });
 
 module.exports = router;
+/**
+ * @route   POST /api/v1/ai/models/:modelId/validate
+ * @desc    Validate model with holdout dataset
+ * @access  Private (Data Scientist)
+ */
+router.post('/:modelId/validate', async (req, res) => {
+  try {
+    const {
+      holdoutDatasetId,
+      validationMetrics,
+      thresholds
+    } = req.body;
+
+    // Validation
+    if (!holdoutDatasetId || !validationMetrics) {
+      return res.status(400).json({
+        success: false,
+        error: 'Holdout dataset ID and validation metrics are required'
+      });
+    }
+
+    const requiredMetrics = ['accuracy', 'precision', 'recall', 'f1_score'];
+    for (const metric of requiredMetrics) {
+      if (validationMetrics[metric] === undefined) {
+        return res.status(400).json({
+          success: false,
+          error: `Missing required metric: ${metric}`
+        });
+      }
+    }
+
+    const result = await aiModelService.validateModel(
+      req.headers['x-tenant-id'] || 'default-tenant',
+      req.params.modelId,
+      {
+        holdoutDatasetId,
+        validationMetrics,
+        thresholds
+      },
+      req.headers['x-user-id'] || 'default-user'
+    );
+
+    res.status(201).json({
+      success: true,
+      data: result,
+      message: result.meetsThresholds
+        ? 'Model validation passed all thresholds'
+        : 'Model validation completed but did not meet all thresholds'
+    });
+  } catch (error) {
+    console.error('Error validating model:', error);
+
+    if (error.message === 'Model not found') {
+      return res.status(404).json({
+        success: false,
+        error: 'Model not found'
+      });
+    }
+
+    if (error.message.includes('Only staging models')) {
+      return res.status(400).json({
+        success: false,
+        error: error.message
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      error: 'Failed to validate model'
+    });
+  }
+});
+
+/**
+ * @route   GET /api/v1/ai/models/:modelId/validations
+ * @desc    Get validation history for a model
+ * @access  Private (Admin, Data Scientist)
+ */
+router.get('/:modelId/validations', async (req, res) => {
+  try {
+    const validations = await aiModelService.getModelValidations(
+      req.headers['x-tenant-id'] || 'default-tenant',
+      req.params.modelId
+    );
+
+    res.json({
+      success: true,
+      data: validations,
+      count: validations.length
+    });
+  } catch (error) {
+    console.error('Error fetching model validations:', error);
+
+    if (error.message === 'Model not found') {
+      return res.status(404).json({
+        success: false,
+        error: 'Model not found'
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch model validations'
+    });
+  }
+});
+
+/**
+ * @route   POST /api/v1/ai/models/validations/:validationId/approve
+ * @desc    Approve model validation for promotion
+ * @access  Private (Admin, Data Scientist with approval rights)
+ */
+router.post('/validations/:validationId/approve', async (req, res) => {
+  try {
+    const { comments } = req.body;
+
+    const validations = await aiModelService.approveValidation(
+      req.headers['x-tenant-id'] || 'default-tenant',
+      req.params.validationId,
+      req.headers['x-user-id'] || 'default-user',
+      comments || ''
+    );
+
+    res.json({
+      success: true,
+      data: validations,
+      message: 'Validation approved successfully'
+    });
+  } catch (error) {
+    console.error('Error approving validation:', error);
+
+    if (error.message === 'Validation not found') {
+      return res.status(404).json({
+        success: false,
+        error: 'Validation not found'
+      });
+    }
+
+    if (error.message.includes('already approved') || error.message.includes('Cannot approve')) {
+      return res.status(400).json({
+        success: false,
+        error: error.message
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      error: 'Failed to approve validation'
+    });
+  }
+});
+
+/**
+ * @route   POST /api/v1/ai/models/validations/:validationId/reject
+ * @desc    Reject model validation
+ * @access  Private (Admin, Data Scientist with approval rights)
+ */
+router.post('/validations/:validationId/reject', async (req, res) => {
+  try {
+    const { reason } = req.body;
+
+    if (!reason) {
+      return res.status(400).json({
+        success: false,
+        error: 'Rejection reason is required'
+      });
+    }
+
+    const validations = await aiModelService.rejectValidation(
+      req.headers['x-tenant-id'] || 'default-tenant',
+      req.params.validationId,
+      req.headers['x-user-id'] || 'default-user',
+      reason
+    );
+
+    res.json({
+      success: true,
+      data: validations,
+      message: 'Validation rejected'
+    });
+  } catch (error) {
+    console.error('Error rejecting validation:', error);
+
+    if (error.message === 'Validation not found') {
+      return res.status(404).json({
+        success: false,
+        error: 'Validation not found'
+      });
+    }
+
+    if (error.message.includes('Cannot reject')) {
+      return res.status(400).json({
+        success: false,
+        error: error.message
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      error: 'Failed to reject validation'
+    });
+  }
+});

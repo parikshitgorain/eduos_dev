@@ -904,7 +904,7 @@ Each task is considered complete when:
     - Metadata: training date, accuracy, features used
     - API: GET `/api/v1/ai/models` lists all models
 
-- [ ] 5.12.2 Implement model validation pipeline
+- [x] 5.12.2 Implement model validation pipeline
   - **Definition of Done:**
     - Holdout dataset: separate validation data
     - Validation metrics: accuracy, precision, recall, F1
