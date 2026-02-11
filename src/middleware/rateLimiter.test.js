@@ -48,8 +48,6 @@ jest.mock('../config/redis', () => ({
 
 describe('Rate Limiter Middleware', () => {
   let rateLimiter;
-  let RedisStore;
-  let IPAccessControl;
   let getClientIP;
   let createRateLimiter;
 
@@ -61,7 +59,6 @@ describe('Rate Limiter Middleware', () => {
     rateLimiter = require('./rateLimiter');
     getClientIP = rateLimiter.getClientIP;
     createRateLimiter = rateLimiter.createRateLimiter;
-    IPAccessControl = rateLimiter.ipAccessControl.constructor;
   });
 
   describe('getClientIP', () => {

@@ -61,7 +61,7 @@ async function checkIfMinor(userId, tenantId) {
     await client.query('SELECT set_config($1, $2, true)', ['app.current_tenant_id', tenantId]);
     
     const result = await client.query(
-      `SELECT date_of_birth FROM students WHERE student_id = $1 AND tenant_id = $2`,
+      'SELECT date_of_birth FROM students WHERE student_id = $1 AND tenant_id = $2',
       [userId, tenantId]
     );
     

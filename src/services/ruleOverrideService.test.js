@@ -205,7 +205,7 @@ describe('RuleOverrideService', () => {
         reason: 'Approved'
       };
 
-      const result = await ruleOverrideService.processApproval(
+      await ruleOverrideService.processApproval(
         'override-123',
         'tenant-123',
         decision

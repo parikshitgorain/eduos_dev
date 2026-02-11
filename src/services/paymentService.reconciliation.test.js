@@ -487,11 +487,13 @@ describe('PaymentService - Bank Reconciliation', () => {
     it('should filter by status', async () => {
       mockDb.query.mockResolvedValueOnce({ rows: [] });
 
-      const result = await paymentService.listReconciliationSessions(
+      await paymentService.listReconciliationSessions(
         tenantId,
         mockDb,
         { status: 'completed' }
       );
+
+      expect(mockDb.query).toHaveBeenCalled();
 
       expect(mockDb.query).toHaveBeenCalledWith(
         expect.stringContaining('status'),
@@ -502,11 +504,13 @@ describe('PaymentService - Bank Reconciliation', () => {
     it('should filter by bank account', async () => {
       mockDb.query.mockResolvedValueOnce({ rows: [] });
 
-      const result = await paymentService.listReconciliationSessions(
+      await paymentService.listReconciliationSessions(
         tenantId,
         mockDb,
         { bankAccountId: 'account-123' }
       );
+
+      expect(mockDb.query).toHaveBeenCalled();
 
       expect(mockDb.query).toHaveBeenCalledWith(
         expect.stringContaining('bank_account_id'),
@@ -517,7 +521,7 @@ describe('PaymentService - Bank Reconciliation', () => {
     it('should handle custom pagination', async () => {
       mockDb.query.mockResolvedValueOnce({ rows: [] });
 
-      const result = await paymentService.listReconciliationSessions(
+      await paymentService.listReconciliationSessions(
         tenantId,
         mockDb,
         { limit: 10, offset: 10 }
@@ -562,7 +566,7 @@ describe('PaymentService - Bank Reconciliation', () => {
     });
 
     it('should throw error for empty CSV', () => {
-      const csvContent = `Date,Reference,Description,Debit,Credit,Balance`;
+      const csvContent = 'Date,Reference,Description,Debit,Credit,Balance';
 
       expect(() => {
         paymentService.parseBankStatementCSV(csvContent);
@@ -581,7 +585,7 @@ describe('PaymentService - Bank Reconciliation', () => {
     });
 
     it('should throw error for invalid CSV format', () => {
-      const csvContent = `Invalid CSV content without proper structure`;
+      const csvContent = 'Invalid CSV content without proper structure';
 
       expect(() => {
         paymentService.parseBankStatementCSV(csvContent);

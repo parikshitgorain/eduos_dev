@@ -5,7 +5,7 @@ const { v4: uuidv4 } = require('uuid');
 
 // Mock the database
 jest.mock('../config/database');
-const { pool, query } = require('../config/database');
+const { query } = require('../config/database');
 
 const app = express();
 app.use(express.json());

@@ -13,7 +13,6 @@
  */
 
 const axios = require('axios');
-const crypto = require('crypto');
 const db = require('../config/database');
 
 class AltTextGenerationService {

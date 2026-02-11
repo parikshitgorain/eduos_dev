@@ -279,7 +279,7 @@ describe('Merge Snapshot Service', () => {
   
   describe('listSnapshots', () => {
     it('should list snapshots with pagination', async () => {
-      const snapshots = Array.from({ length: 3 }, (_, i) => ({
+      const snapshots = Array.from({ length: 3 }, () => ({
         merge_snapshot_id: uuidv4(),
         snapshot_hash: 'a'.repeat(64),
         created_at: new Date(),

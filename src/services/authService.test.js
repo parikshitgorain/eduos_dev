@@ -152,7 +152,7 @@ describe('AuthService', () => {
     it('should throw error for unconfigured provider', () => {
       expect(() => {
         authService.getAuthorizationUrl('invalid', mockTenantId);
-      }).toThrow("OAuth2 provider 'invalid' not configured");
+      }).toThrow('OAuth2 provider \'invalid\' not configured');
     });
   });
 
@@ -218,7 +218,7 @@ describe('AuthService', () => {
     it('should throw error for unconfigured provider', async () => {
       await expect(
         authService.handleCallback('invalid', mockCode, mockState)
-      ).rejects.toThrow("OAuth2 provider 'invalid' not configured");
+      ).rejects.toThrow('OAuth2 provider \'invalid\' not configured');
     });
 
     it('should clean up code verifier on error', async () => {

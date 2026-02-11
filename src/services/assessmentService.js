@@ -437,7 +437,7 @@ class AssessmentService {
         });
     }
 
-    return { success: true, points_earned: totalPointsEarned };
+    return { success: true, points_earned: totalPointsEarned, graded_count: gradedCount };
   }
 
   /**
@@ -638,6 +638,10 @@ class AssessmentService {
         canonical_data: JSON.stringify(canonicalGrade)
       })
       .returning('*');
+
+    if (!updated || updated.length === 0) {
+      throw new Error('Failed to finalize grade');
+    }
 
     // Create audit entry
     await this.db('audit_logs').insert({

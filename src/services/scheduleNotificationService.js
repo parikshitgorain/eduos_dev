@@ -183,20 +183,20 @@ class ScheduleNotificationService {
       let delivery_result;
       
       switch (channel) {
-        case 'email':
-          delivery_result = await this.sendEmail(recipient, message);
-          break;
-        case 'sms':
-          delivery_result = await this.sendSMS(recipient, message);
-          break;
-        case 'push':
-          delivery_result = await this.sendPushNotification(recipient, message);
-          break;
-        case 'in_app':
-          delivery_result = await this.createInAppNotification(recipient, message, tenant_id);
-          break;
-        default:
-          throw new Error(`Unsupported notification channel: ${channel}`);
+      case 'email':
+        delivery_result = await this.sendEmail(recipient, message);
+        break;
+      case 'sms':
+        delivery_result = await this.sendSMS(recipient, message);
+        break;
+      case 'push':
+        delivery_result = await this.sendPushNotification(recipient, message);
+        break;
+      case 'in_app':
+        delivery_result = await this.createInAppNotification(recipient, message, tenant_id);
+        break;
+      default:
+        throw new Error(`Unsupported notification channel: ${channel}`);
       }
 
       // Update notification status
@@ -419,7 +419,6 @@ class ScheduleNotificationService {
   async notifyScheduleChanges(scheduleChanges, tenant_id, options = {}) {
     const {
       channels = ['email', 'in_app'],
-      batch_notifications = true,
       reason = 'Schedule update'
     } = options;
 
@@ -439,7 +438,7 @@ class ScheduleNotificationService {
 
     // Notify teachers
     for (const teacher of stakeholders.teachers) {
-      const teacherChanges = formattedChanges.filter(c => 
+      const teacherChanges = formattedChanges.filter(_c => 
         scheduleChanges.some(sc => sc.teacher_id === teacher.teacher_id)
       );
 
@@ -460,7 +459,7 @@ class ScheduleNotificationService {
 
     // Notify students
     for (const student of stakeholders.students) {
-      const studentChanges = formattedChanges.filter(c =>
+      const studentChanges = formattedChanges.filter(_c =>
         scheduleChanges.some(sc => sc.batch_id === student.batch_id)
       );
 
@@ -481,7 +480,7 @@ class ScheduleNotificationService {
 
     // Notify guardians
     for (const guardian of stakeholders.guardians) {
-      const guardianChanges = formattedChanges.filter(c =>
+      const guardianChanges = formattedChanges.filter(_c =>
         scheduleChanges.some(sc => 
           stakeholders.students.some(s => 
             s.student_id === guardian.student_id && sc.batch_id === s.batch_id
@@ -548,11 +547,11 @@ class ScheduleNotificationService {
     return {
       subject: 'Schedule Update Notification',
       body: `Dear ${teacher.first_name} ${teacher.last_name},\n\n` +
-            `Your teaching schedule has been updated.\n\n` +
+            'Your teaching schedule has been updated.\n\n' +
             `Reason: ${reason}\n\n` +
             `Changes:\n${changeList}\n\n` +
-            `Please review your updated schedule in the system.\n\n` +
-            `Best regards,\nEduOS Platform`,
+            'Please review your updated schedule in the system.\n\n' +
+            'Best regards,\nEduOS Platform',
       metadata: {
         recipient_type: 'teacher',
         teacher_id: teacher.teacher_id,
@@ -577,11 +576,11 @@ class ScheduleNotificationService {
     return {
       subject: 'Class Schedule Update',
       body: `Dear ${student.first_name} ${student.last_name},\n\n` +
-            `Your class schedule has been updated.\n\n` +
+            'Your class schedule has been updated.\n\n' +
             `Reason: ${reason}\n\n` +
             `Changes:\n${changeList}\n\n` +
-            `Please check your updated schedule.\n\n` +
-            `Best regards,\nEduOS Platform`,
+            'Please check your updated schedule.\n\n' +
+            'Best regards,\nEduOS Platform',
       metadata: {
         recipient_type: 'student',
         student_id: student.student_id,
@@ -606,11 +605,11 @@ class ScheduleNotificationService {
     return {
       subject: 'Student Schedule Update Notification',
       body: `Dear ${guardian.first_name} ${guardian.last_name},\n\n` +
-            `Your ward's class schedule has been updated.\n\n` +
+            'Your ward\'s class schedule has been updated.\n\n' +
             `Reason: ${reason}\n\n` +
             `Changes:\n${changeList}\n\n` +
-            `Please note these changes for your ward's schedule.\n\n` +
-            `Best regards,\nEduOS Platform`,
+            'Please note these changes for your ward\'s schedule.\n\n' +
+            'Best regards,\nEduOS Platform',
       metadata: {
         recipient_type: 'guardian',
         guardian_id: guardian.guardian_id,

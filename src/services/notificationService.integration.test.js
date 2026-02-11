@@ -6,7 +6,7 @@
 jest.mock('../config/database');
 
 const notificationService = require('./notificationService');
-const { pool, query } = require('../config/database');
+const { query } = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 
 describe('NotificationService Integration Tests', () => {

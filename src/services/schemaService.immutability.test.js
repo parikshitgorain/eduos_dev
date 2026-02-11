@@ -8,7 +8,7 @@
 // Mock the database before requiring the service
 jest.mock('../config/database');
 
-const { query, transaction } = require('../config/database');
+const { query } = require('../config/database');
 
 // Mock schemaService methods
 const mockCreateSchemaSnapshot = jest.fn();

@@ -131,7 +131,7 @@ async function checkDuplicates(studentData) {
   const params = [tenant_id];
   
   if (student_id) {
-    query += ` AND student_id != $2`;
+    query += ' AND student_id != $2';
     params.push(student_id);
   }
   

@@ -200,7 +200,7 @@ async function getHierarchyNode(nodeId) {
     key,
     async () => {
       const result = await query(
-        `SELECT * FROM hierarchy_nodes WHERE id = $1`,
+        'SELECT * FROM hierarchy_nodes WHERE id = $1',
         [nodeId]
       );
       return result.rows[0] || null;

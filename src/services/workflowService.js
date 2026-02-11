@@ -1,5 +1,6 @@
 const pool = require('../config/database');
-const { v4: uuidv4 } = require('uuid');
+// uuidv4 imported but not used yet
+// const { v4: uuidv4 } = require('uuid');
 
 class WorkflowService {
   /**

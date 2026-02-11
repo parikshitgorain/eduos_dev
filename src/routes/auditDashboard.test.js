@@ -26,17 +26,16 @@ jest.mock('pg', () => {
 
 describe('Audit Dashboard Routes', () => {
   let app;
-  let mockClient;
 
   beforeEach(() => {
     app = express();
     app.use(express.json());
     app.use('/api/v1/audit-dashboard', auditDashboardRoutes);
 
-    // Get mock client
+    // Get mock client for database operations
     const { Pool } = require('pg');
     const pool = new Pool();
-    mockClient = pool.connect();
+    pool.connect();
 
     // Reset mocks
     jest.clearAllMocks();

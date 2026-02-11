@@ -4,7 +4,6 @@
  */
 
 const { EncryptionService } = require('./encryptionService');
-const crypto = require('crypto');
 
 describe('EncryptionService', () => {
   let encryptionService;

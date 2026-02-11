@@ -758,6 +758,14 @@ router.post('/:notificationId/retry', async (req, res) => {
       });
     }
 
+    // Verify tenant ownership
+    if (notification.tenant_id !== tenantId) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
+
     // Retry delivery
     const result = await notificationService.retryNotificationDelivery(notificationId, attempt);
 
@@ -786,6 +794,21 @@ router.get('/:notificationId/status', async (req, res) => {
     const { notificationId } = req.params;
 
     const status = await notificationService.getNotificationDeliveryStatus(notificationId);
+
+    if (!status) {
+      return res.status(404).json({
+        success: false,
+        error: 'Notification not found'
+      });
+    }
+
+    // Verify tenant ownership
+    if (status.tenant_id !== tenantId) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
 
     res.json({
       success: true,

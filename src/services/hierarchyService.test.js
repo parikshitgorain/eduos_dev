@@ -557,7 +557,7 @@ describe('Hierarchy Service - Comprehensive Coverage', () => {
     });
 
     it('should handle SQL injection attempts', async () => {
-      const maliciousInput = "'; DROP TABLE institutes; --";
+      const maliciousInput = '\'; DROP TABLE institutes; --';
       const mockInstitute = { institute_id: mockInstituteId };
       query.mockResolvedValue({ rows: [mockInstitute] });
       

@@ -352,6 +352,7 @@ describe('Session Routes', () => {
         .post('/api/v1/sessions/revoke-all')
         .send({ user_id: 'user-123' });
       
+      expect(response.status).toBe(404);
     });
 
     it('should list active sessions with pagination', async () => {

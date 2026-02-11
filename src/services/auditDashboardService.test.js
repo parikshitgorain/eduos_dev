@@ -3,7 +3,6 @@
  */
 
 const auditDashboardService = require('./auditDashboardService');
-const auditService = require('./auditService');
 
 describe('Audit Dashboard Service', () => {
   let mockDb;

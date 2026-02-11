@@ -5,7 +5,8 @@
  */
 
 const paymentService = require('./paymentService');
-const { Pool } = require('pg');
+// Pool not used directly
+// const { Pool } = require('pg');
 
 // Mock database client
 const mockDb = {
@@ -597,100 +598,100 @@ describe('PaymentService - Invoice Generation', () => {
 });
 
 
-  describe('generateInvoicePDF', () => {
-    it('should generate PDF buffer for invoice', async () => {
-      const invoiceId = '123e4567-e89b-12d3-a456-426614174002';
-      const tenantId = '123e4567-e89b-12d3-a456-426614174000';
+describe('generateInvoicePDF', () => {
+  it('should generate PDF buffer for invoice', async () => {
+    const invoiceId = '123e4567-e89b-12d3-a456-426614174002';
+    const tenantId = '123e4567-e89b-12d3-a456-426614174000';
 
-      const mockInvoice = {
-        id: invoiceId,
-        tenant_id: tenantId,
-        student_id: '123e4567-e89b-12d3-a456-426614174001',
-        invoice_number: 'INV-2026-02-0001',
-        invoice_date: new Date('2026-02-07'),
-        due_date: new Date('2026-02-14'),
-        amount: 100000,
-        currency: 'INR',
-        status: 'pending',
-        line_items: [
-          { description: 'Tuition Fee', quantity: 1, unit_price: 100000, amount: 100000 },
-        ],
-      };
+    const mockInvoice = {
+      id: invoiceId,
+      tenant_id: tenantId,
+      student_id: '123e4567-e89b-12d3-a456-426614174001',
+      invoice_number: 'INV-2026-02-0001',
+      invoice_date: new Date('2026-02-07'),
+      due_date: new Date('2026-02-14'),
+      amount: 100000,
+      currency: 'INR',
+      status: 'pending',
+      line_items: [
+        { description: 'Tuition Fee', quantity: 1, unit_price: 100000, amount: 100000 },
+      ],
+    };
 
-      const mockTenant = {
-        id: tenantId,
-        name: 'Test School',
-        address: '123 Test St',
-        city: 'Test City',
-        state: 'Test State',
-        postal_code: '12345',
-        country: 'India',
-      };
+    const mockTenant = {
+      id: tenantId,
+      name: 'Test School',
+      address: '123 Test St',
+      city: 'Test City',
+      state: 'Test State',
+      postal_code: '12345',
+      country: 'India',
+    };
 
-      const mockStudent = {
-        id: '123e4567-e89b-12d3-a456-426614174001',
-        tenant_id: tenantId,
-        first_name: 'John',
-        last_name: 'Doe',
-        email: 'john.doe@example.com',
-      };
+    const mockStudent = {
+      id: '123e4567-e89b-12d3-a456-426614174001',
+      tenant_id: tenantId,
+      first_name: 'John',
+      last_name: 'Doe',
+      email: 'john.doe@example.com',
+    };
 
-      mockDb.query
-        .mockResolvedValueOnce({ rows: [mockInvoice] }) // getInvoice
-        .mockResolvedValueOnce({ rows: [mockTenant] }) // get tenant
-        .mockResolvedValueOnce({ rows: [mockStudent] }); // get student
+    mockDb.query
+      .mockResolvedValueOnce({ rows: [mockInvoice] }) // getInvoice
+      .mockResolvedValueOnce({ rows: [mockTenant] }) // get tenant
+      .mockResolvedValueOnce({ rows: [mockStudent] }); // get student
 
-      const pdfBuffer = await paymentService.generateInvoicePDF(invoiceId, tenantId, mockDb);
+    const pdfBuffer = await paymentService.generateInvoicePDF(invoiceId, tenantId, mockDb);
 
-      expect(Buffer.isBuffer(pdfBuffer)).toBe(true);
-      expect(pdfBuffer.toString()).toContain('INV-2026-02-0001');
-      expect(pdfBuffer.toString()).toContain('Test School');
-      expect(pdfBuffer.toString()).toContain('John Doe');
-    });
-
-    it('should throw error if tenant not found', async () => {
-      const invoiceId = '123e4567-e89b-12d3-a456-426614174002';
-      const tenantId = '123e4567-e89b-12d3-a456-426614174000';
-
-      const mockInvoice = {
-        id: invoiceId,
-        tenant_id: tenantId,
-        student_id: '123e4567-e89b-12d3-a456-426614174001',
-        invoice_number: 'INV-2026-02-0001',
-      };
-
-      mockDb.query
-        .mockResolvedValueOnce({ rows: [mockInvoice] }) // getInvoice
-        .mockResolvedValueOnce({ rows: [] }); // tenant not found
-
-      await expect(
-        paymentService.generateInvoicePDF(invoiceId, tenantId, mockDb)
-      ).rejects.toThrow('Tenant not found');
-    });
-
-    it('should throw error if student not found', async () => {
-      const invoiceId = '123e4567-e89b-12d3-a456-426614174002';
-      const tenantId = '123e4567-e89b-12d3-a456-426614174000';
-
-      const mockInvoice = {
-        id: invoiceId,
-        tenant_id: tenantId,
-        student_id: '123e4567-e89b-12d3-a456-426614174001',
-        invoice_number: 'INV-2026-02-0001',
-      };
-
-      const mockTenant = {
-        id: tenantId,
-        name: 'Test School',
-      };
-
-      mockDb.query
-        .mockResolvedValueOnce({ rows: [mockInvoice] }) // getInvoice
-        .mockResolvedValueOnce({ rows: [mockTenant] }) // get tenant
-        .mockResolvedValueOnce({ rows: [] }); // student not found
-
-      await expect(
-        paymentService.generateInvoicePDF(invoiceId, tenantId, mockDb)
-      ).rejects.toThrow('Student not found');
-    });
+    expect(Buffer.isBuffer(pdfBuffer)).toBe(true);
+    expect(pdfBuffer.toString()).toContain('INV-2026-02-0001');
+    expect(pdfBuffer.toString()).toContain('Test School');
+    expect(pdfBuffer.toString()).toContain('John Doe');
   });
+
+  it('should throw error if tenant not found', async () => {
+    const invoiceId = '123e4567-e89b-12d3-a456-426614174002';
+    const tenantId = '123e4567-e89b-12d3-a456-426614174000';
+
+    const mockInvoice = {
+      id: invoiceId,
+      tenant_id: tenantId,
+      student_id: '123e4567-e89b-12d3-a456-426614174001',
+      invoice_number: 'INV-2026-02-0001',
+    };
+
+    mockDb.query
+      .mockResolvedValueOnce({ rows: [mockInvoice] }) // getInvoice
+      .mockResolvedValueOnce({ rows: [] }); // tenant not found
+
+    await expect(
+      paymentService.generateInvoicePDF(invoiceId, tenantId, mockDb)
+    ).rejects.toThrow('Tenant not found');
+  });
+
+  it('should throw error if student not found', async () => {
+    const invoiceId = '123e4567-e89b-12d3-a456-426614174002';
+    const tenantId = '123e4567-e89b-12d3-a456-426614174000';
+
+    const mockInvoice = {
+      id: invoiceId,
+      tenant_id: tenantId,
+      student_id: '123e4567-e89b-12d3-a456-426614174001',
+      invoice_number: 'INV-2026-02-0001',
+    };
+
+    const mockTenant = {
+      id: tenantId,
+      name: 'Test School',
+    };
+
+    mockDb.query
+      .mockResolvedValueOnce({ rows: [mockInvoice] }) // getInvoice
+      .mockResolvedValueOnce({ rows: [mockTenant] }) // get tenant
+      .mockResolvedValueOnce({ rows: [] }); // student not found
+
+    await expect(
+      paymentService.generateInvoicePDF(invoiceId, tenantId, mockDb)
+    ).rejects.toThrow('Student not found');
+  });
+});

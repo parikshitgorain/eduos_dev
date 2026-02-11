@@ -5,16 +5,9 @@
  * These tests verify the business logic without complex database mocking
  */
 
-const AssessmentService = require('./assessmentService');
-
 describe('AssessmentService - Question Banks Integration', () => {
-  let assessmentService;
-
   beforeEach(() => {
-    // Create service with minimal mocking
-    const mockDb = jest.fn();
-    const mockRedis = {};
-    assessmentService = new AssessmentService(mockDb, mockRedis);
+    // Tests verify business logic without service instance
   });
 
   describe('Question Bank Versioning Logic', () => {

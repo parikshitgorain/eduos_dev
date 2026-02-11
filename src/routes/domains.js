@@ -7,7 +7,6 @@
 
 const express = require('express');
 const router = express.Router();
-const { query, transaction } = require('../config/database');
 const { invalidateCache } = require('../services/domainCacheService');
 const crypto = require('crypto');
 

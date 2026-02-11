@@ -74,34 +74,35 @@ if (require.main === module) {
   const command = args[0];
   
   switch (command) {
-    case 'tenant-a':
-      console.log(generateTenantAToken());
-      break;
+  case 'tenant-a':
+    console.log(generateTenantAToken());
+    break;
       
-    case 'tenant-b':
-      console.log(generateTenantBToken());
-      break;
+  case 'tenant-b':
+    console.log(generateTenantBToken());
+    break;
       
-    case 'custom':
-      if (args.length < 3) {
-        console.error('Error: Missing tenant_id and user_id');
-        console.log('Usage: node src/utils/generateToken.js custom <tenant_id> <user_id>');
-        process.exit(1);
-      }
-      
-      const token = generateToken({
-        tenant_id: args[1],
-        user_id: args[2],
-        roles: args[3] ? args[3].split(',') : ['user'],
-        permissions: args[4] ? args[4].split(',') : []
-      });
-      
-      console.log(token);
-      break;
-      
-    default:
-      console.error(`Unknown command: ${command}`);
+  case 'custom': {
+    if (args.length < 3) {
+      console.error('Error: Missing tenant_id and user_id');
+      console.log('Usage: node src/utils/generateToken.js custom <tenant_id> <user_id>');
       process.exit(1);
+    }
+      
+    const token = generateToken({
+      tenant_id: args[1],
+      user_id: args[2],
+      roles: args[3] ? args[3].split(',') : ['user'],
+      permissions: args[4] ? args[4].split(',') : []
+    });
+      
+    console.log(token);
+    break;
+  }
+      
+  default:
+    console.error(`Unknown command: ${command}`);
+    process.exit(1);
   }
 }
 

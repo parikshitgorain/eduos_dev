@@ -1,7 +1,5 @@
 const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
-const fs = require('fs').promises;
-const path = require('path');
 
 /**
  * DSAR Service
@@ -148,49 +146,49 @@ async function collectUserData(userId, tenantId, client) {
   
   // Profile data
   const profileResult = await client.query(
-    `SELECT * FROM students WHERE student_id = $1 AND tenant_id = $2`,
+    'SELECT * FROM students WHERE student_id = $1 AND tenant_id = $2',
     [userId, tenantId]
   );
   data.profile = profileResult.rows[0] || null;
   
   // Enrollments
   const enrollmentsResult = await client.query(
-    `SELECT * FROM enrollments WHERE student_id = $1 AND tenant_id = $2`,
+    'SELECT * FROM enrollments WHERE student_id = $1 AND tenant_id = $2',
     [userId, tenantId]
   );
   data.enrollments = enrollmentsResult.rows;
   
   // Attendance records
   const attendanceResult = await client.query(
-    `SELECT * FROM attendance_records WHERE student_id = $1 AND tenant_id = $2`,
+    'SELECT * FROM attendance_records WHERE student_id = $1 AND tenant_id = $2',
     [userId, tenantId]
   );
   data.attendance = attendanceResult.rows;
   
   // Grade records
   const gradesResult = await client.query(
-    `SELECT * FROM grade_records WHERE student_id = $1 AND tenant_id = $2`,
+    'SELECT * FROM grade_records WHERE student_id = $1 AND tenant_id = $2',
     [userId, tenantId]
   );
   data.grades = gradesResult.rows;
   
   // Payment records
   const paymentsResult = await client.query(
-    `SELECT * FROM payment_records WHERE student_id = $1 AND tenant_id = $2`,
+    'SELECT * FROM payment_records WHERE student_id = $1 AND tenant_id = $2',
     [userId, tenantId]
   );
   data.payments = paymentsResult.rows;
   
   // Consents
   const consentsResult = await client.query(
-    `SELECT * FROM user_consents WHERE user_id = $1 AND tenant_id = $2`,
+    'SELECT * FROM user_consents WHERE user_id = $1 AND tenant_id = $2',
     [userId, tenantId]
   );
   data.consents = consentsResult.rows;
   
   // Audit logs
   const auditResult = await client.query(
-    `SELECT * FROM audit_log WHERE user_id = $1 AND tenant_id = $2 ORDER BY timestamp DESC LIMIT 1000`,
+    'SELECT * FROM audit_log WHERE user_id = $1 AND tenant_id = $2 ORDER BY timestamp DESC LIMIT 1000',
     [userId, tenantId]
   );
   data.audit_logs = auditResult.rows;
@@ -206,7 +204,7 @@ async function collectUserData(userId, tenantId, client) {
  */
 async function getDSARRequest(requestId, tenantId) {
   const result = await pool.query(
-    `SELECT * FROM dsar_requests WHERE request_id = $1 AND tenant_id = $2`,
+    'SELECT * FROM dsar_requests WHERE request_id = $1 AND tenant_id = $2',
     [requestId, tenantId]
   );
   
@@ -270,11 +268,11 @@ async function getExportByToken(exportId, downloadToken, tenantId) {
  * @returns {Promise<array>} - List of pending requests
  */
 async function getPendingRequests(tenantId = null) {
-  let query = `SELECT * FROM dsar_requests WHERE status = 'pending' ORDER BY created_at ASC`;
+  let query = 'SELECT * FROM dsar_requests WHERE status = \'pending\' ORDER BY created_at ASC';
   const params = [];
   
   if (tenantId) {
-    query = `SELECT * FROM dsar_requests WHERE status = 'pending' AND tenant_id = $1 ORDER BY created_at ASC`;
+    query = 'SELECT * FROM dsar_requests WHERE status = \'pending\' AND tenant_id = $1 ORDER BY created_at ASC';
     params.push(tenantId);
   }
   

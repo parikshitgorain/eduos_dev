@@ -288,7 +288,7 @@ describe('Duplicate Detection Service', () => {
       });
       
       expect(mockPool.query).toHaveBeenCalledWith(
-        expect.stringContaining("AND status = 'active'"),
+        expect.stringContaining('AND status = \'active\''),
         expect.any(Array)
       );
     });

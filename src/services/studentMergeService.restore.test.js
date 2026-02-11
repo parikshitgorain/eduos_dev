@@ -5,7 +5,6 @@
 
 const { pool } = require('../config/database');
 const studentMergeService = require('./studentMergeService');
-const mergeSnapshotService = require('./mergeSnapshotService');
 
 // Mock the database pool
 jest.mock('../config/database', () => ({

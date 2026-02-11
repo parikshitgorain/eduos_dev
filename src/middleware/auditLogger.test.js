@@ -97,7 +97,6 @@ describe('Audit Logger Middleware', () => {
       expect(mockNext).toHaveBeenCalled();
 
       // Simulate response end
-      const originalEnd = mockRes.end;
       mockRes.end();
 
       // Wait for async logging

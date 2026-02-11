@@ -1,5 +1,5 @@
 const notificationService = require('./notificationService');
-const { pool, query } = require('../config/database');
+const { query } = require('../config/database');
 
 jest.mock('../config/database');
 
@@ -475,7 +475,7 @@ describe('Notification Fallback Chain', () => {
         channel: 'push'
       });
 
-      const result = await notificationService.deliverNotification(notification);
+      await notificationService.deliverNotification(notification);
 
       // Critical alerts should use ['push', 'sms', 'email'] regardless of preferences
       expect(notificationService.deliverWithFallback).toHaveBeenCalledWith(

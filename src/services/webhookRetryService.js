@@ -13,7 +13,6 @@
  */
 
 const { getPool } = require('../config/database');
-const paymentService = require('./paymentService');
 
 class WebhookRetryService {
   constructor() {
@@ -180,20 +179,20 @@ class WebhookRetryService {
     const eventType = this.normalizeEventType(event.event_type, event.gateway);
 
     switch (eventType) {
-      case 'payment.succeeded':
-        await this.handlePaymentSucceeded(event, tenantId, pool);
-        break;
+    case 'payment.succeeded':
+      await this.handlePaymentSucceeded(event, tenantId, pool);
+      break;
 
-      case 'payment.failed':
-        await this.handlePaymentFailed(event, tenantId, pool);
-        break;
+    case 'payment.failed':
+      await this.handlePaymentFailed(event, tenantId, pool);
+      break;
 
-      case 'payment.pending':
-        await this.handlePaymentPending(event, tenantId, pool);
-        break;
+    case 'payment.pending':
+      await this.handlePaymentPending(event, tenantId, pool);
+      break;
 
-      default:
-        console.log('Unhandled webhook event type:', event.event_type);
+    default:
+      console.log('Unhandled webhook event type:', event.event_type);
     }
   }
 
@@ -382,7 +381,7 @@ class WebhookRetryService {
       failed: results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value.success)).length,
     };
 
-    console.log(`Webhook retry summary:`, summary);
+    console.log('Webhook retry summary:', summary);
 
     return summary;
   }

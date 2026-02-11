@@ -182,7 +182,7 @@ describe('Schema Integrity Check Job', () => {
       const mockTask = { stop: jest.fn() };
       let scheduledCallback;
       
-      cron.schedule.mockImplementation((expr, callback, options) => {
+      cron.schedule.mockImplementation((expr, callback, _options) => {
         scheduledCallback = callback;
         return mockTask;
       });
@@ -207,7 +207,7 @@ describe('Schema Integrity Check Job', () => {
       const mockTask = { stop: jest.fn() };
       let scheduledCallback;
       
-      cron.schedule.mockImplementation((expr, callback, options) => {
+      cron.schedule.mockImplementation((expr, callback, _options) => {
         scheduledCallback = callback;
         return mockTask;
       });

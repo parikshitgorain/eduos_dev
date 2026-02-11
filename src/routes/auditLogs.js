@@ -87,7 +87,7 @@ router.get('/', async (req, res) => {
 
     // Get total count for pagination
     const countResult = await client.query(
-      `SELECT COUNT(*) as total FROM audit_logs WHERE tenant_id = $1`,
+      'SELECT COUNT(*) as total FROM audit_logs WHERE tenant_id = $1',
       [tenant_id]
     );
     const total = parseInt(countResult.rows[0].total);

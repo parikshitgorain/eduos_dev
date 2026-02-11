@@ -123,7 +123,7 @@ async function processDeletion(jobId, tenantId) {
     
     // Get job details
     const jobResult = await client.query(
-      `SELECT * FROM data_deletion_queue WHERE job_id = $1 AND tenant_id = $2`,
+      'SELECT * FROM data_deletion_queue WHERE job_id = $1 AND tenant_id = $2',
       [jobId, tenantId]
     );
     
@@ -139,43 +139,46 @@ async function processDeletion(jobId, tenantId) {
     let deletedCount = 0;
     
     switch (job.purpose) {
-      case 'data_processing':
-        // Delete all user data
-        const dataResult = await client.query(
-          `DELETE FROM student_field_values 
+    case 'data_processing': {
+      // Delete all user data
+      const dataResult = await client.query(
+        `DELETE FROM student_field_values 
            WHERE student_id = $1 
            RETURNING *`,
-          [job.user_id]
-        );
-        deletedCount = dataResult.rowCount;
-        break;
+        [job.user_id]
+      );
+      deletedCount = dataResult.rowCount;
+      break;
+    }
         
-      case 'marketing':
-        // Delete marketing preferences
-        const marketingResult = await client.query(
-          `DELETE FROM marketing_preferences 
+    case 'marketing': {
+      // Delete marketing preferences
+      const marketingResult = await client.query(
+        `DELETE FROM marketing_preferences 
            WHERE user_id = $1 
            RETURNING *`,
-          [job.user_id]
-        );
-        deletedCount = marketingResult.rowCount;
-        break;
+        [job.user_id]
+      );
+      deletedCount = marketingResult.rowCount;
+      break;
+    }
         
-      case 'analytics':
-        // Anonymize analytics data
-        const analyticsResult = await client.query(
-          `UPDATE analytics_events 
+    case 'analytics': {
+      // Anonymize analytics data
+      const analyticsResult = await client.query(
+        `UPDATE analytics_events 
            SET user_id = NULL, anonymized = true
            WHERE user_id = $1 
            RETURNING *`,
-          [job.user_id]
-        );
-        deletedCount = analyticsResult.rowCount;
-        break;
+        [job.user_id]
+      );
+      deletedCount = analyticsResult.rowCount;
+      break;
+    }
         
-      default:
-        // Generic deletion - log only
-        deletedCount = 0;
+    default:
+      // Generic deletion - log only
+      deletedCount = 0;
     }
     
     // Update status to completed

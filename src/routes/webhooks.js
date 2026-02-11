@@ -173,20 +173,20 @@ async function processWebhookEvent(event, tenantId) {
   const eventType = normalizeEventType(event.event_type, event.gateway);
 
   switch (eventType) {
-    case 'payment.succeeded':
-      await handlePaymentSucceeded(event, tenantId, pool);
-      break;
+  case 'payment.succeeded':
+    await handlePaymentSucceeded(event, tenantId, pool);
+    break;
 
-    case 'payment.failed':
-      await handlePaymentFailed(event, tenantId, pool);
-      break;
+  case 'payment.failed':
+    await handlePaymentFailed(event, tenantId, pool);
+    break;
 
-    case 'payment.pending':
-      await handlePaymentPending(event, tenantId, pool);
-      break;
+  case 'payment.pending':
+    await handlePaymentPending(event, tenantId, pool);
+    break;
 
-    default:
-      console.log('Unhandled webhook event type:', event.event_type);
+  default:
+    console.log('Unhandled webhook event type:', event.event_type);
   }
 }
 

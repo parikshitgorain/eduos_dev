@@ -24,7 +24,7 @@ class CredentialVerificationService {
    * @param {string} tenantId - Tenant identifier
    * @returns {Promise<{publicKey: string, privateKey: string}>}
    */
-  async generateKeyPair(tenantId) {
+  async generateKeyPair(_tenantId) {
     return new Promise((resolve, reject) => {
       crypto.generateKeyPair('rsa', {
         modulusLength: 2048,

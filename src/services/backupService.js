@@ -14,7 +14,6 @@
 
 const { exec } = require('child_process');
 const { promisify } = require('util');
-const fs = require('fs').promises;
 const path = require('path');
 const crypto = require('crypto');
 const db = require('../config/database');
@@ -98,7 +97,7 @@ class BackupService {
    * @returns {Promise<Object>} Backup details
    */
   async backupPostgreSQL(backupId, tier) {
-    console.log(`[Backup] Starting PostgreSQL backup...`);
+    console.log('[Backup] Starting PostgreSQL backup...');
     
     const scriptPath = process.platform === 'win32' 
       ? path.join(__dirname, '../../scripts/backup-postgres.ps1')
@@ -122,9 +121,9 @@ class BackupService {
         DB_PASSWORD: process.env.DB_PASSWORD
       };
       
-      const { stdout, stderr } = await execAsync(command, { env });
+      const { stdout } = await execAsync(command, { env });
       
-      console.log(`[Backup] PostgreSQL backup completed`);
+      console.log('[Backup] PostgreSQL backup completed');
       
       return {
         component: 'postgresql',
@@ -133,7 +132,7 @@ class BackupService {
         output: stdout
       };
     } catch (error) {
-      console.error(`[Backup] PostgreSQL backup failed:`, error);
+      console.error('[Backup] PostgreSQL backup failed:', error);
       throw new Error(`PostgreSQL backup failed: ${error.message}`);
     }
   }
@@ -145,7 +144,7 @@ class BackupService {
    * @returns {Promise<Object>} Backup details
    */
   async backupRedis(backupId, tier) {
-    console.log(`[Backup] Starting Redis backup...`);
+    console.log('[Backup] Starting Redis backup...');
     
     const scriptPath = process.platform === 'win32'
       ? path.join(__dirname, '../../scripts/backup-redis.ps1')
@@ -166,9 +165,9 @@ class BackupService {
         REDIS_PORT: process.env.REDIS_PORT || '6379'
       };
       
-      const { stdout, stderr } = await execAsync(command, { env });
+      const { stdout } = await execAsync(command, { env });
       
-      console.log(`[Backup] Redis backup completed`);
+      console.log('[Backup] Redis backup completed');
       
       return {
         component: 'redis',
@@ -177,7 +176,7 @@ class BackupService {
         output: stdout
       };
     } catch (error) {
-      console.error(`[Backup] Redis backup failed:`, error);
+      console.error('[Backup] Redis backup failed:', error);
       throw new Error(`Redis backup failed: ${error.message}`);
     }
   }
@@ -188,8 +187,8 @@ class BackupService {
    * @param {string} tier - Tenant tier
    * @returns {Promise<Object>} Backup details
    */
-  async backupFileStorage(backupId, tier) {
-    console.log(`[Backup] Starting file storage backup...`);
+  async backupFileStorage(_backupId, _tier) {
+    console.log('[Backup] Starting file storage backup...');
     
     // TODO: Implement S3/MinIO backup when file storage is configured
     // For now, return a placeholder
@@ -234,7 +233,7 @@ class BackupService {
         results.push(await this.restoreRedis(backupId));
       }
       
-      console.log(`[Backup] Restore completed successfully`);
+      console.log('[Backup] Restore completed successfully');
       
       return {
         backup_id: backupId,
@@ -243,7 +242,7 @@ class BackupService {
         results
       };
     } catch (error) {
-      console.error(`[Backup] Restore failed:`, error);
+      console.error('[Backup] Restore failed:', error);
       throw error;
     }
   }
@@ -253,8 +252,8 @@ class BackupService {
    * @param {string} backupId - Backup identifier
    * @returns {Promise<Object>} Restore result
    */
-  async restorePostgreSQL(backupId) {
-    console.log(`[Backup] Restoring PostgreSQL...`);
+  async restorePostgreSQL(_backupId) {
+    console.log('[Backup] Restoring PostgreSQL...');
     
     // TODO: Implement PostgreSQL restore logic
     // This would involve:
@@ -276,8 +275,8 @@ class BackupService {
    * @param {string} backupId - Backup identifier
    * @returns {Promise<Object>} Restore result
    */
-  async restoreRedis(backupId) {
-    console.log(`[Backup] Restoring Redis...`);
+  async restoreRedis(_backupId) {
+    console.log('[Backup] Restoring Redis...');
     
     // TODO: Implement Redis restore logic
     
@@ -348,7 +347,7 @@ class BackupService {
       
       console.log(`[Backup] Marked ${result.rowCount} backups as expired`);
     } catch (error) {
-      console.error(`[Backup] Cleanup failed:`, error);
+      console.error('[Backup] Cleanup failed:', error);
     }
   }
 
@@ -371,7 +370,7 @@ class BackupService {
       
       return result.rows[0];
     } catch (error) {
-      console.error(`[Backup] Failed to get backup status:`, error);
+      console.error('[Backup] Failed to get backup status:', error);
       throw error;
     }
   }
@@ -401,12 +400,12 @@ class BackupService {
         query += ` AND status = $${params.length}`;
       }
       
-      query += ` ORDER BY created_at DESC LIMIT 100`;
+      query += ' ORDER BY created_at DESC LIMIT 100';
       
       const result = await db.query(query, params);
       return result.rows;
     } catch (error) {
-      console.error(`[Backup] Failed to list backups:`, error);
+      console.error('[Backup] Failed to list backups:', error);
       throw error;
     }
   }
@@ -426,7 +425,7 @@ class BackupService {
       );
     } catch (error) {
       // Table might not exist yet, log and continue
-      console.warn(`[Backup] Could not create backup record:`, error.message);
+      console.warn('[Backup] Could not create backup record:', error.message);
     }
   }
 
@@ -439,19 +438,19 @@ class BackupService {
         [status, JSON.stringify(metadata), backupId]
       );
     } catch (error) {
-      console.warn(`[Backup] Could not update backup record:`, error.message);
+      console.warn('[Backup] Could not update backup record:', error.message);
     }
   }
 
   async getBackupRecord(backupId) {
     try {
       const result = await db.query(
-        `SELECT * FROM backups WHERE backup_id = $1`,
+        'SELECT * FROM backups WHERE backup_id = $1',
         [backupId]
       );
       return result.rows[0];
     } catch (error) {
-      console.warn(`[Backup] Could not get backup record:`, error.message);
+      console.warn('[Backup] Could not get backup record:', error.message);
       return null;
     }
   }
@@ -469,18 +468,14 @@ class BackupService {
       );
       return result.rows[0];
     } catch (error) {
-      console.warn(`[Backup] Could not find closest backup:`, error.message);
+      console.warn('[Backup] Could not find closest backup:', error.message);
       return null;
     }
   }
 
-  async getLatestBackupSize(backupDir, pattern) {
-    try {
-      // This is a placeholder - actual implementation would scan the directory
-      return 0;
-    } catch (error) {
-      return 0;
-    }
+  async getLatestBackupSize(_backupDir, _pattern) {
+    // This is a placeholder - actual implementation would scan the directory
+    return 0;
   }
 }
 

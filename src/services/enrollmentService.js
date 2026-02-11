@@ -206,14 +206,14 @@ async function listEnrollments(tenantId, options = {}) {
     sql += ` AND e.start_date <= $${paramIndex++}`;
   }
   
-  sql += ` ORDER BY e.created_at DESC`;
+  sql += ' ORDER BY e.created_at DESC';
   sql += ` LIMIT $${paramIndex++} OFFSET $${paramIndex}`;
   params.push(limit, offset);
   
   const result = await query(sql, params);
   
   // Get total count
-  let countSql = `SELECT COUNT(*) FROM enrollments e WHERE e.tenant_id = $1`;
+  let countSql = 'SELECT COUNT(*) FROM enrollments e WHERE e.tenant_id = $1';
   const countParams = [tenantId];
   let countParamIndex = 2;
   

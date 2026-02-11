@@ -10,7 +10,7 @@ const pool = require('../config/database');
  * @param {string} tenantId - Tenant ID
  * @returns {Promise<Array>} List of unused fields
  */
-async function identifyUnusedFields(tenantId) {
+async function identifyUnusedFields(_tenantId) {
   const client = await pool.connect();
   try {
     // Query to find fields with all NULL values or empty strings

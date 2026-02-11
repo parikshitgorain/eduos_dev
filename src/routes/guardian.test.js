@@ -22,7 +22,6 @@ app.use((req, res, next) => {
 app.use('/api/guardians', guardianRouter);
 
 describe('Guardian Routes', () => {
-  const tenantId = 'test-tenant-id';
   const studentId = 'test-student-id';
   const guardianId = 'test-guardian-id';
 

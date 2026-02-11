@@ -41,7 +41,7 @@ describe('BackupService', () => {
         .mockResolvedValueOnce({ rows: [] }); // cleanupOldBackups
 
       // Mock exec for backup scripts
-      const execAsync = promisify(exec);
+      promisify(exec);
       exec.mockImplementation((cmd, opts, callback) => {
         callback(null, { stdout: 'Backup completed', stderr: '' });
       });
@@ -202,9 +202,9 @@ describe('BackupService', () => {
         db.query = jest.fn().mockResolvedValue({ rowCount: 0 });
         await backupService.cleanupOldBackups(tier);
         
-        // Verify the cutoff date is calculated correctly
-        const expectedRetention = backupService.retentionPolicies[tier];
+        // Verify the cutoff date is calculated correctly based on retention policy
         expect(db.query).toHaveBeenCalled();
+        expect(backupService.retentionPolicies[tier]).toBeDefined();
       }
     });
   });

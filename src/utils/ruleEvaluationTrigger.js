@@ -21,7 +21,7 @@ async function triggerAttendanceRuleEvaluation(studentId, tenantId, db, redis) {
     const attendanceData = await db('attendance')
       .where({ student_id: studentId, tenant_id: tenantId })
       .select(db.raw('COUNT(*) as total_sessions'))
-      .select(db.raw("COUNT(CASE WHEN status = 'present' THEN 1 END) as present_count"))
+      .select(db.raw('COUNT(CASE WHEN status = \'present\' THEN 1 END) as present_count'))
       .first();
 
     const totalSessions = parseInt(attendanceData.total_sessions) || 0;

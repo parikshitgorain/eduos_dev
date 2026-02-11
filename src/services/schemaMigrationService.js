@@ -292,36 +292,37 @@ function validateRecordAgainstSchema(recordData, schema) {
  */
 function validateFieldType(value, fieldType, fieldName) {
   switch (fieldType) {
-    case 'number':
-      if (isNaN(value)) {
-        return {
-          field_name: fieldName,
-          error_type: 'type_mismatch',
-          message: `Field '${fieldName}' must be a number`
-        };
-      }
-      break;
+  case 'number':
+    if (isNaN(value)) {
+      return {
+        field_name: fieldName,
+        error_type: 'type_mismatch',
+        message: `Field '${fieldName}' must be a number`
+      };
+    }
+    break;
     
-    case 'date':
-      if (isNaN(Date.parse(value))) {
-        return {
-          field_name: fieldName,
-          error_type: 'type_mismatch',
-          message: `Field '${fieldName}' must be a valid date`
-        };
-      }
-      break;
+  case 'date':
+    if (isNaN(Date.parse(value))) {
+      return {
+        field_name: fieldName,
+        error_type: 'type_mismatch',
+        message: `Field '${fieldName}' must be a valid date`
+      };
+    }
+    break;
     
-    case 'email':
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(value)) {
-        return {
-          field_name: fieldName,
-          error_type: 'type_mismatch',
-          message: `Field '${fieldName}' must be a valid email`
-        };
-      }
-      break;
+  case 'email': {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(value)) {
+      return {
+        field_name: fieldName,
+        error_type: 'type_mismatch',
+        message: `Field '${fieldName}' must be a valid email`
+      };
+    }
+    break;
+  }
   }
   
   return null;
@@ -332,56 +333,57 @@ function validateFieldType(value, fieldType, fieldName) {
  */
 function validateRule(value, ruleType, ruleValue, fieldName) {
   switch (ruleType) {
-    case 'min':
-      if (parseFloat(value) < parseFloat(ruleValue)) {
-        return {
-          field_name: fieldName,
-          error_type: 'min_value',
-          message: `Field '${fieldName}' must be at least ${ruleValue}`
-        };
-      }
-      break;
+  case 'min':
+    if (parseFloat(value) < parseFloat(ruleValue)) {
+      return {
+        field_name: fieldName,
+        error_type: 'min_value',
+        message: `Field '${fieldName}' must be at least ${ruleValue}`
+      };
+    }
+    break;
     
-    case 'max':
-      if (parseFloat(value) > parseFloat(ruleValue)) {
-        return {
-          field_name: fieldName,
-          error_type: 'max_value',
-          message: `Field '${fieldName}' must be at most ${ruleValue}`
-        };
-      }
-      break;
+  case 'max':
+    if (parseFloat(value) > parseFloat(ruleValue)) {
+      return {
+        field_name: fieldName,
+        error_type: 'max_value',
+        message: `Field '${fieldName}' must be at most ${ruleValue}`
+      };
+    }
+    break;
     
-    case 'min_length':
-      if (value.length < parseInt(ruleValue)) {
-        return {
-          field_name: fieldName,
-          error_type: 'min_length',
-          message: `Field '${fieldName}' must be at least ${ruleValue} characters`
-        };
-      }
-      break;
+  case 'min_length':
+    if (value.length < parseInt(ruleValue)) {
+      return {
+        field_name: fieldName,
+        error_type: 'min_length',
+        message: `Field '${fieldName}' must be at least ${ruleValue} characters`
+      };
+    }
+    break;
     
-    case 'max_length':
-      if (value.length > parseInt(ruleValue)) {
-        return {
-          field_name: fieldName,
-          error_type: 'max_length',
-          message: `Field '${fieldName}' must be at most ${ruleValue} characters`
-        };
-      }
-      break;
+  case 'max_length':
+    if (value.length > parseInt(ruleValue)) {
+      return {
+        field_name: fieldName,
+        error_type: 'max_length',
+        message: `Field '${fieldName}' must be at most ${ruleValue} characters`
+      };
+    }
+    break;
     
-    case 'regex':
-      const regex = new RegExp(ruleValue);
-      if (!regex.test(value)) {
-        return {
-          field_name: fieldName,
-          error_type: 'regex',
-          message: `Field '${fieldName}' does not match required pattern`
-        };
-      }
-      break;
+  case 'regex': {
+    const regex = new RegExp(ruleValue);
+    if (!regex.test(value)) {
+      return {
+        field_name: fieldName,
+        error_type: 'regex',
+        message: `Field '${fieldName}' does not match required pattern`
+      };
+    }
+    break;
+  }
   }
   
   return null;
@@ -674,19 +676,19 @@ async function getMigrationHistory(tenantId, options = {}) {
     sql += ` AND ml.migration_status = $${paramIndex++}`;
   }
   
-  sql += ` ORDER BY ml.started_at DESC`;
+  sql += ' ORDER BY ml.started_at DESC';
   sql += ` LIMIT $${paramIndex++} OFFSET $${paramIndex}`;
   params.push(limit, offset);
   
   const result = await query(sql, params);
   
   // Get total count
-  let countSql = `SELECT COUNT(*) FROM schema_migrations_log WHERE tenant_id = $1`;
+  let countSql = 'SELECT COUNT(*) FROM schema_migrations_log WHERE tenant_id = $1';
   const countParams = [tenantId];
   
   if (status) {
     countParams.push(status);
-    countSql += ` AND migration_status = $2`;
+    countSql += ' AND migration_status = $2';
   }
   
   const countResult = await query(countSql, countParams);

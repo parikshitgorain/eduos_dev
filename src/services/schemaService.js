@@ -102,13 +102,13 @@ function incrementSemVer(currentVersion, changeType = 'patch') {
   const { major, minor, patch } = parseSemVer(currentVersion);
   
   switch (changeType) {
-    case 'major':
-      return `v${major + 1}.0.0`;
-    case 'minor':
-      return `v${major}.${minor + 1}.0`;
-    case 'patch':
-    default:
-      return `v${major}.${minor}.${patch + 1}`;
+  case 'major':
+    return `v${major + 1}.0.0`;
+  case 'minor':
+    return `v${major}.${minor + 1}.0`;
+  case 'patch':
+  default:
+    return `v${major}.${minor}.${patch + 1}`;
   }
 }
 
@@ -144,8 +144,9 @@ function validateFieldDefinition(field) {
 
 /**
  * Validate validation rule
+ * TODO: Implement validation rule checking in schema creation
  */
-function validateValidationRule(rule) {
+/* function validateValidationRule(rule) {
   if (!rule.rule_type) {
     throw new Error('Validation failed: rule_type is required');
   }
@@ -159,7 +160,7 @@ function validateValidationRule(rule) {
   }
   
   return true;
-}
+} */
 
 /**
  * Create a new schema snapshot
@@ -424,14 +425,14 @@ async function listSchemaSnapshots(tenantId, options = {}) {
     sql += ` AND status = $${paramIndex++}`;
   }
   
-  sql += ` ORDER BY created_at DESC`;
+  sql += ' ORDER BY created_at DESC';
   sql += ` LIMIT $${paramIndex++} OFFSET $${paramIndex}`;
   params.push(limit, offset);
   
   const result = await query(sql, params);
   
   // Get total count
-  let countSql = `SELECT COUNT(*) FROM schema_snapshots WHERE tenant_id = $1`;
+  let countSql = 'SELECT COUNT(*) FROM schema_snapshots WHERE tenant_id = $1';
   const countParams = [tenantId];
   let countParamIndex = 2;
   
@@ -720,7 +721,7 @@ async function importSchema(tenantId, importData, importedBy, options = {}) {
         formType: importData.form_type,
         fields: importData.fields,
         createdBy: importedBy,
-        changeSummary: `Imported from external source`,
+        changeSummary: 'Imported from external source',
         parentSnapshotId,
         changeType: 'minor',
         status: 'active'
@@ -956,7 +957,7 @@ async function transformRecordToNewSchema(recordId, targetSnapshotId, tenantId, 
     // Verify target schema integrity
     const computedHash = computeSchemaHash(targetSnapshot.schema_definition);
     if (computedHash !== targetSnapshot.schema_hash) {
-      throw new Error(`Target schema integrity check failed. Possible tampering detected.`);
+      throw new Error('Target schema integrity check failed. Possible tampering detected.');
     }
     
     // Transform the data based on field mappings

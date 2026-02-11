@@ -178,8 +178,8 @@ router.post('/:mergeId/restore', async (req, res) => {
   } catch (error) {
     console.error('Restore merge error:', error);
     const statusCode = error.message.includes('not found') ? 404 :
-                       error.message.includes('expired') ? 403 :
-                       error.message.includes('already been reversed') ? 409 : 500;
+      error.message.includes('expired') ? 403 :
+        error.message.includes('already been reversed') ? 409 : 500;
     res.status(statusCode).json({
       error: 'Failed to restore merge',
       message: error.message
