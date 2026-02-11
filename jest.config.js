@@ -32,4 +32,8 @@ module.exports = {
   testTimeout: 10000,
   // Setup file to suppress console output during tests
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  // Force exit after tests complete
+  forceExit: true,
+  // Detect open handles
+  detectOpenHandles: false,
 };

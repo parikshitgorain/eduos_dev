@@ -113,6 +113,7 @@ jobs:
         continue-on-error: true
       
       - name: Run unit tests
+        timeout-minutes: 10
         env:
           NODE_ENV: test
           DB_HOST: localhost
@@ -124,7 +125,7 @@ jobs:
           REDIS_PORT: 6379
           JWT_SECRET: test-secret-key-for-ci
           MASTER_ENCRYPTION_KEY: test-encryption-key-32-chars-long
-        run: npm run test -- --coverage --coverageReporters=json-summary --coverageReporters=lcov
+        run: npm run test -- --coverage --coverageReporters=json-summary --coverageReporters=lcov --forceExit
         continue-on-error: true
       
       - name: Upload test results
