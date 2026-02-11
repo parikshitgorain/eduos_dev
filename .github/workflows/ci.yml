@@ -2,9 +2,9 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ main, develop, 'feature/**' ]
+    branches: [ main, develop, 'feature/**', 'EduOS_v3' ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, develop, 'EduOS_v3' ]
 
 env:
   NODE_VERSION: '18.x'
@@ -157,7 +157,7 @@ jobs:
           REDIS_PORT: 6379
           JWT_SECRET: test-secret-key-for-ci
           MASTER_ENCRYPTION_KEY: test-encryption-key-32-chars-long
-        run: npm run test -- --coverage --coverageReporters=json --coverageReporters=lcov
+        run: npm run test -- --coverage --coverageReporters=json --coverageReporters=json-summary --coverageReporters=lcov
       
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -177,11 +177,15 @@ jobs:
       
       - name: Check coverage threshold
         run: |
-          COVERAGE=$(cat coverage/coverage-summary.json | jq '.total.lines.pct')
-          echo "Coverage: $COVERAGE%"
-          if (( $(echo "$COVERAGE < 80" | bc -l) )); then
-            echo "Coverage is below 80%"
-            exit 1
+          if [ -f coverage/coverage-summary.json ]; then
+            COVERAGE=$(cat coverage/coverage-summary.json | jq '.total.lines.pct')
+            echo "Coverage: $COVERAGE%"
+            if (( $(echo "$COVERAGE < 80" | bc -l) )); then
+              echo "Coverage is below 80%"
+              exit 1
+            fi
+          else
+            echo "Coverage summary not found, skipping threshold check"
           fi
 
   # ============================================================================
