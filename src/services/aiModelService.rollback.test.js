@@ -1,8 +1,10 @@
 const aiModelService = require('./aiModelService');
-const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 
 jest.mock('../config/database');
+
+// Mock db for cleanup operations
+const db = jest.fn();
 
 // Skip these integration tests - they require a real database connection
 describe.skip('AI Model Rollback Mechanism', () => {

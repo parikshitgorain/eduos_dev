@@ -19,8 +19,6 @@ jest.mock('../config/database', () => ({
 
 jest.mock('jsonwebtoken');
 
-const { getClient } = require('../config/database');
-
 describe('Tenant Context Middleware (Unit Tests)', () => {
   let req, res, next;
 
