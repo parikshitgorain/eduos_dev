@@ -4,10 +4,15 @@
  */
 
 const aiModelService = require('./aiModelService');
-const pool = require('../config/database');
+const db = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 
-jest.mock('../config/database');
+// Mock the database module
+jest.mock('../config/database', () => {
+  const mockDb = jest.fn();
+  mockDb.transaction = jest.fn();
+  return mockDb;
+});
 
 describe('AI Model Validation Pipeline (Unit Tests)', () => {
   let tenantId;
@@ -27,19 +32,23 @@ describe('AI Model Validation Pipeline (Unit Tests)', () => {
   describe('validateModel', () => {
     it('should validate model with all required metrics', async () => {
       const validationId = uuidv4();
-      
-      // Mock model lookup
-      pool.query
-        .mockResolvedValueOnce({ 
-          rows: [{ 
-            model_id: modelId, 
-            status: 'staging',
-            tenant_id: tenantId 
-          }] 
-        })
-        // Mock validation insert
-        .mockResolvedValueOnce({ 
-          rows: [{ 
+      const mockWhere = jest.fn().mockReturnThis();
+      const mockFirst = jest.fn().mockResolvedValueOnce({
+        model_id: modelId,
+        status: 'staging',
+        tenant_id: tenantId
+      });
+
+      db.mockReturnValue({
+        where: mockWhere,
+        first: mockFirst
+      });
+
+      // Mock transaction
+      db.transaction.mockImplementation(async (callback) => {
+        const trx = jest.fn();
+        trx.mockReturnValue({
+          insert: jest.fn().mockResolvedValue([{
             validation_id: validationId,
             model_id: modelId,
             meets_thresholds: true,
@@ -52,10 +61,10 @@ describe('AI Model Validation Pipeline (Unit Tests)', () => {
             holdout_dataset_id: 'dataset-2026-01',
             validated_at: new Date(),
             validated_by: userId
-          }] 
-        })
-        // Mock changelog insert
-        .mockResolvedValueOnce({ rows: [] });
+          }])
+        });
+        return callback(trx);
+      });
 
       const validationData = {
         holdoutDatasetId: 'dataset-2026-01',
@@ -83,22 +92,26 @@ describe('AI Model Validation Pipeline (Unit Tests)', () => {
       expect(result).toHaveProperty('validationId');
       expect(result.modelId).toBe(modelId);
       expect(result.meetsThresholds).toBe(true);
-      expect(pool.query).toHaveBeenCalledTimes(3);
     });
 
     it('should detect when metrics do not meet thresholds', async () => {
       const validationId = uuidv4();
-      
-      pool.query
-        .mockResolvedValueOnce({ 
-          rows: [{ 
-            model_id: modelId, 
-            status: 'staging',
-            tenant_id: tenantId 
-          }] 
-        })
-        .mockResolvedValueOnce({ 
-          rows: [{ 
+      const mockWhere = jest.fn().mockReturnThis();
+      const mockFirst = jest.fn().mockResolvedValueOnce({
+        model_id: modelId,
+        status: 'staging',
+        tenant_id: tenantId
+      });
+
+      db.mockReturnValue({
+        where: mockWhere,
+        first: mockFirst
+      });
+
+      db.transaction.mockImplementation(async (callback) => {
+        const trx = jest.fn();
+        trx.mockReturnValue({
+          insert: jest.fn().mockResolvedValue([{
             validation_id: validationId,
             model_id: modelId,
             meets_thresholds: false,
@@ -108,9 +121,10 @@ describe('AI Model Validation Pipeline (Unit Tests)', () => {
               recall: 0.65,
               f1_score: 0.66
             }
-          }] 
-        })
-        .mockResolvedValueOnce({ rows: [] });
+          }])
+        });
+        return callback(trx);
+      });
 
       const validationData = {
         holdoutDatasetId: 'dataset-2026-01',
@@ -139,7 +153,13 @@ describe('AI Model Validation Pipeline (Unit Tests)', () => {
     });
 
     it('should throw error if model not found', async () => {
-      pool.query.mockResolvedValueOnce({ rows: [] });
+      const mockWhere = jest.fn().mockReturnThis();
+      const mockFirst = jest.fn().mockResolvedValueOnce(null);
+
+      db.mockReturnValue({
+        where: mockWhere,
+        first: mockFirst
+      });
 
       await expect(
         aiModelService.validateModel(tenantId, 'invalid-id', {}, userId)

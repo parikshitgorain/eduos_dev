@@ -4,10 +4,15 @@
  */
 
 const aiModelService = require('./aiModelService');
-const pool = require('../config/database');
+const db = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 
-jest.mock('../config/database');
+// Mock the database module
+jest.mock('../config/database', () => {
+  const mockDb = jest.fn();
+  mockDb.transaction = jest.fn();
+  return mockDb;
+});
 
 describe('AI Model Rollback Mechanism (Unit Tests)', () => {
   let tenantId;
@@ -28,32 +33,52 @@ describe('AI Model Rollback Mechanism (Unit Tests)', () => {
 
   describe('rollbackModel', () => {
     it('should rollback production model to previous version', async () => {
+      // Mock Knex query builder chain
+      const mockWhere = jest.fn().mockReturnThis();
+      const mockWhereNotNull = jest.fn().mockReturnThis();
+      const mockFirst = jest.fn();
+      const mockOrderBy = jest.fn().mockReturnThis();
+      
+      db.mockImplementation((table) => {
+        if (table === 'ai_model_registry') {
+          return {
+            where: mockWhere,
+            whereNotNull: mockWhereNotNull,
+            first: mockFirst,
+            orderBy: mockOrderBy
+          };
+        }
+        return { where: mockWhere };
+      });
+
       // Mock current model lookup
-      pool.query
+      mockFirst
         .mockResolvedValueOnce({
-          rows: [{
-            model_id: currentModelId,
-            model_name: 'test-risk-model',
-            version: 'v2.0',
-            status: 'production',
-            tenant_id: tenantId
-          }]
+          model_id: currentModelId,
+          model_name: 'test-risk-model',
+          version: 'v2.0',
+          status: 'production',
+          tenant_id: tenantId
         })
         // Mock previous model lookup
         .mockResolvedValueOnce({
-          rows: [{
-            model_id: previousModelId,
-            model_name: 'test-risk-model',
-            version: 'v1.0',
-            status: 'deprecated',
-            tenant_id: tenantId
-          }]
-        })
-        // Mock transaction for status updates
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
-        // Mock changelog insert
-        .mockResolvedValueOnce({ rows: [] });
+          model_id: previousModelId,
+          model_name: 'test-risk-model',
+          version: 'v1.0',
+          status: 'deprecated',
+          tenant_id: tenantId
+        });
+
+      // Mock transaction
+      db.transaction.mockImplementation(async (callback) => {
+        const trx = jest.fn();
+        trx.mockReturnValue({
+          where: jest.fn().mockReturnThis(),
+          update: jest.fn().mockResolvedValue(1),
+          insert: jest.fn().mockResolvedValue([{}])
+        });
+        return callback(trx);
+      });
 
       const result = await aiModelService.rollbackModel(
         tenantId,
@@ -72,12 +97,16 @@ describe('AI Model Rollback Mechanism (Unit Tests)', () => {
     });
 
     it('should throw error if model is not in production', async () => {
-      pool.query.mockResolvedValueOnce({
-        rows: [{
-          model_id: currentModelId,
-          status: 'staging',
-          tenant_id: tenantId
-        }]
+      const mockWhere = jest.fn().mockReturnThis();
+      const mockFirst = jest.fn().mockResolvedValueOnce({
+        model_id: currentModelId,
+        status: 'staging',
+        tenant_id: tenantId
+      });
+
+      db.mockReturnValue({
+        where: mockWhere,
+        first: mockFirst
       });
 
       await expect(
@@ -86,17 +115,27 @@ describe('AI Model Rollback Mechanism (Unit Tests)', () => {
     });
 
     it('should throw error if no previous version exists', async () => {
-      pool.query
+      const mockWhere = jest.fn().mockReturnThis();
+      const mockWhereNotNull = jest.fn().mockReturnThis();
+      const mockFirst = jest.fn();
+      const mockOrderBy = jest.fn().mockReturnThis();
+
+      db.mockReturnValue({
+        where: mockWhere,
+        whereNotNull: mockWhereNotNull,
+        first: mockFirst,
+        orderBy: mockOrderBy
+      });
+
+      mockFirst
         .mockResolvedValueOnce({
-          rows: [{
-            model_id: currentModelId,
-            model_name: 'test-risk-model',
-            version: 'v2.0',
-            status: 'production',
-            tenant_id: tenantId
-          }]
+          model_id: currentModelId,
+          model_name: 'test-risk-model',
+          version: 'v2.0',
+          status: 'production',
+          tenant_id: tenantId
         })
-        .mockResolvedValueOnce({ rows: [] });
+        .mockResolvedValueOnce(null);
 
       await expect(
         aiModelService.rollbackModel(tenantId, currentModelId, userId, 'Test', false)
@@ -106,39 +145,47 @@ describe('AI Model Rollback Mechanism (Unit Tests)', () => {
 
   describe('monitorModelPerformance', () => {
     it('should detect no degradation when metrics meet thresholds', async () => {
-      const monitoringId = uuidv4();
+      // Create separate chainable mocks for each table
+      const registryChain = {
+        where: jest.fn().mockReturnThis(),
+        first: jest.fn().mockResolvedValue({
+          model_id: currentModelId,
+          status: 'production',
+          tenant_id: tenantId
+        })
+      };
       
-      // Mock model lookup
-      pool.query
-        .mockResolvedValueOnce({
-          rows: [{
-            model_id: currentModelId,
-            status: 'production',
-            tenant_id: tenantId
-          }]
+      const validationChain = {
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        first: jest.fn().mockResolvedValue({
+          validation_id: uuidv4(),
+          approval_status: 'approved',
+          thresholds: JSON.stringify({
+            accuracy: 0.80,
+            precision: 0.75,
+            recall: 0.75,
+            f1_score: 0.75
+          })
         })
-        // Mock validation lookup
-        .mockResolvedValueOnce({
-          rows: [{
-            validation_id: uuidv4(),
-            approval_status: 'approved',
-            thresholds: {
-              accuracy: 0.80,
-              precision: 0.75,
-              recall: 0.75,
-              f1_score: 0.75
-            }
-          }]
-        })
-        // Mock monitoring insert
-        .mockResolvedValueOnce({
-          rows: [{
-            monitoring_id: monitoringId,
-            model_id: currentModelId,
-            degradation_detected: false,
-            rollback_triggered: false
-          }]
-        });
+      };
+      
+      const monitoringChain = {
+        insert: jest.fn().mockResolvedValue([{}])
+      };
+      
+      db.mockImplementation((table) => {
+        if (table === 'ai_model_registry') {
+          return registryChain;
+        }
+        if (table === 'ai_model_validations') {
+          return validationChain;
+        }
+        if (table === 'ai_model_performance_monitoring') {
+          return monitoringChain;
+        }
+        return { where: jest.fn().mockReturnThis() };
+      });
 
       const currentMetrics = {
         accuracy: 0.89,
@@ -156,16 +203,21 @@ describe('AI Model Rollback Mechanism (Unit Tests)', () => {
 
       expect(result.degradationDetected).toBe(false);
       expect(result.rollbackTriggered).toBe(false);
-      expect(result.monitoringId).toBe(monitoringId);
+      expect(result.monitoringId).toBeDefined();
+      expect(typeof result.monitoringId).toBe('string');
     });
 
     it('should throw error if model is not in production', async () => {
-      pool.query.mockResolvedValueOnce({
-        rows: [{
-          model_id: currentModelId,
-          status: 'staging',
-          tenant_id: tenantId
-        }]
+      const mockWhere = jest.fn().mockReturnThis();
+      const mockFirst = jest.fn().mockResolvedValueOnce({
+        model_id: currentModelId,
+        status: 'staging',
+        tenant_id: tenantId
+      });
+
+      db.mockReturnValue({
+        where: mockWhere,
+        first: mockFirst
       });
 
       await expect(
