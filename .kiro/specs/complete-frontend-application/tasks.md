@@ -119,7 +119,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Minimum 44x44px touch target on mobile
   - _Requirements: 11.3, 18.1_
 
-- [ ]* 1.4.2 Write accessibility tests for Button
+- [ ] 1.4.2 Write accessibility tests for Button
   - Test keyboard navigation (Enter, Space)
   - Test ARIA attributes
   - Test color contrast ratios
@@ -135,7 +135,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - ARIA labels and descriptions
   - _Requirements: 11.1, 11.2_
 
-- [ ]* 1.4.4 Write accessibility tests for Input
+- [ ] 1.4.4 Write accessibility tests for Input
   - Test ARIA attributes
   - Test keyboard navigation
   - Test error state announcements
@@ -188,7 +188,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Support for hint text
   - _Requirements: 11.1, 17.1, 17.2_
 
-- [ ]* 1.5.2 Write property tests for FormField
+- [ ] 1.5.2 Write property tests for FormField
   - **Property 6: Field-specific error messages** - For any validation error, display field-specific message
   - **Validates: Requirements 17.1, 17.2**
 
@@ -225,7 +225,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - ARIA table roles
   - _Requirements: 2.1, 11.1, 18.1_
 
-- [ ]* 1.6.2 Write accessibility tests for Table
+- [ ] 1.6.2 Write accessibility tests for Table
   - Test ARIA table roles
   - Test keyboard navigation
   - Test screen reader announcements
@@ -238,7 +238,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - ARIA dialog pattern
   - _Requirements: 11.1, 11.2_
 
-- [ ]* 1.6.4 Write accessibility tests for Modal
+- [ ] 1.6.4 Write accessibility tests for Modal
   - Test focus trap
   - Test keyboard navigation (Escape, Tab)
   - Test ARIA attributes
@@ -304,7 +304,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - File size and type validators
   - _Requirements: 2.3_
 
-- [ ]* 1.7.10 Write property tests for validators
+- [ ] 1.7.10 Write property tests for validators
   - Test Indian phone number validation
   - Test PIN code validation
   - Test age range validation
@@ -343,7 +343,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Keyboard navigation
   - _Requirements: 1.5, 11.2, 18.2_
 
-- [ ]* 1.8.2 Write property tests for Sidebar
+- [ ] 1.8.2 Write property tests for Sidebar
   - **Property 21: Sidebar collapse behavior** - For viewport <768px, sidebar should be collapsed
   - **Validates: Requirements 1.5, 18.2**
 
@@ -360,7 +360,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Skip navigation link
   - _Requirements: 1.2, 11.1, 18.1_
 
-- [ ]* 1.8.5 Write property tests for DashboardLayout
+- [ ] 1.8.5 Write property tests for DashboardLayout
   - **Property 20: Responsive layout adaptation** - For any viewport 320px-2560px, no horizontal scrolling
   - **Validates: Requirements 18.1**
 
@@ -385,7 +385,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Recent activity feed
   - _Requirements: 1.1, 1.6, 1.7_
 
-- [ ]* 1.8.9 Write property tests for DashboardPage
+- [ ] 1.8.9 Write property tests for DashboardPage
   - **Property 1: Role-based dashboard rendering** - For any valid user role, render appropriate dashboard
   - **Validates: Requirements 1.1**
 
@@ -402,7 +402,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Define `CachedData` table
   - _Requirements: 3.1, 12.1_
 
-- [ ]* 1.9.2 Write unit tests for IndexedDB schema
+- [ ] 1.9.2 Write unit tests for IndexedDB schema
   - Test table creation
   - Test CRUD operations
   - _Requirements: 3.1_
@@ -414,7 +414,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - `resolveConflicts()` - Server-wins conflict resolution
   - _Requirements: 3.2, 3.3, 12.1_
 
-- [ ]* 1.9.4 Write property tests for syncEngine
+- [ ] 1.9.4 Write property tests for syncEngine
   - **Property 8: Offline attendance storage** - For any attendance marked offline, store in IndexedDB with synced=false
   - **Property 9: Conflict resolution by timestamp** - For any conflicting records, prefer most recent timestamp
   - **Property 10: Sync queue processing** - For any unsynced records, send in chronological order
@@ -426,7 +426,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Expose `isOffline`, `pendingSyncCount`, `manualSync()`
   - _Requirements: 3.4, 12.1_
 
-- [ ]* 1.9.6 Write unit tests for useOffline hook
+- [ ] 1.9.6 Write unit tests for useOffline hook
   - Test online/offline detection
   - Test sync trigger on reconnection
   - _Requirements: 3.4_
@@ -447,7 +447,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Add 404 NotFoundPage
   - _Requirements: 13.1, 13.2, 13.3_
 
-- [ ]* 1.10.3 Write property tests for routing
+- [ ] 1.10.3 Write property tests for routing
   - **Property 2: Protected route redirection** - For any unauthenticated user, redirect to login with destination preserved
   - **Validates: Requirements 13.2, 13.3**
 
@@ -509,7 +509,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Validate address fields
   - _Requirements: 2.3_
 
-- [ ]* 2.1.3 Write property tests for studentSchema
+- [ ] 2.1.3 Write property tests for studentSchema
   - **Property 4: Schema validation before submission** - For any form submission, validate against Zod schema
   - **Property 7: Input sanitization** - For any user input with malicious content, sanitize before storing
   - **Validates: Requirements 2.3, 19.3**
@@ -525,7 +525,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - `uploadPhoto(id, file)` - Upload student photo
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 2.7_
 
-- [ ]* 2.1.5 Write unit tests for studentService
+- [ ] 2.1.5 Write unit tests for studentService
   - Test all CRUD operations with MSW mocks
   - Test error handling
   - _Requirements: 2.1, 2.2, 2.4, 2.5_
@@ -541,7 +541,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - `useDeleteStudent()` - Mutation hook for deleting student
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 12.2, 12.3_
 
-- [ ]* 2.2.2 Write property tests for student hooks
+- [ ] 2.2.2 Write property tests for student hooks
   - **Property 11: Optimistic UI updates** - For any mutation, update UI immediately before API response
   - **Property 12: Rollback on failure** - For any failed optimistic update, rollback to previous state
   - **Property 13: Cache invalidation on mutation** - For any student mutation, invalidate related queries
@@ -564,7 +564,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - View and Edit buttons
   - _Requirements: 2.1_
 
-- [ ]* 2.3.2 Write unit tests for StudentCard
+- [ ] 2.3.2 Write unit tests for StudentCard
   - Test rendering of student information
   - Test button click handlers
   - Test status badge variants
@@ -577,7 +577,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Responsive (horizontal scroll on mobile)
   - _Requirements: 2.1, 18.1_
 
-- [ ]* 2.3.4 Write accessibility tests for StudentTable
+- [ ] 2.3.4 Write accessibility tests for StudentTable
   - Test ARIA table roles
   - Test keyboard navigation
   - _Requirements: 11.1, 11.2_
@@ -597,7 +597,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Photo upload with preview
   - _Requirements: 2.2, 2.3, 2.4, 17.1, 17.2_
 
-- [ ]* 2.3.7 Write property tests for StudentForm
+- [ ] 2.3.7 Write property tests for StudentForm
   - **Property 5: Grade bounds validation** - For any grade entry, reject values outside bounds (Note: This is for grades, but similar validation applies to student age)
   - **Property 6: Field-specific error messages** - For any validation error, display field-specific message
   - **Validates: Requirements 2.3, 17.1, 17.2**
@@ -774,7 +774,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - `getConflicts()` - Fetch sync conflicts
   - _Requirements: 3.1, 3.2, 3.3_
 
-- [ ]* 3.1.3 Write unit tests for attendanceService
+- [ ] 3.1.3 Write unit tests for attendanceService
   - Test all API methods with MSW mocks
   - Test error handling
   - _Requirements: 3.1, 3.2_
@@ -793,7 +793,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Queue for sync when offline
   - _Requirements: 3.1, 12.1_
 
-- [ ]* 3.2.3 Write property tests for offline attendance
+- [ ] 3.2.3 Write property tests for offline attendance
   - **Property 8: Offline attendance storage** - For any attendance marked offline, store in IndexedDB
   - **Validates: Requirements 3.1, 12.1**
 
@@ -803,7 +803,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - `useResolveConflict()` - Mutation hook for resolving conflicts
   - _Requirements: 3.2, 3.3_
 
-- [ ]* 3.2.4 Write property tests for attendance sync
+- [ ] 3.2.4 Write property tests for attendance sync
   - **Property 9: Conflict resolution by timestamp** - For any conflicts, prefer most recent
   - **Property 10: Sync queue processing** - For any unsynced records, send in chronological order
   - **Validates: Requirements 3.2, 3.3**
@@ -818,7 +818,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Works offline (stores in IndexedDB)
   - _Requirements: 3.1, 12.1_
 
-- [ ]* 3.3.2 Write unit tests for AttendanceGrid
+- [ ] 3.3.2 Write unit tests for AttendanceGrid
   - Test cell click handlers
   - Test status toggling
   - Test offline storage
@@ -875,7 +875,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - `getQueueStatus()` - Get queue statistics
   - _Requirements: 12.1_
 
-- [ ]* 3.5.2 Write unit tests for queueManager
+- [ ] 3.5.2 Write unit tests for queueManager
   - Test queue operations
   - Test retry logic
   - Test queue persistence
@@ -939,7 +939,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - `appealGrade(gradeId, reason)` - Submit grade appeal
   - _Requirements: 4.1, 4.2, 4.3, 4.4_
 
-- [ ]* 4.1.3 Write unit tests for gradeService
+- [ ] 4.1.3 Write unit tests for gradeService
   - Test all API methods
   - Test error handling
   - _Requirements: 4.1, 4.2, 4.3, 4.4_
@@ -964,7 +964,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Keyboard navigation (Tab, Enter, Arrow keys)
   - _Requirements: 4.1, 11.2_
 
-- [ ]* 4.2.3 Write property tests for GradeSpreadsheet
+- [ ] 4.2.3 Write property tests for GradeSpreadsheet
   - **Property 5: Grade bounds validation** - For any grade entry, reject values outside min/max bounds
   - **Validates: Requirements 4.1**
 
@@ -1021,7 +1021,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - `optimizeSchedule(constraints)` - AI-powered schedule optimization
   - _Requirements: 5.1, 5.2, 5.3_
 
-- [ ]* 4.4.3 Write unit tests for scheduleService
+- [ ] 4.4.3 Write unit tests for scheduleService
   - Test all API methods
   - Test conflict detection
   - _Requirements: 5.1, 5.2_
@@ -1044,7 +1044,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Real-time conflict detection
   - _Requirements: 5.1, 5.2_
 
-- [ ]* 4.5.3 Write property tests for ScheduleBuilder
+- [ ] 4.5.3 Write property tests for ScheduleBuilder
   - **Property 27: Schedule conflict detection** - For any overlapping slots, detect and report conflict
   - **Validates: Requirements 5.2**
 
@@ -1322,7 +1322,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Add "analyze" script
   - _Requirements: 18.5_
 
-- [ ]* 5.2.7 Run bundle analysis and optimize
+- [ ] 5.2.7 Run bundle analysis and optimize
   - Identify large dependencies
   - Consider alternatives or lazy loading
   - Ensure total JS < 500KB gzipped
@@ -1335,7 +1335,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Fix any violations found
   - _Requirements: 11.1_
 
-- [ ]* 5.3.2 Write property tests for accessibility
+- [ ] 5.3.2 Write property tests for accessibility
   - **Property 16: WCAG compliance** - For any page, jest-axe should return zero violations
   - **Property 17: Keyboard navigation** - For any interactive element, operable with keyboard
   - **Property 18: Touch target size** - For any interactive element on mobile, minimum 44x44px
@@ -1378,7 +1378,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Ensure no excessive whitespace
   - _Requirements: 18.1_
 
-- [ ]* 5.4.4 Write property tests for responsive design
+- [ ] 5.4.4 Write property tests for responsive design
   - **Property 20: Responsive layout adaptation** - For any viewport 320px-2560px, no horizontal scrolling
   - **Property 21: Sidebar collapse behavior** - For viewport <768px, sidebar collapsed
   - **Validates: Requirements 18.1, 18.2**
@@ -1391,7 +1391,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Verify no layout breaks
   - _Requirements: 20.1_
 
-- [ ]* 5.5.2 Write property tests for i18n
+- [ ] 5.5.2 Write property tests for i18n
   - **Property 22: Language switching** - For any language selection, all UI text updates without reload
   - **Property 23: Currency formatting** - For any amount, format as INR with Lakh/Crore
   - **Property 24: Date formatting** - For any date, format as DD/MM/YYYY
@@ -1420,7 +1420,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Test 500 Internal Server Error
   - _Requirements: 17.1, 17.4_
 
-- [ ]* 5.6.2 Write property tests for error handling
+- [ ] 5.6.2 Write property tests for error handling
   - **Property 25: Retry logic** - For any failed request, retry up to 3 times with exponential backoff
   - **Validates: Requirements 12.4**
 
@@ -1444,7 +1444,7 @@ This implementation plan breaks down the complete EduOS frontend application int
   - Test logout cleanup
   - _Requirements: 19.1, 19.2_
 
-- [ ]* 5.6.6 Write property tests for authentication
+- [ ] 5.6.6 Write property tests for authentication
   - **Property 3: Token storage and retrieval** - For any successful auth, store and retrieve tokens
   - **Property 26: Logout cleanup** - For any logout, clear all tokens and cached data
   - **Validates: Requirements 19.1, 19.2**
@@ -1483,49 +1483,49 @@ This implementation plan breaks down the complete EduOS frontend application int
 
 ### 5.8 End-to-End Testing (Optional)
 
-- [ ]* 5.8.1 Set up Playwright for E2E tests
+- [ ] 5.8.1 Set up Playwright for E2E tests
   - Install Playwright
   - Configure test environment
   - _Requirements: All requirements_
 
-- [ ]* 5.8.2 Write E2E test for student creation flow
+- [ ] 5.8.2 Write E2E test for student creation flow
   - Login → Navigate to Students → Click Add → Fill form → Submit → Verify in list
   - _Requirements: 2.2, 2.4_
 
-- [ ]* 5.8.3 Write E2E test for attendance marking flow
+- [ ] 5.8.3 Write E2E test for attendance marking flow
   - Login → Navigate to Attendance → Select session → Mark attendance → Save → Verify saved
   - _Requirements: 3.1_
 
-- [ ]* 5.8.4 Write E2E test for grade entry flow
+- [ ] 5.8.4 Write E2E test for grade entry flow
   - Login → Navigate to Grades → Select exam → Enter grades → Finalize → Verify finalized
   - _Requirements: 4.1, 4.2_
 
-- [ ]* 5.8.5 Write E2E test for offline mode
+- [ ] 5.8.5 Write E2E test for offline mode
   - Login → Go offline → Mark attendance → Go online → Verify sync
   - _Requirements: 3.1, 3.2, 12.1_
 
 ### 5.9 Documentation
 
-- [ ]* 5.9.1 Create `README.md` for client directory
+- [ ] 5.9.1 Create `README.md` for client directory
   - Project overview
   - Setup instructions
   - Available scripts
   - Technology stack
   - _Requirements: All requirements_
 
-- [ ]* 5.9.2 Create `CONTRIBUTING.md`
+- [ ] 5.9.2 Create `CONTRIBUTING.md`
   - Code style guidelines
   - Commit message format
   - PR process
   - Testing requirements
   - _Requirements: All requirements_
 
-- [ ]* 5.9.3 Document component library
+- [ ] 5.9.3 Document component library
   - Create Storybook (optional)
   - Or create component documentation in markdown
   - _Requirements: All requirements_
 
-- [ ]* 5.9.4 Create user guide (optional)
+- [ ] 5.9.4 Create user guide (optional)
   - Screenshots of key features
   - Step-by-step instructions
   - Troubleshooting section
