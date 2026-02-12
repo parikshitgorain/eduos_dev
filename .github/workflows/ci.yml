@@ -109,7 +109,20 @@ jobs:
           DB_PASSWORD: postgres
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-        run: npm run setup
+        run: |
+          echo "Waiting for PostgreSQL to be ready..."
+          for i in {1..30}; do
+            if PGPASSWORD=postgres psql -h localhost -U postgres -c '\q' 2>/dev/null; then
+              echo "PostgreSQL is ready"
+              break
+            fi
+            if [ $i -eq 30 ]; then
+              echo "PostgreSQL failed to start"
+              exit 1
+            fi
+            sleep 1
+          done
+          npm run setup
         continue-on-error: true
       
       - name: Run unit tests
