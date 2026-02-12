@@ -214,6 +214,10 @@ class ImpersonationService {
 
       // Generate time-limited impersonation token (4 hours)
       const expiresAt = new Date(Date.now() + 4 * 3600000);
+      const secret = process.env.IMPERSONATION_SECRET || process.env.JWT_SECRET;
+      if (!secret) {
+        throw new Error('Impersonation secret not configured');
+      }
       const token = jwt.sign(
         {
           admin_id: request.admin_id,
@@ -223,7 +227,7 @@ class ImpersonationService {
           expires_at: expiresAt.toISOString(),
           type: 'impersonation'
         },
-        process.env.IMPERSONATION_SECRET || process.env.JWT_SECRET,
+        secret,
         {
           expiresIn: '4h',
           issuer: 'eduos-impersonation',
@@ -369,9 +373,13 @@ class ImpersonationService {
     
     try {
       // Verify token
+      const secret = process.env.IMPERSONATION_SECRET || process.env.JWT_SECRET;
+      if (!secret) {
+        throw new Error('Impersonation secret not configured');
+      }
       const payload = jwt.verify(
         token,
-        process.env.IMPERSONATION_SECRET || process.env.JWT_SECRET,
+        secret,
         {
           issuer: 'eduos-impersonation',
           audience: 'eduos-api'

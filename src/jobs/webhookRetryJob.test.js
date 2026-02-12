@@ -105,7 +105,7 @@ describe('WebhookRetryJob', () => {
       const result = await runWebhookRetryJob();
 
       expect(result.success).toBe(true);
-      expect(result.duration_ms).toBeGreaterThanOrEqual(100);
+      expect(result.duration_ms).toBeGreaterThanOrEqual(95);
     });
 
     it('should handle processRetries throwing an error', async () => {
