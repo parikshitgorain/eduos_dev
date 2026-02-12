@@ -19,6 +19,7 @@ describe('ImpersonationService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    process.env.JWT_SECRET = 'test-secret';
     
     mockClient = {
       query: jest.fn(),
