@@ -29,3 +29,5 @@ export type { AvatarProps } from './Avatar';
 
 export { Icon } from './Icon';
 export type { IconProps } from './Icon';
+
+export { LanguageSwitcher, CompactLanguageSwitcher } from './LanguageSwitcher';
