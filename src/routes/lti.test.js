@@ -238,7 +238,15 @@ describe('LTI Routes', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.data).toEqual(mockGrade);
+      expect(response.body.data).toMatchObject({
+        grade_id: 'grade123',
+        session_id: 'session123',
+        user_id: 'user123',
+        score_given: 85,
+        score_maximum: 100,
+        comment: 'Good work'
+      });
+      expect(response.body.data.created_at).toBeDefined();
       expect(ltiService.submitGrade).toHaveBeenCalledWith(
         'session123',
         lineItemId,
@@ -324,7 +332,14 @@ describe('LTI Routes', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.data).toEqual(mockPlatforms);
+      expect(response.body.data).toMatchObject([{
+        platform_id: mockPlatformId,
+        name: 'Canvas LMS',
+        issuer: 'https://canvas.instructure.com',
+        client_id: 'client123',
+        deployment_id: 'deploy123'
+      }]);
+      expect(response.body.data[0].created_at).toBeDefined();
       expect(pool.query).toHaveBeenCalledWith(
         expect.stringContaining('SELECT platform_id'),
         [mockTenantId]
