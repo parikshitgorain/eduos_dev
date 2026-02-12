@@ -2,148 +2,88 @@
 
 ## Introduction
 
-This document specifies the requirements for building the complete EduOS frontend application with full backend integration. The application provides a comprehensive school management system with role-based dashboards, student management, attendance tracking, grade management, scheduling, reporting, AI-powered features, guardian management, legal compliance, LTI integration, workflow automation, blockchain credentials, and extensive administrative capabilities.
+This document specifies the functional and non-functional requirements for the complete EduOS frontend application. The application is a comprehensive school management system providing role-based dashboards, student lifecycle management, attendance tracking, grade management, class scheduling, analytics and reporting, AI-powered features, guardian management, legal compliance tools, LTI 1.3 integration, workflow automation, blockchain-anchored credentials, and multi-tenant administration capabilities.
 
 **Backend Implementation Status:**
-- 60/60 tasks completed (100%)
-- 3,927 tests passing (0 failures)
-- 79% code coverage
-- 51 API endpoint categories
-- 400+ API endpoints documented and tested
-- Production-ready with comprehensive security hardening
+- Implementation: 60/60 tasks completed (100%)
+- Test Coverage: 3,927 tests passing with 0 failures (79% code coverage)
+- API Surface: 51 endpoint categories with 400+ documented and tested endpoints
+- Production Readiness: Comprehensive security hardening, performance optimization, and compliance controls
 
-The frontend will integrate with this fully implemented backend API and follow the established design patterns from the existing authentication module (gray-50 backgrounds, white cards, primary-600 colors).
+**Frontend Integration Approach:**
+The frontend will integrate with the fully implemented backend REST API using:
+- Axios for HTTP client with request/response interceptors
+- React Query for server state management and caching
+- Zod for runtime validation matching backend schemas
+- Design system following established patterns (gray-50 backgrounds, white cards, primary-600 accent colors)
+
+**Target Users:**
+- SuperAdmins: Platform administrators managing multiple tenants
+- Admins: School administrators managing organizational settings
+- Teachers: Instructors managing classes, attendance, and grades
+- Students: Learners accessing their academic information
+- Guardians: Parents/guardians monitoring student progress
 
 ## Glossary
 
-- **System**: The EduOS frontend web application
-- **Backend_API**: The RESTful API server providing data and business logic
-- **User**: Any authenticated person using the system (Admin, Teacher, Student, Guardian)
-- **Admin**: User with administrative privileges for system configuration
-- **Teacher**: User who manages classes, attendance, and grades
-- **Student**: User enrolled in classes
-- **Guardian**: User who monitors student progress
-- **Tenant**: An organization (school or district) using the system
-- **Session**: An authenticated user's active connection to the system
-- **Offline_Mode**: System state where network connectivity is unavailable
-- **IndexedDB**: Browser-based local storage for offline data
-- **Property_Test**: Automated test validating universal properties across generated inputs
-- **WCAG**: Web Content Accessibility Guidelines
-- **Screen_Reader**: Assistive technology for visually impaired users
-- **Focus_Management**: Programmatic control of keyboard focus for accessibility
-- **Optimistic_Update**: UI update before server confirmation
-- **API_Client**: Configured Axios instance for backend communication
-- **Route**: URL path mapped to a specific page component
+**Note:** This glossary defines all technical terms, acronyms, and domain-specific concepts used throughout this requirements document. Terms are organized by category for easy reference.
+
+### Core System Terms
+- **System**: The EduOS frontend web application built with React, TypeScript, and Tailwind CSS
+- **Backend_API**: The RESTful API server (Node.js/Express) providing data persistence and business logic
+- **User**: Any authenticated person using the system with assigned role (Admin, Teacher, Student, or Guardian)
+- **Admin**: User with administrative privileges for tenant-level system configuration and user management
+- **Teacher**: User who manages classes, records attendance, enters grades, and views student performance
+- **Student**: User enrolled in one or more classes with access to personal academic information
+- **Guardian**: User with controlled, read-only access to specific student data based on relationship permissions
+- **SuperAdmin**: Platform administrator with cross-tenant management capabilities and system-wide controls
+- **Tenant**: An isolated organization (school or district) with dedicated data, users, and configuration
+- **Session**: An authenticated user's active connection validated by JWT tokens with configurable expiration
+
+### Authentication and Security
+- **Session_Token**: JWT access token with 15-minute expiration for authenticated API requests
+- **Refresh_Token**: Long-lived JWT token (7 days) for obtaining new access tokens without re-authentication
+- **MFA_Token**: Time-based one-time password (TOTP) generated by authenticator app for multi-factor authentication
+- **SSO**: Single Sign-On authentication enabling users to access system via Google or Microsoft identity providers
+- **OIDC**: OpenID Connect authentication protocol built on OAuth 2.0 for identity verification
+- **OAuth2**: Authorization framework enabling delegated access without sharing credentials
+- **Impersonation**: SuperAdmin capability to temporarily access system as another user for support and troubleshooting
+- **Impersonation_Session**: Time-limited session (maximum 4 hours) during which SuperAdmin operates with target user's full permissions
+- **Two_Person_Approval**: Security control requiring a second SuperAdmin to approve impersonation requests before activation
+
+### Data and Storage
+- **IndexedDB**: Browser-based NoSQL database for offline data storage with 50MB+ capacity per origin
+- **Offline_Mode**: System state where network connectivity is unavailable, triggering local storage and queue mechanisms
+- **Optimistic_Update**: UI update applied immediately before server confirmation to improve perceived performance
+- **Cache_Invalidation**: Process of removing or updating stale data from cache when source data changes
+- **Cache_TTL**: Time-to-live duration (in seconds) after which cached data expires and requires refresh
+- **Idempotency**: Property ensuring an operation produces identical results when executed multiple times with same parameters
+- **Optimistic_Lock**: Concurrency control mechanism using version numbers to detect conflicting updates
+
+### UI Components and Patterns
 - **Component**: Reusable React UI element
 - **Hook**: React function for reusable stateful logic
-- **Service**: Module encapsulating API communication logic
-- **Validation_Schema**: Zod schema defining data validation rules
+- **Route**: URL path mapped to a specific page component
 - **Toast**: Temporary notification message displayed to users
 - **Modal**: Overlay dialog requiring user interaction
 - **Skeleton**: Loading placeholder mimicking content structure
 - **Error_Boundary**: React component catching and handling errors
-- **Role_Based_Access**: Permission system based on user roles
 - **Breadcrumb**: Navigation trail showing current location
 - **Pagination**: Dividing large datasets into pages
 - **Filter**: Criteria for narrowing displayed data
 - **Bulk_Operation**: Action applied to multiple items simultaneously
-- **CSV_Import**: Loading data from comma-separated values file
-- **Export**: Generating downloadable file from system data
-- **Conflict_Detection**: Identifying scheduling overlaps
-- **AI_Feature**: Machine learning-powered functionality
-- **Duplicate_Detection**: AI identification of similar student records
-- **Risk_Scoring**: AI prediction of student intervention needs
-- **Explainability**: AI transparency showing decision reasoning
-- **Kill_Switch**: Emergency disable control for AI features
-- **Audit_Log**: Chronological record of system actions
-- **Multi_Step_Form**: Form divided into sequential sections
-- **Inline_Editing**: Direct editing within table cells
-- **Drag_And_Drop**: Mouse-based repositioning of elements
-- **Calendar_View**: Visual representation of time-based data
-- **Chart**: Graphical data visualization
-- **Report**: Formatted presentation of system data
-- **iCal**: Standard calendar file format
-- **PDF**: Portable Document Format for printable documents
-- **Excel**: Spreadsheet file format
-- **MSW**: Mock Service Worker for API mocking in tests
-- **React_Testing_Library**: Testing utilities for React components
-- **jest-axe**: Accessibility testing library
-- **Vitest**: Test runner and framework
-- **Zod**: TypeScript-first schema validation library
-- **React_Hook_Form**: Form state management library
-- **Tailwind_CSS**: Utility-first CSS framework
-- **Vite**: Frontend build tool and dev server
-- **TypeScript**: Typed superset of JavaScript
-- **Guardian**: User who monitors student progress and has controlled access to student data
-- **Legal_Hold**: Preservation of data for legal or compliance purposes
-- **Impersonation**: SuperAdmin capability to access system as another user for support purposes with full access to user's capabilities
-- **Impersonation_Session**: Time-limited period (max 4 hours) during which SuperAdmin has full access as target user
-- **Two_Person_Approval**: Security control requiring a second SuperAdmin to approve impersonation requests
-- **LTI**: Learning Tools Interoperability standard for LMS integration
-- **OneRoster**: Standard data format for educational system interoperability
-- **Workflow**: Automated business process with triggers and actions
-- **Credential**: Blockchain-anchored digital certificate or diploma
-- **Media_Lifecycle**: Automated storage tier management for media files
-- **Content_Simplification**: AI-powered text simplification for different reading levels
-- **Parental_Consent**: Guardian approval required for minor user data processing
-- **DSAR**: Data Subject Access Request for GDPR compliance
-- **Academic_Rule**: Automated policy enforcement with override capability
-- **Blockchain**: Distributed ledger for tamper-proof credential verification
-- **Storage_Tier**: Classification of media storage (hot, warm, cold, archive)
-- **Reading_Level**: Target comprehension level for simplified content
-- **COPPA**: Children's Online Privacy Protection Act
-- **GDPR**: General Data Protection Regulation
-- **Retroactive_Application**: Applying rule changes to historical data
-- **Emergency_Contact**: Designated person to contact in student emergencies
-- **Custody_Status**: Legal custody arrangement for guardian relationships
-- **Line_Item**: LTI grade column in external LMS
-- **Deep_Linking**: LTI capability for content selection and integration
-- **Verifiable_Credential**: W3C standard for digital credentials
-- **QR_Code**: Quick Response code for credential verification
+
+### API and Services
+- **API_Client**: Configured Axios instance for backend communication
+- **Service**: Module encapsulating API communication logic
+- **Validation_Schema**: Zod schema defining data validation rules
+- **Webhook**: HTTP callback for event notifications
+- **Rate_Limiting**: Throttling of API requests to prevent abuse
 - **Signed_URL**: Time-limited secure URL for media access
 - **Multipart_Form_Data**: HTTP encoding for file uploads
 - **Idempotency_Key**: Unique identifier to prevent duplicate operations
-- **Notification_Template**: Reusable template for notification messages
-- **Do_Not_Disturb**: User preference to suppress notifications during specific times
-- **Schema_Snapshot**: Versioned schema definition with integrity verification
-- **Field_Type**: Data type for custom schema fields (text, number, date, etc.)
-- **Schema_Migration**: Process of transforming data to match new schema versions
-- **Enrollment_Status**: State of student enrollment (active, inactive, withdrawn, completed)
-- **Question_Bank**: Repository of exam questions organized by topic
-- **Exam_Session**: Active exam attempt by a student
-- **Suspicious_Activity**: Detected anomalous behavior during exam
-- **Invoice**: Billing document for payment
-- **Refund**: Return of payment to payer
-- **Bank_Reconciliation**: Matching bank transactions with system records
-- **Consent_Purpose**: Specific reason for data processing requiring consent
-- **Consent_Withdrawal**: User action to revoke previously granted consent
-- **Retention_Policy**: Rules defining how long data should be kept
-- **Lifecycle_Stage**: Current state in data retention lifecycle (active, archived, deleted)
-- **Archival**: Moving data to long-term storage
-- **Alt_Text**: Alternative text description for images
-- **WCAG**: Web Content Accessibility Guidelines
-- **ARIA**: Accessible Rich Internet Applications attributes
-- **Color_Contrast**: Ratio between foreground and background colors
-- **Keyboard_Navigation**: Ability to use application with keyboard only
-- **Screen_Reader_Compatibility**: Support for assistive reading technologies
-- **Notification_Consent**: Permission to send notifications to user
-- **Notification_Metrics**: Statistics about notification delivery and engagement
-- **Template_Version**: Specific version of notification template
-- **Payment_Gateway**: External service for processing payments
-- **Payment_Method**: Way to pay (credit card, bank transfer, cash)
-- **Invoice_Number**: Unique sequential identifier for invoices
-- **Refund_Status**: State of refund request (pending, approved, rejected, processed)
-- **Question_Analytics**: Statistics about question performance and difficulty
-- **Exam_Statistics**: Aggregate data about exam results
-- **Auto_Save**: Automatic periodic saving of data
-- **Bulk_Enrollment**: Enrolling multiple students simultaneously
-- **Enrollment_History**: Timeline of student enrollment changes
-- **Schema_Integrity**: Verification that schema has not been tampered with
-- **SHA_256**: Cryptographic hash function for integrity verification
-- **Dry_Run**: Test execution without making actual changes
-- **Migration_Impact**: Analysis of effects of schema migration
-- **Field_Permission**: Access control for individual form fields
-- **Resource_Type**: Category of data (student, grade, attendance, etc.)
+
+### Organizational Structure
 - **Hierarchy_Node**: Element in organizational structure tree
 - **Institute**: Top-level organizational unit
 - **Center**: Mid-level organizational unit within institute
@@ -151,437 +91,285 @@ The frontend will integrate with this fully implemented backend API and follow t
 - **Batch**: Group of students in program
 - **Ancestor_Node**: Parent or grandparent in hierarchy
 - **Child_Node**: Direct descendant in hierarchy
-- **Permission_Resolution**: Process of determining effective permissions
-- **Hash_Chain**: Linked sequence of cryptographic hashes for audit integrity
-- **Tamper_Evident**: Property of being detectable if modified
-- **Event_Type**: Category of auditable action
-- **Suspicious_Event**: Audit event flagged as potentially problematic
-- **Anomaly_Detection**: AI identification of unusual patterns
-- **FERPA**: Family Educational Rights and Privacy Act
-- **Compliance_Report**: Document demonstrating regulatory adherence
-- **Risk_Score**: AI-generated prediction of student intervention needs
-- **SHAP_Value**: SHapley Additive exPlanations for AI model interpretability
-- **SBERT**: Sentence-BERT model for semantic similarity matching
-- **CSP**: Constraint Satisfaction Problem for schedule optimization
-- **Genetic_Algorithm**: Evolutionary algorithm for schedule optimization
-- **VLM**: Vision Language Model for image understanding
-- **LLM**: Large Language Model for text generation
-- **HITL**: Human-in-the-Loop approval workflow
-- **Confidence_Score**: AI model certainty level (0-100%)
-- **Explainability_Panel**: UI component showing AI decision reasoning
-- **Impact_Assessment**: Analysis of operation effects before execution
-- **Dry_Run**: Test execution without making actual changes
-- **Snapshot**: Immutable point-in-time copy of data
-- **Hash_Chain**: Linked sequence of cryptographic hashes for audit integrity
-- **Tamper_Evident**: Property of being detectable if modified
-- **Idempotency**: Property where operation produces same result when repeated
-- **Optimistic_Lock**: Concurrency control using version numbers
-- **Webhook**: HTTP callback for event notifications
-- **Rate_Limiting**: Throttling of API requests to prevent abuse
-- **IP_Whitelist**: List of allowed IP addresses for access control
-- **Cache_Invalidation**: Removing stale data from cache
-- **Session_Token**: JWT token for authenticated sessions
-- **Refresh_Token**: Long-lived token for obtaining new access tokens
-- **MFA_Token**: Time-based one-time password for multi-factor authentication
-- **SSO**: Single Sign-On authentication
-- **OIDC**: OpenID Connect authentication protocol
-- **OAuth2**: Authorization framework for delegated access
-- **RLS**: Row-Level Security for multi-tenant data isolation
-- **Subdomain**: Tenant-specific domain prefix (e.g., school.eduos.com)
-- **Custom_Domain**: Tenant-owned domain (e.g., school.com)
-- **DNS_Verification**: Proof of domain ownership via DNS records
-- **SSL_Certificate**: TLS certificate for HTTPS encryption
-- **Let's_Encrypt**: Free automated certificate authority
-- **Prometheus**: Metrics collection and monitoring system
-- **Grafana**: Visualization and dashboards for metrics
-- **Jaeger**: Distributed tracing system
-- **ELK_Stack**: Elasticsearch, Logstash, Kibana for logging
-- **Redis**: In-memory data store for caching and sessions
-- **PostgreSQL**: Relational database with ACID compliance
-- **S3**: Object storage service for media files
-- **Signed_URL**: Time-limited secure URL for media access
-- **Multipart_Upload**: Chunked file upload for large files
-- **Storage_Tier**: Classification of media storage (hot, warm, cold, archive)
-- **Lifecycle_Policy**: Rules for automatic data tier transitions
-- **Backup**: Copy of data for disaster recovery
-- **Disaster_Recovery**: Process for restoring system after failure
-- **CI_CD**: Continuous Integration and Continuous Deployment
-- **Penetration_Testing**: Security testing to find vulnerabilities
-- **DDoS_Protection**: Defense against distributed denial of service attacks
-- **XSS**: Cross-Site Scripting attack
-- **SQL_Injection**: Database attack via malicious SQL
-- **Encryption_At_Rest**: Data encryption in storage
-- **Encryption_In_Transit**: Data encryption during transmission
-- **Bank_Reconciliation**: Matching bank transactions with system records
-- **Invoice_Number**: Unique sequential identifier for invoices
-- **Refund_Status**: State of refund request (pending, approved, rejected, processed)
-- **Payment_Gateway**: External service for processing payments (Stripe, Razorpay)
-- **Idempotency_Key**: Unique identifier to prevent duplicate operations
-- **Webhook_Signature**: Cryptographic signature for webhook verification
-- **Sequential_Numbering**: Guaranteed unique sequential IDs for invoices
-- **Approval_Chain**: Multi-step approval workflow
-- **Two_Person_Rule**: Security control requiring two approvers
-- **Justification**: Written explanation for sensitive operations
-- **Audit_Trail**: Complete history of actions with timestamps
-- **Suspicious_Event**: Audit event flagged as potentially problematic
-- **Anomaly_Detection**: AI identification of unusual patterns
-- **Event_Type**: Category of auditable action
-- **Resource_Type**: Category of data (student, grade, attendance, etc.)
-- **Field_Permission**: Access control for individual form fields
-- **Permission_Resolution**: Process of determining effective permissions
-- **Hierarchy_Node**: Element in organizational structure tree
-- **Ancestor_Node**: Parent or grandparent in hierarchy
-- **Child_Node**: Direct descendant in hierarchy
-- **Institute**: Top-level organizational unit
-- **Center**: Mid-level organizational unit within institute
-- **Program**: Academic program within center
-- **Batch**: Group of students in program
+
+### Academic Terms
 - **Academic_Session**: Time period for academic activities (semester, term, year)
+- **Enrollment_Status**: State of student enrollment (active, inactive, withdrawn, completed)
 - **Grading_Scale**: Definition of grade values and meanings
 - **Grade_Distribution**: Statistical breakdown of grades
 - **Immutable_Grade**: Grade record that cannot be modified after finalization
 - **Grade_Appeal**: Student request to review grade decision
-- **RSA_Signature**: Cryptographic signature for grade verification
-- **Question_Bank**: Repository of exam questions organized by topic
-- **Question_Version**: Specific version of question with history
-- **Exam_Session**: Active exam attempt by a student
-- **Suspicious_Activity**: Detected anomalous behavior during exam
-- **Auto_Save**: Automatic periodic saving of data
-- **Proctoring**: Monitoring of exam sessions for integrity
 - **Schedule_Conflict**: Overlapping schedule assignments
-- **Schedule_Proposal**: AI-generated schedule recommendation
-- **Schedule_Override**: Temporary schedule change
-- **Conflict_Detection**: Identifying scheduling overlaps
-- **AI_Optimization**: Machine learning-based schedule improvement
-- **Constraint_Satisfaction**: Mathematical approach to scheduling
-- **Academic_Rule**: Automated policy enforcement with override capability
-- **Rule_Evaluation**: Checking if student meets rule criteria
-- **Rule_Override**: Exception to academic rule with approval
-- **Retroactive_Application**: Applying rule changes to historical data
-- **Prospective_Application**: Applying rule changes to future data only
-- **Rule_Syntax**: Domain-specific language for rule definition
-- **Notification_Template**: Reusable template for notification messages
-- **Template_Version**: Specific version of notification template
-- **Notification_Channel**: Delivery method (email, SMS, push, in-app)
-- **Notification_Consent**: Permission to send notifications to user
-- **Notification_Metrics**: Statistics about notification delivery and engagement
-- **Do_Not_Disturb**: User preference to suppress notifications during specific times
-- **Opt_Out**: User choice to stop receiving notification type
-- **Opt_In**: User choice to start receiving notification type
-- **Fallback_Chain**: Sequence of notification channels to try
-- **Student_Timeline**: Chronological view of student events
-- **Student_Portability**: Exporting student data for transfer
-- **JSON_LD**: JSON for Linked Data format
+- **Attendance_Status**: Student attendance state (present, absent, late, excused)
+
+### AI and Machine Learning
+- **AI_Feature**: Machine learning-powered functionality including duplicate detection, risk scoring, content simplification, and schedule optimization
+- **Kill_Switch**: Emergency control allowing immediate disablement of all AI features across the platform for safety or compliance
+- **Duplicate_Detection**: AI-powered identification of similar student records using fuzzy matching and semantic similarity (SBERT)
+- **Risk_Scoring**: AI prediction model generating intervention priority scores (0-100) for at-risk students
+- **Explainability**: AI transparency mechanism showing decision reasoning through SHAP values and contributing factors
+- **SHAP_Value**: SHapley Additive exPlanations quantifying each feature's contribution to AI model predictions
+- **Confidence_Score**: AI model certainty level expressed as percentage (0-100%) indicating prediction reliability
+- **Model_Version**: Specific versioned instance of AI model with tracked performance metrics and deployment history
+- **Production_Model**: Currently active AI model version serving live predictions in production environment
+- **Content_Simplification**: AI-powered text transformation reducing reading complexity to target grade levels
+- **Reading_Level**: Target comprehension level (elementary, middle school, high school, college) for simplified content
+- **VLM**: Vision Language Model (multimodal AI) for understanding and describing image content
+- **LLM**: Large Language Model for natural language understanding, generation, and transformation tasks
+
+### Compliance and Legal
+- **Legal_Hold**: Preservation of data for legal or compliance purposes
+- **COPPA**: Children's Online Privacy Protection Act
+- **GDPR**: General Data Protection Regulation
+- **FERPA**: Family Educational Rights and Privacy Act
+- **DSAR**: Data Subject Access Request for GDPR compliance
+- **Parental_Consent**: Guardian approval required for minor user data processing
+- **Minor**: User under age of digital consent (typically 13-16)
+- **Consent_Purpose**: Specific reason for data processing requiring consent
+- **Consent_Withdrawal**: User action to revoke previously granted consent
+- **Retention_Policy**: Rules defining how long data should be kept
+- **Lifecycle_Stage**: Current state in data retention lifecycle (active, archived, deleted)
+- **Archival**: Moving data to long-term storage
+
+### Accessibility
+- **WCAG**: Web Content Accessibility Guidelines
+- **ARIA**: Accessible Rich Internet Applications attributes
+- **Alt_Text**: Alternative text description for images
+- **Screen_Reader**: Assistive technology for visually impaired users
+- **Focus_Management**: Programmatic control of keyboard focus for accessibility
+- **Color_Contrast**: Ratio between foreground and background colors
+- **Keyboard_Navigation**: Ability to use application with keyboard only
+- **Touch_Target**: Interactive element size for touch devices
+
+### Integrations
+- **LTI**: Learning Tools Interoperability standard for LMS integration
+- **OneRoster**: Standard data format for educational system interoperability
+- **Deep_Linking**: LTI capability for content selection and integration
+- **Line_Item**: LTI grade column in external LMS
+- **Roster_Sync**: Synchronizing user lists from LMS
+
+### Credentials and Verification
+- **Credential**: Blockchain-anchored digital certificate or diploma
 - **Verifiable_Credential**: W3C standard for digital credentials
 - **Blockchain_Anchor**: Cryptographic proof stored on blockchain
 - **QR_Code**: Quick Response code for credential verification
 - **Credential_Revocation**: Invalidating previously issued credential
-- **Public_Verification**: Publicly accessible credential validation
-- **LTI_Platform**: Learning Management System supporting LTI
-- **LTI_Launch**: Initiating LTI session from LMS
-- **Deep_Linking**: LTI capability for content selection and integration
-- **Line_Item**: LTI grade column in external LMS
-- **OIDC_Login**: OpenID Connect authentication flow
-- **JWT_Validation**: Verifying JSON Web Token authenticity
-- **Roster_Sync**: Synchronizing user lists from LMS
-- **OneRoster**: Standard data format for educational system interoperability
-- **OneRoster_Entity**: Data object in OneRoster format (org, user, class, enrollment)
-- **Delta_Sync**: Incremental synchronization of changes only
-- **Export_Schedule**: Automated export timing configuration
+
+### Workflows and Automation
+- **Workflow**: Automated business process with triggers and actions
 - **Workflow_Trigger**: Event that starts workflow execution
 - **Workflow_Action**: Operation performed by workflow
 - **Workflow_Sandbox**: Isolated environment for testing workflows
-- **Workflow_Version**: Specific version of workflow definition
-- **A_B_Test**: Comparing two workflow variants
-- **Workflow_Execution**: Single run of workflow with logs
-- **Conditional_Logic**: If-then rules in workflows
-- **Visual_Builder**: Drag-and-drop interface for workflow creation
-- **Duplicate_Score**: Similarity percentage between records
-- **Fuzzy_Matching**: Approximate string matching algorithm
-- **Semantic_Matching**: Meaning-based similarity using AI
-- **Deterministic_Matching**: Exact rule-based matching
-- **Merge_Preview**: Showing merge results before execution
-- **Merge_Snapshot**: Pre-merge backup for reversibility
-- **Merge_Audit**: Complete history of merge operations
-- **Merge_Restoration**: Undoing completed merge
-- **Review_Queue**: List of items requiring human review
-- **Approval_Queue**: List of items requiring approval
-- **AI_Recommendation**: Suggestion generated by AI model
-- **Explainability_Dashboard**: UI showing AI decision reasoning
-- **Kill_Switch**: Emergency disable control for AI features
-- **Model_Version**: Specific version of AI model
-- **Model_Validation**: Testing AI model performance
-- **Model_Rollback**: Reverting to previous AI model version
-- **Production_Model**: Currently active AI model version
-- **Feature_Engineering**: Creating input features for AI models
-- **Risk_Dashboard**: UI showing student risk scores
-- **Intervention_Logging**: Recording actions taken for at-risk students
-- **Reading_Level**: Target comprehension level for simplified content
-- **Readability_Score**: Measure of text complexity
-- **Content_Override**: Manual editing of AI-generated content
-- **Simplification_History**: Record of content simplification operations
-- **Alt_Text_Generation**: AI-powered image description creation
-- **VLM_Model**: Vision Language Model for image understanding
-- **Alt_Text_Validation**: Checking alt text quality and length
-- **Batch_Generation**: Processing multiple items simultaneously
-- **WCAG_Compliance**: Meeting Web Content Accessibility Guidelines
-- **Accessibility_Audit**: Automated check for accessibility issues
-- **Contrast_Ratio**: Measure of color contrast for readability
-- **Keyboard_Navigation**: Using application with keyboard only
-- **Screen_Reader_Compatibility**: Support for assistive reading technologies
-- **ARIA_Label**: Accessible Rich Internet Applications attribute
-- **Focus_Indicator**: Visual highlight for keyboard focus
-- **Skip_Link**: Navigation shortcut for keyboard users
-- **Live_Region**: ARIA region for announcing dynamic content
-- **Touch_Target**: Interactive element size for touch devices
-- **Minor**: User under age of digital consent (typically 13-16)
-- **Parental_Consent**: Guardian approval required for minor user data processing
-- **COPPA**: Children's Online Privacy Protection Act
-- **Age_Verification**: Confirming user age
-- **Consent_Request**: Asking guardian for permission
-- **Consent_Approval**: Guardian granting permission
-- **Consent_Denial**: Guardian refusing permission
-- **Consent_Reverification**: Periodic reconfirmation of consent
-- **Age_Appropriate_Interface**: UI adapted for minor users
-- **Feature_Restriction**: Limiting functionality for minors without consent
-- **DSAR**: Data Subject Access Request for GDPR compliance
-- **Data_Export**: Generating downloadable copy of personal data
-- **Data_Rectification**: Correcting inaccurate personal data
-- **Data_Erasure**: Deleting personal data (right to be forgotten)
-- **Data_Portability**: Transferring data to another system
-- **Identity_Verification**: Confirming requester identity for DSAR
-- **Processing_Time**: Duration to complete DSAR request
-- **GDPR**: General Data Protection Regulation
-- **Privacy_Regulation**: Laws governing personal data handling
-- **Consent_Purpose**: Specific reason for data processing requiring consent
-- **Consent_Withdrawal**: User action to revoke previously granted consent
-- **Consent_History**: Timeline of consent grants and withdrawals
-- **Consent_Expiration**: Date when consent becomes invalid
-- **Consent_Renewal**: Reconfirming expired consent
-- **Explicit_Consent**: Clear affirmative action (no pre-checked boxes)
-- **Retention_Policy**: Rules defining how long data should be kept
-- **Lifecycle_Stage**: Current state in data retention lifecycle (active, archived, deleted)
-- **Archival**: Moving data to long-term storage
-- **Data_Minimization**: Keeping only necessary data
-- **Retention_Deadline**: Date when data should be archived or deleted
-- **Policy_Override**: Exception to retention policy with approval
-- **Lifecycle_Transition**: Moving data between lifecycle stages
-- **Archival_Eligibility**: Records ready for archival
-- **Deletion_Eligibility**: Records ready for deletion
-- **Legal_Hold**: Preservation of data for legal or compliance purposes
-- **Legal_Case**: Litigation or investigation requiring data preservation
-- **Hold_Release**: Ending legal hold on data
-- **Hold_Impact**: Analysis of legal hold effects
-- **Hold_Status**: Whether entity is under legal hold
-- **Affected_Entity**: Record subject to legal hold
-- **Custody_Status**: Legal custody arrangement for guardian relationships
-- **Emergency_Contact**: Designated person to contact in student emergencies
-- **Contact_Priority**: Order of emergency contact attempts
-- **Guardian_Access_Level**: Permissions granted to guardian for student data
-- **Guardian_Relationship**: Type of guardian connection (parent, legal guardian, etc.)
-- **Family_Structure**: Organization of guardian-student relationships
+- **Academic_Rule**: Automated policy enforcement with override capability
+- **Rule_Override**: Exception to academic rule with approval
+
+### Media and Storage
+- **Media_Lifecycle**: Automated storage tier management for media files
+- **Storage_Tier**: Classification of media storage (hot, warm, cold, archive)
+- **S3**: Object storage service for media files
+- **Multipart_Upload**: Chunked file upload for large files
+
+### Notifications
+- **Notification_Template**: Reusable template for notification messages
+- **Notification_Channel**: Delivery method (email, SMS, push, in-app)
+- **Notification_Consent**: Permission to send notifications to user
+- **Do_Not_Disturb**: User preference to suppress notifications during specific times
+- **Fallback_Chain**: Sequence of notification channels to try
+
+### Schema and Forms
 - **Schema_Snapshot**: Versioned schema definition with integrity verification
-- **Schema_Version**: Specific version of form schema
 - **Field_Type**: Data type for custom schema fields (text, number, date, etc.)
 - **Schema_Migration**: Process of transforming data to match new schema versions
-- **Schema_Integrity**: Verification that schema has not been tampered with
 - **SHA_256**: Cryptographic hash function for integrity verification
-- **Migration_Impact**: Analysis of effects of schema migration
-- **Schema_Diff**: Comparison between schema versions
-- **Schema_Export**: Downloading schema definition
-- **Schema_Import**: Uploading schema definition
-- **Historic_Rendering**: Displaying data with original schema version
-- **Enrollment_Status**: State of student enrollment (active, inactive, withdrawn, completed)
-- **Enrollment_History**: Timeline of student enrollment changes
-- **Bulk_Enrollment**: Enrolling multiple students simultaneously
-- **Enrollment_Validation**: Checking enrollment rules before creation
-- **Duplicate_Enrollment**: Preventing same student from enrolling twice
-- **Cache_Management**: Controlling cached data storage and invalidation
-- **Cache_Key**: Identifier for cached data
-- **Cache_TTL**: Time-to-live for cached data
-- **Cache_Invalidation_Pattern**: Rule for removing related cached data
-- **Stale_While_Revalidate**: Serving cached data while fetching fresh data
-- **Request_Deduplication**: Preventing duplicate simultaneous API calls
-- **Prefetching**: Loading data before it's needed
-- **IP_Access_Control**: Restricting access by IP address
-- **IP_Whitelist**: List of allowed IP addresses
-- **IP_Blacklist**: List of blocked IP addresses
-- **Access_Rule**: Configuration for IP-based access control
+
+### Examinations
+- **Question_Bank**: Repository of exam questions organized by topic
+- **Exam_Session**: Active exam attempt by a student
+- **Suspicious_Activity**: Detected anomalous behavior during exam
+- **Auto_Save**: Automatic periodic saving of data
+- **Proctoring**: Monitoring of exam sessions for integrity
+
+### Financial
+- **Invoice**: Billing document for payment
+- **Refund**: Return of payment to payer
+- **Bank_Reconciliation**: Matching bank transactions with system records
+- **Payment_Gateway**: External service for processing payments (Stripe, Razorpay)
+- **Invoice_Number**: Unique sequential identifier for invoices
+- **Refund_Status**: State of refund request (pending, approved, rejected, processed)
+
+### Guardian Management
+- **Custody_Status**: Legal custody arrangement for guardian relationships
+- **Emergency_Contact**: Designated person to contact in student emergencies
+- **Guardian_Access_Level**: Permissions granted to guardian for student data
+- **Guardian_Relationship**: Type of guardian connection (parent, legal guardian, etc.)
+
+### Audit and Monitoring
+- **Audit_Log**: Chronological record of system actions
+- **Hash_Chain**: Linked sequence of cryptographic hashes for audit integrity
+- **Tamper_Evident**: Property of being detectable if modified
+- **Event_Type**: Category of auditable action
+- **Suspicious_Event**: Audit event flagged as potentially problematic
+- **Anomaly_Detection**: AI identification of unusual patterns
+
+### Multi-tenancy
+- **Subdomain**: Tenant-specific domain prefix (e.g., school.eduos.com)
+- **Custom_Domain**: Tenant-owned domain (e.g., school.com)
+- **DNS_Verification**: Proof of domain ownership via DNS records
+- **SSL_Certificate**: TLS certificate for HTTPS encryption
 - **Tenant_Tier**: Service level (Basic, Business, Enterprise)
-- **Resource_Quota**: Limit on resource usage per tenant
 - **Feature_Flag**: Toggle for enabling/disabling features per tenant
-- **Tenant_Provisioning**: Creating new tenant with initial setup
-- **Tenant_Branding**: Custom logo, colors, and styling per tenant
-- **Tenant_Settings**: Configuration options per tenant
-- **Domain_Verification**: Proving ownership of custom domain
-- **SSL_Provisioning**: Obtaining and installing SSL certificate
-- **Domain_Cache**: Redis cache for domain-to-tenant mapping
-- **Observability**: Monitoring, logging, and tracing system health
-- **Metrics**: Quantitative measurements of system behavior
-- **Dashboard**: Visual display of metrics and status
-- **Distributed_Tracing**: Following requests across multiple services
-- **Log_Aggregation**: Collecting logs from multiple sources
-- **Alert**: Notification of system issue or threshold breach
-- **Performance_Optimization**: Improving system speed and efficiency
-- **Code_Splitting**: Dividing JavaScript into smaller bundles
-- **Lazy_Loading**: Loading resources only when needed
-- **Virtual_Scrolling**: Rendering only visible list items
-- **Image_Compression**: Reducing image file sizes
-- **Bundle_Size**: Total size of JavaScript code
-- **First_Contentful_Paint**: Time until first content appears
-- **Time_To_Interactive**: Time until page is fully interactive
-- **Debouncing**: Delaying function execution until input stops
-- **Throttling**: Limiting function execution frequency
-- **Memoization**: Caching function results
-- **React_Memo**: React optimization for preventing re-renders
-- **UseMemo**: React hook for expensive computations
-- **UseCallback**: React hook for stable function references
-- **Error_Boundary**: React component catching errors
-- **Fallback_UI**: Alternative UI when component fails
-- **Toast_Notification**: Temporary message displayed to user
-- **Modal_Dialog**: Overlay requiring user interaction
-- **Confirmation_Modal**: Dialog asking user to confirm action
-- **Loading_Skeleton**: Placeholder mimicking content structure
-- **Progress_Indicator**: Visual feedback for ongoing operations
-- **Retry_Logic**: Automatic reattempt of failed operations
-- **Exponential_Backoff**: Increasing delay between retry attempts
-- **Optimistic_Update**: UI update before server confirmation
-- **Rollback**: Reverting failed optimistic update
-- **Form_Validation**: Checking input correctness before submission
-- **Zod_Schema**: TypeScript-first validation schema
-- **Inline_Validation**: Real-time validation as user types
-- **Validation_Error**: Message explaining input problem
-- **Client_Side_Validation**: Validation in browser before API call
-- **Server_Side_Validation**: Validation in backend after API call
-- **File_Upload**: Transferring files from client to server
-- **Upload_Progress**: Percentage of file uploaded
-- **File_Validation**: Checking file type, size, and format
-- **Image_Preview**: Displaying uploaded image before submission
-- **CSV_Import**: Loading data from comma-separated values file
-- **Bulk_Operation**: Action applied to multiple items simultaneously
-- **Pagination**: Dividing large datasets into pages
-- **Page_Size**: Number of items per page
-- **Filter**: Criteria for narrowing displayed data
-- **Sort**: Ordering data by field
-- **Search**: Finding data by text query
-- **Breadcrumb**: Navigation trail showing current location
-- **Sidebar_Navigation**: Vertical menu for site navigation
-- **Hamburger_Menu**: Collapsible mobile navigation icon
-- **Active_Route**: Currently displayed page in navigation
-- **Protected_Route**: Page requiring authentication
-- **Role_Based_Route**: Page requiring specific permissions
-- **Deep_Link**: URL pointing to specific resource
-- **URL_Preservation**: Saving intended destination for post-login redirect
-- **404_Page**: Error page for invalid routes
-- **Lazy_Route**: Route component loaded on demand
-- **Route_Guard**: Function checking access before navigation
-- **Responsive_Design**: Layout adapting to screen size
-- **Mobile_First**: Designing for mobile then scaling up
-- **Breakpoint**: Screen width triggering layout change
-- **Touch_Friendly**: UI optimized for touch input
-- **Gesture_Support**: Recognizing swipe, pinch, tap gestures
-- **Mobile_Keyboard**: Appropriate input type for mobile devices
-- **Card_Layout**: Stacked vertical layout for mobile
-- **Horizontal_Scroll**: Scrolling table sideways on mobile
-- **Viewport_Width**: Browser window width
-- **Media_Query**: CSS rule based on screen size
-- **Srcset**: Multiple image sizes for different screens
-- **Retina_Display**: High-density screen requiring 2x images
-- **Internationalization**: Supporting multiple languages
-- **Localization**: Adapting to specific region/language
-- **Language_Switching**: Changing UI language at runtime
-- **Translation_Key**: Identifier for translatable text
-- **Pluralization**: Handling singular/plural forms per language
-- **RTL_Layout**: Right-to-left text direction
+
+### Testing and Quality
+- **Property_Test**: Automated test validating universal properties across generated inputs
+- **Unit_Test**: Testing individual components
+- **Integration_Test**: Testing component interactions
+- **Code_Coverage**: Percentage of code executed by tests
+- **MSW**: Mock Service Worker for API mocking in tests
+
+### Internationalization
 - **Locale**: Language and regional settings
-- **Currency_Format**: Displaying money per region
-- **Date_Format**: Displaying dates per region
-- **Number_Format**: Displaying numbers per region
 - **Indian_Rupee**: Currency symbol ₹ (INR)
 - **Lakh**: Indian numbering unit (100,000)
 - **Crore**: Indian numbering unit (10,000,000)
-- **PIN_Code**: Indian postal code
-- **Indian_Phone_Format**: +91 XXXXX XXXXX
-- **Indian_Address_Format**: Address structure for India
-- **Indian_Accounting_Standards**: Financial reporting rules for India
-- **Unit_Test**: Testing individual components
-- **Integration_Test**: Testing component interactions
-- **Accessibility_Test**: Testing WCAG compliance
-- **Property_Based_Test**: Testing with generated inputs
-- **Visual_Regression_Test**: Detecting unintended UI changes
-- **Code_Coverage**: Percentage of code executed by tests
-- **Test_Suite**: Collection of related tests
-- **Mock_Service_Worker**: API mocking for tests
-- **React_Testing_Library**: Testing utilities for React
-- **Jest_Axe**: Accessibility testing library
-- **Fast_Check**: Property-based testing library
+- **RTL_Layout**: Right-to-left text direction
+
+### Performance
+- **Code_Splitting**: Dividing JavaScript into smaller bundles
+- **Lazy_Loading**: Loading resources only when needed
+- **Virtual_Scrolling**: Rendering only visible list items
+- **Debouncing**: Delaying function execution until input stops
+- **Throttling**: Limiting function execution frequency
+- **First_Contentful_Paint**: Time until first content appears
+- **Time_To_Interactive**: Time until page is fully interactive
+
+### Technology Stack
+- **React**: JavaScript library for building user interfaces
+- **TypeScript**: Typed superset of JavaScript
+- **Vite**: Frontend build tool and dev server
+- **Tailwind_CSS**: Utility-first CSS framework
+- **Zod**: TypeScript-first schema validation library
+- **React_Hook_Form**: Form state management library
+- **React_Testing_Library**: Testing utilities for React components
 - **Vitest**: Test runner and framework
-- **Test_Assertion**: Checking expected vs actual result
-- **Test_Fixture**: Predefined test data
-- **Test_Isolation**: Tests not affecting each other
-- **Security_Best_Practice**: Recommended security approach
-- **XSS_Prevention**: Protecting against cross-site scripting
-- **SQL_Injection_Prevention**: Protecting against database attacks
-- **CSRF_Protection**: Protecting against cross-site request forgery
-- **Input_Sanitization**: Cleaning user input to prevent attacks
-- **Output_Encoding**: Escaping data for safe display
-- **Sensitive_Data_Masking**: Hiding parts of sensitive information
-- **Secure_Storage**: Protecting data in browser storage
-- **Token_Expiration**: Automatic invalidation of old tokens
-- **Session_Timeout**: Automatic logout after inactivity
-- **Security_Warning**: Alert for sensitive operations
-- **Security_Audit**: Review of security practices
-- **Vulnerability_Scan**: Automated security testing
-- **Security_Incident**: Detected security breach or attempt
-- **Incident_Response**: Actions taken after security incident
+- **jest-axe**: Accessibility testing library
 
 ## Requirements
+
+**Requirements Structure:**
+Each requirement in this document follows a consistent structure:
+- **Requirement Number and Title**: Unique identifier and descriptive name
+- **User Story**: Business need in "As a [role], I want [feature], so that [benefit]" format
+- **Business Value**: Quantifiable or qualitative benefit to the organization
+- **Priority**: Criticality level (P0=Critical, P1=High, P2=Medium, P3=Low)
+- **Acceptance Criteria**: Testable conditions using EARS patterns (WHEN/THE/SHALL)
+
+**EARS Patterns Used:**
+- **Event-driven**: WHEN [trigger], THE System SHALL [response]
+- **Ubiquitous**: THE System SHALL [response] (always applies)
+- **State-driven**: WHILE [condition], THE System SHALL [response]
+- **Unwanted event**: IF [error condition], THEN THE System SHALL [response]
+
+**Requirement Categories:**
+- Core Modules (1-7): Dashboard, Students, Attendance, Grades, Scheduling, Teachers, Classes
+- Reporting and Analytics (8-9): Reports, AI Features
+- Administration (10, 50-52): Settings, SuperAdmin Portal, Tenant Provisioning, Domains
+- Compliance and Legal (21-23, 30-31, 38-39): Guardians, Legal Holds, Impersonation, COPPA, GDPR, Consent, Retention
+- Integrations (24-25): LTI 1.3, OneRoster
+- Advanced Features (26-29, 32-36, 40-49): Workflows, Credentials, Media, Content Simplification, Rules, Notifications, Schemas, Enrollments, Exams, Payments, Accessibility, Cache, IP Control, Webhooks, Bank Reconciliation, Risk Scoring, Schedule Optimization, Data Minimization, AI Models, Notification Fallback
+- System Management (53-60): Schema Migration, Audit Dashboard, Performance Monitoring, Backup/DR, Security Monitoring, Feature Flags, System Configuration, Multi-Language
+
+**Cross-Cutting Non-Functional Requirements:**
+These requirements apply to all features unless explicitly overridden:
+- **Performance**: API calls SHALL complete within 2 seconds on 3G networks (p95)
+- **Accessibility**: All features SHALL comply with WCAG 2.1 Level AA standards
+- **Security**: All API calls SHALL include authentication tokens and CSRF protection
+- **Error Handling**: All operations SHALL display user-friendly error messages with recovery options
+- **Offline Support**: Critical features (attendance, forms) SHALL support offline operation with sync
+- **Responsive Design**: All interfaces SHALL adapt to viewport widths from 320px to 2560px
+- **Internationalization**: All user-facing text SHALL support translation to 10 Indian languages
+- **Audit Logging**: All state-changing operations SHALL create audit log entries
+- **Data Validation**: All form inputs SHALL validate using Zod schemas matching backend
+- **Loading States**: All async operations SHALL display loading indicators (skeletons or spinners)
+
+---
 
 ### Requirement 1: Dashboard and Navigation System
 
 **User Story:** As a user, I want a role-based dashboard with intuitive navigation, so that I can quickly access relevant features and information for my role.
 
+**Business Value:** Reduces time-to-task by providing role-specific interfaces and minimizes training requirements through intuitive navigation patterns.
+
+**Priority:** Critical (P0) - Core system functionality required for all user interactions
+
 #### Acceptance Criteria
 
-1. WHEN a user logs in via POST /auth/api/v1/auth/login, THE System SHALL display a dashboard appropriate for their role (Admin, Teacher, Student, Guardian)
-2. THE System SHALL call GET /auth/userinfo to retrieve current user information
-3. THE System SHALL call GET /auth/permissions to retrieve user permissions for role-based access control
-4. THE System SHALL call GET /auth/permissions/fields/:resourceType to get field-level permissions
-5. THE System SHALL call GET /api/v1/hierarchy/tree to populate navigation with organizational structure
-6. THE System SHALL provide a responsive sidebar navigation with collapsible menu functionality
-7. THE System SHALL display a top header containing user profile access, notifications icon, and global search
-8. THE System SHALL show breadcrumb navigation indicating the current location within the application
-9. THE System SHALL display quick stats cards on the dashboard showing key metrics relevant to the user's role
-10. WHEN the viewport width is below 768px, THE System SHALL collapse the sidebar and provide a hamburger menu button
-11. THE System SHALL maintain navigation state across page transitions
-12. THE System SHALL highlight the active navigation item corresponding to the current route
-13. THE System SHALL support SSO login via GET /auth/api/v1/auth/sso/:provider for Google and Microsoft
-14. THE System SHALL handle MFA verification via POST /auth/api/v1/auth/mfa/verify when required
-15. THE System SHALL call POST /auth/logout to end user sessions
-16. THE System SHALL call POST /auth/token/refresh to refresh expired access tokens
-17. THE System SHALL call POST /auth/token/verify to validate token authenticity
+**Authentication and User Context:**
+1. WHEN a user successfully authenticates via POST /auth/api/v1/auth/login, THE System SHALL display a dashboard appropriate for the user's role (Admin, Teacher, Student, Guardian) within 2 seconds
+2. WHEN the dashboard loads, THE System SHALL call GET /auth/userinfo to retrieve current user information including name, email, role, and tenant
+3. WHEN the dashboard loads, THE System SHALL call GET /auth/permissions to retrieve user permissions for role-based access control
+4. WHEN field-level permissions are needed for a resource type, THE System SHALL call GET /auth/permissions/fields/:resourceType to retrieve field-level permissions
+
+**Navigation Structure:**
+5. WHEN the navigation menu loads, THE System SHALL call GET /api/v1/hierarchy/tree to populate navigation with organizational structure (institutes, centers, programs, batches)
+6. THE System SHALL provide a responsive sidebar navigation with collapsible menu functionality supporting up to 3 levels of hierarchy
+7. THE System SHALL display a top header containing user profile access, notifications icon with unread count, and global search input
+8. THE System SHALL display breadcrumb navigation indicating the current location within the application hierarchy
+9. THE System SHALL display quick stats cards on the dashboard showing key metrics relevant to the user's role (e.g., total students, attendance rate, pending tasks)
+
+**Responsive Behavior:**
+10. WHEN the viewport width is below 768px, THE System SHALL collapse the sidebar and provide a hamburger menu button in the top-left corner
+11. WHEN a user navigates between pages, THE System SHALL maintain navigation state (expanded/collapsed sections) across page transitions
+12. THE System SHALL highlight the active navigation item corresponding to the current route with primary-600 background color
+
+**Authentication Methods:**
+13. WHEN SSO login is initiated for Google or Microsoft, THE System SHALL call GET /auth/api/v1/auth/sso/:provider and redirect to provider's authentication page
+14. WHEN MFA is required for a user, THE System SHALL call POST /auth/api/v1/auth/mfa/verify with the 6-digit TOTP code to verify MFA tokens
+15. WHEN a user logs out, THE System SHALL call POST /auth/logout to end the user session and clear all cached data
+16. WHEN an access token expires (after 15 minutes), THE System SHALL call POST /auth/token/refresh using the refresh token to obtain a new access token
+17. WHEN token validation is needed before sensitive operations, THE System SHALL call POST /auth/token/verify to validate token authenticity and expiration
 
 ### Requirement 2: Student Management Module
 
 **User Story:** As an admin or teacher, I want to manage student records comprehensively, so that I can maintain accurate student information and perform administrative tasks efficiently.
 
+**Business Value:** Centralizes student data management, reduces data entry errors through validation, and enables bulk operations for administrative efficiency.
+
+**Priority:** Critical (P0) - Core functionality for student lifecycle management
+
 #### Acceptance Criteria
 
-1. THE System SHALL display a student list with pagination, search functionality, and filters by class, status, and enrollment date
-2. THE System SHALL provide a multi-step form for creating and editing students with sections for Personal Info, Contact, Enrollment, and Schema Fields
-3. WHEN viewing a student detail page, THE System SHALL display tabs for Profile, Attendance, Grades, Schedule, and Documents
-4. THE System SHALL support bulk operations including CSV import, data export, and bulk delete
-5. THE System SHALL allow photo upload with image preview and validation (max 5MB, JPEG/PNG formats)
-6. WHEN a user searches for students, THE System SHALL return results within 500ms for datasets up to 10,000 records
-7. THE System SHALL validate all student form fields according to the backend schema before submission
-8. WHEN a user checks for duplicate students, THE System SHALL call POST /api/v1/students/check-duplicates with firstName, lastName, dateOfBirth, and email
-9. THE System SHALL display AI-powered duplicate detection results with similarity scores
-10. WHEN viewing a student timeline, THE System SHALL call GET /api/v1/students/:studentId/timeline
-11. THE System SHALL support exporting student data via GET /api/v1/student-portability/:studentId/export in JSON-LD format
-12. THE System SHALL support importing student data via POST /api/v1/student-portability/import
-13. WHEN a student record is updated, THE System SHALL display an optimistic update and handle rollback on error
-14. THE System SHALL display appropriate error messages for failed operations with retry options
-15. THE System SHALL persist filter and sort preferences in session storage
+**Student List and Search:**
+1. THE System SHALL display a student list with pagination (configurable 10/25/50/100 items per page), search functionality (by name, email, ID), and filters by class, enrollment status, and enrollment date range
+2. WHEN a user searches for students with a query, THE System SHALL return results within 500ms for datasets up to 10,000 records using debounced search (300ms delay)
+
+**Student Form Management:**
+3. THE System SHALL provide a multi-step form for creating and editing students with sequential sections: Personal Info (name, DOB, gender), Contact (email, phone, address), Enrollment (program, batch, dates), and Schema Fields (custom tenant-defined fields)
+4. WHEN a user submits a student form, THE System SHALL validate all fields according to the backend Zod schema before submission, displaying inline validation errors
+
+**Student Detail View:**
+5. WHEN viewing a student detail page, THE System SHALL display tabs for Profile (personal information), Attendance (attendance history), Grades (academic performance), Schedule (class timetable), and Documents (uploaded files)
+
+**Bulk Operations:**
+6. THE System SHALL support bulk operations including CSV import (with field mapping interface), data export (CSV, Excel, PDF formats), and bulk delete (with confirmation modal showing affected count)
+
+**Photo Management:**
+7. THE System SHALL allow photo upload with image preview, client-side validation (max 5MB file size, JPEG/PNG formats only), and automatic image compression before upload
+
+**Duplicate Detection:**
+8. WHEN a user checks for duplicate students, THE System SHALL call POST /api/v1/students/check-duplicates with firstName, lastName, dateOfBirth, and email parameters
+9. WHEN duplicate detection completes, THE System SHALL display AI-powered duplicate detection results with similarity scores (0-100%) and side-by-side field comparison
+
+**Student Timeline and Portability:**
+10. WHEN viewing a student timeline, THE System SHALL call GET /api/v1/students/:studentId/timeline to retrieve chronological events (enrollment changes, grade submissions, attendance patterns)
+11. WHEN exporting student data for transfer, THE System SHALL call GET /api/v1/student-portability/:studentId/export to generate JSON-LD format export compliant with W3C standards
+12. WHEN importing student data from another system, THE System SHALL call POST /api/v1/student-portability/import with student data payload and display validation results
+
+**Optimistic Updates and Error Handling:**
+13. WHEN a student record is updated, THE System SHALL display an optimistic update (immediate UI change) and handle rollback on error with toast notification
+14. WHEN an operation fails, THE System SHALL display appropriate error messages with retry options and preserve form data for correction
+
+**User Preferences:**
+15. THE System SHALL persist filter selections, sort preferences, and pagination settings in session storage for continuity across page refreshes
 
 ### Requirement 3: Attendance Module
 
@@ -595,19 +383,19 @@ The frontend will integrate with this fully implemented backend API and follow t
 4. THE System SHALL display a sync status indicator showing pending offline records count
 5. THE System SHALL provide a manual sync button to trigger synchronization via POST /api/v1/attendance/sync
 6. WHEN synchronizing offline records, THE System SHALL send records array in the request body
-7. THE System SHALL call GET /api/v1/attendance/session/:sessionId to retrieve session attendance
-8. THE System SHALL call GET /api/v1/attendance/conflicts to display sync conflicts
+7. WHEN retrieving session attendance, THE System SHALL call GET /api/v1/attendance/session/:sessionId
+8. WHEN checking for conflicts, THE System SHALL call GET /api/v1/attendance/conflicts to display sync conflicts
 9. THE System SHALL display an attendance calendar view showing attendance patterns over time
-10. THE System SHALL generate attendance reports via POST /api/v1/attendance/reports/generate with date range and class filters
-11. THE System SHALL call GET /api/v1/attendance/reports/daily for daily reports
-12. THE System SHALL call GET /api/v1/attendance/reports/weekly for weekly reports
-13. THE System SHALL call GET /api/v1/attendance/reports/monthly for monthly reports
-14. THE System SHALL call GET /api/v1/attendance/reports/student/:studentId for individual student reports
+10. WHEN generating attendance reports, THE System SHALL call POST /api/v1/attendance/reports/generate with date range and class filters
+11. WHEN viewing daily reports, THE System SHALL call GET /api/v1/attendance/reports/daily
+12. WHEN viewing weekly reports, THE System SHALL call GET /api/v1/attendance/reports/weekly
+13. WHEN viewing monthly reports, THE System SHALL call GET /api/v1/attendance/reports/monthly
+14. WHEN viewing individual student reports, THE System SHALL call GET /api/v1/attendance/reports/student/:studentId
 15. THE System SHALL support export of attendance data to PDF and Excel formats
 16. WHEN marking attendance, THE System SHALL validate that the date is not in the future
-17. WHEN synchronizing offline records, THE System SHALL handle conflicts by preferring the most recent timestamp
-18. THE System SHALL display loading skeletons during data fetching operations
-19. THE System SHALL show toast notifications for successful attendance submissions
+17. WHEN synchronizing offline records with conflicts, THE System SHALL resolve conflicts by preferring the most recent timestamp
+18. WHEN fetching data, THE System SHALL display loading skeletons during data fetching operations
+19. WHEN attendance is submitted successfully, THE System SHALL show toast notifications
 
 ### Requirement 4: Grades and Assessment Module
 
@@ -620,21 +408,21 @@ The frontend will integrate with this fully implemented backend API and follow t
 3. THE System SHALL enforce required field validation before allowing grade submission
 4. WHEN creating a grade, THE System SHALL call POST /api/v1/assessments/grades with studentId, examId, score, and other required fields
 5. WHEN a grade record is finalized, THE System SHALL call POST /api/v1/assessments/grades/:gradeId/finalize to make it immutable
-6. THE System SHALL call GET /api/v1/assessments/grades/:gradeId/verify to verify grade signatures using RSA
-7. THE System SHALL call GET /api/v1/assessments/grades/:gradeId/history to display grade change history
+6. WHEN verifying grade signatures, THE System SHALL call GET /api/v1/assessments/grades/:gradeId/verify using RSA verification
+7. WHEN viewing grade history, THE System SHALL call GET /api/v1/assessments/grades/:gradeId/history to display grade change history
 8. THE System SHALL generate grade reports filtered by student, class, and term
-9. THE System SHALL call GET /api/v1/assessments/exams/:examId/statistics for exam statistics
+9. WHEN viewing exam statistics, THE System SHALL call GET /api/v1/assessments/exams/:examId/statistics
 10. THE System SHALL produce printable grade cards (report cards) for individual students
 11. THE System SHALL display grade distribution charts showing performance patterns
 12. THE System SHALL support export of grade data to PDF, Excel, and CSV formats
 13. WHEN entering grades, THE System SHALL provide keyboard navigation for efficient data entry
 14. THE System SHALL display validation errors inline next to the affected field
-15. THE System SHALL show a confirmation modal before finalizing grades
+15. WHEN finalizing grades, THE System SHALL show a confirmation modal before finalizing
 16. THE System SHALL maintain an audit trail of grade changes before finalization
-17. THE System SHALL support grade appeals via POST /api/v1/assessments/grades/:gradeId/appeals
-18. THE System SHALL call GET /api/v1/assessments/appeals/:appealId to view appeal details
-19. THE System SHALL call GET /api/v1/assessments/students/:studentId/appeals to list student appeals
-20. THE System SHALL call GET /api/v1/assessments/appeals/pending/:role to show pending appeals for approval
+17. WHEN submitting a grade appeal, THE System SHALL call POST /api/v1/assessments/grades/:gradeId/appeals
+18. WHEN viewing appeal details, THE System SHALL call GET /api/v1/assessments/appeals/:appealId
+19. WHEN listing student appeals, THE System SHALL call GET /api/v1/assessments/students/:studentId/appeals
+20. WHEN viewing pending appeals, THE System SHALL call GET /api/v1/assessments/appeals/pending/:role to show pending appeals for approval
 
 ### Requirement 5: Scheduling Module
 
@@ -646,16 +434,16 @@ The frontend will integrate with this fully implemented backend API and follow t
 2. WHEN validating a schedule, THE System SHALL call POST /api/v1/schedules/validate with teacherId, roomId, startTime, endTime, and other schedule details
 3. THE System SHALL detect conflicts including teacher double-booking, room double-booking, and student schedule conflicts
 4. WHEN creating a schedule slot, THE System SHALL call POST /api/v1/schedules with schedule details
-5. THE System SHALL call GET /api/v1/schedules to list schedule slots with filters
-6. THE System SHALL call GET /api/v1/schedules/:slot_id to retrieve specific schedule details
-7. THE System SHALL call PUT /api/v1/schedules/:slot_id to update schedule slots
-8. THE System SHALL call DELETE /api/v1/schedules/:slot_id to remove schedule slots
-9. THE System SHALL call GET /api/v1/schedules/conflicts/list to display all scheduling conflicts
-10. THE System SHALL integrate with AI-assisted schedule optimization via POST /api/v1/schedules/optimize
-11. THE System SHALL call GET /api/v1/schedules/proposals to list schedule proposals
-12. THE System SHALL call GET /api/v1/schedules/proposals/:proposal_id for proposal details
-13. THE System SHALL call POST /api/v1/schedules/proposals/:proposal_id/publish to publish approved schedules
-14. THE System SHALL call POST /api/v1/schedules/proposals/:proposal_id/reject to reject proposals
+5. WHEN listing schedules, THE System SHALL call GET /api/v1/schedules with appropriate filters
+6. WHEN retrieving specific schedule details, THE System SHALL call GET /api/v1/schedules/:slot_id
+7. WHEN updating schedule slots, THE System SHALL call PUT /api/v1/schedules/:slot_id
+8. WHEN removing schedule slots, THE System SHALL call DELETE /api/v1/schedules/:slot_id
+9. WHEN displaying conflicts, THE System SHALL call GET /api/v1/schedules/conflicts/list to display all scheduling conflicts
+10. WHEN requesting AI optimization, THE System SHALL call POST /api/v1/schedules/optimize
+11. WHEN listing schedule proposals, THE System SHALL call GET /api/v1/schedules/proposals
+12. WHEN viewing proposal details, THE System SHALL call GET /api/v1/schedules/proposals/:proposal_id
+13. WHEN publishing approved schedules, THE System SHALL call POST /api/v1/schedules/proposals/:proposal_id/publish
+14. WHEN rejecting proposals, THE System SHALL call POST /api/v1/schedules/proposals/:proposal_id/reject
 15. THE System SHALL display multiple schedule views including week view, day view, teacher view, room view, and student view
 16. THE System SHALL support schedule templates for recurring patterns
 17. THE System SHALL export schedules to iCal format for calendar integration
@@ -665,8 +453,8 @@ The frontend will integrate with this fully implemented backend API and follow t
 21. THE System SHALL prevent scheduling outside defined academic terms
 22. THE System SHALL display color-coded schedule items by subject or class type
 23. WHEN dragging schedule items, THE System SHALL show visual feedback for valid and invalid drop targets
-24. THE System SHALL call POST /api/v1/schedules/notify to send schedule notifications
-25. THE System SHALL call GET /api/v1/schedules/notifications/history for notification history
+24. WHEN sending schedule notifications, THE System SHALL call POST /api/v1/schedules/notify
+25. WHEN viewing notification history, THE System SHALL call GET /api/v1/schedules/notifications/history
 
 ### Requirement 6: Teacher Management Module
 
@@ -676,15 +464,15 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 1. THE System SHALL display a teacher list with search and filter capabilities
 2. THE System SHALL manage teachers through the user management system with role assignment
-3. THE System SHALL call GET /api/v1/hierarchy/:nodeId/children to retrieve teachers assigned to organizational units
+3. WHEN retrieving teachers assigned to organizational units, THE System SHALL call GET /api/v1/hierarchy/:nodeId/children
 4. THE System SHALL provide a teacher profile view showing assigned classes via enrollment queries
-5. THE System SHALL display a schedule view specific to each teacher via GET /api/v1/schedules with teacher filter
+5. WHEN viewing teacher schedules, THE System SHALL call GET /api/v1/schedules with teacher filter
 6. THE System SHALL show performance metrics for teachers including class count and student count
 7. THE System SHALL support creating and editing teacher records through user management endpoints
 8. WHEN viewing a teacher profile, THE System SHALL display all classes currently assigned to that teacher
-9. THE System SHALL validate teacher email addresses and phone numbers before submission
-10. THE System SHALL display appropriate error messages for duplicate teacher records
-11. THE System SHALL call GET /auth/permissions to determine teacher-specific permissions
+9. WHEN submitting teacher forms, THE System SHALL validate teacher email addresses and phone numbers before submission
+10. WHEN duplicate teacher records are detected, THE System SHALL display appropriate error messages
+11. WHEN determining teacher permissions, THE System SHALL call GET /auth/permissions
 12. THE System SHALL support teacher role assignment with granular permissions
 
 ### Requirement 7: Class Management Module
@@ -693,18 +481,18 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL display a class list with enrollment counts for each class via GET /api/v1/hierarchy/batches
-2. THE System SHALL provide a form for creating and editing class records via POST /api/v1/hierarchy/batches
+1. WHEN displaying class list, THE System SHALL call GET /api/v1/hierarchy/batches to show enrollment counts for each class
+2. WHEN creating or editing class records, THE System SHALL call POST /api/v1/hierarchy/batches
 3. WHEN viewing a class detail page, THE System SHALL call GET /api/v1/enrollments with class filter to display the class roster
-4. THE System SHALL call GET /api/v1/schedules with class filter to show the class schedule
-5. THE System SHALL call GET /api/v1/attendance/reports/generate with class filter for attendance summary
+4. WHEN viewing class schedule, THE System SHALL call GET /api/v1/schedules with class filter
+5. WHEN viewing attendance summary, THE System SHALL call GET /api/v1/attendance/reports/generate with class filter
 6. THE System SHALL validate class capacity limits before allowing student enrollment
 7. THE System SHALL prevent duplicate class codes within the same academic term
-8. WHEN a class is deleted via DELETE /api/v1/hierarchy/batches/:batchId, THE System SHALL display a confirmation modal warning about enrolled students
-9. THE System SHALL call GET /api/v1/hierarchy/:nodeId/children to navigate class hierarchy
-10. THE System SHALL support bulk enrollment via POST /api/v1/enrollments/bulk
+8. WHEN deleting a class via DELETE /api/v1/hierarchy/batches/:batchId, THE System SHALL display a confirmation modal warning about enrolled students
+9. WHEN navigating class hierarchy, THE System SHALL call GET /api/v1/hierarchy/:nodeId/children
+10. WHEN performing bulk enrollment, THE System SHALL call POST /api/v1/enrollments/bulk
 11. THE System SHALL display class metadata including program, center, and institute hierarchy
-12. THE System SHALL call GET /api/v1/enrollments/student/:studentId/history to show student's class history
+12. WHEN viewing student's class history, THE System SHALL call GET /api/v1/enrollments/student/:studentId/history
 
 ### Requirement 8: Reports and Analytics Module
 
@@ -712,13 +500,13 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL generate attendance reports via POST /api/v1/attendance/reports/generate filtered by student, class, and date range
-2. THE System SHALL call GET /api/v1/attendance/reports/daily for daily attendance reports
-3. THE System SHALL call GET /api/v1/attendance/reports/weekly for weekly attendance reports
-4. THE System SHALL call GET /api/v1/attendance/reports/monthly for monthly attendance reports
-5. THE System SHALL call GET /api/v1/attendance/reports/student/:studentId for individual student attendance reports
-6. THE System SHALL generate grade reports via GET /api/v1/assessments/exams/:examId/statistics showing performance and distribution statistics
-7. THE System SHALL call GET /api/v1/assessments/grades/:gradeId/history for grade history reports
+1. WHEN generating attendance reports, THE System SHALL call POST /api/v1/attendance/reports/generate filtered by student, class, and date range
+2. WHEN viewing daily attendance reports, THE System SHALL call GET /api/v1/attendance/reports/daily
+3. WHEN viewing weekly attendance reports, THE System SHALL call GET /api/v1/attendance/reports/weekly
+4. WHEN viewing monthly attendance reports, THE System SHALL call GET /api/v1/attendance/reports/monthly
+5. WHEN viewing individual student attendance reports, THE System SHALL call GET /api/v1/attendance/reports/student/:studentId
+6. WHEN generating grade reports, THE System SHALL call GET /api/v1/assessments/exams/:examId/statistics showing performance and distribution statistics
+7. WHEN viewing grade history reports, THE System SHALL call GET /api/v1/assessments/grades/:gradeId/history
 8. THE System SHALL generate enrollment reports with demographic breakdowns
 9. THE System SHALL provide a custom report builder allowing users to select data fields and filters
 10. THE System SHALL export reports to PDF format with proper formatting and page breaks
@@ -729,12 +517,12 @@ The frontend will integrate with this fully implemented backend API and follow t
 15. THE System SHALL cache report results for 5 minutes to improve performance for repeated requests
 16. THE System SHALL display charts and visualizations within reports using appropriate chart types
 17. THE System SHALL allow users to save report configurations for reuse
-18. THE System SHALL call POST /api/v1/audit-dashboard/reports/gdpr for GDPR compliance reports
-19. THE System SHALL call POST /api/v1/audit-dashboard/reports/ferpa for FERPA compliance reports
-20. THE System SHALL call GET /api/v1/audit-dashboard/summary for audit summary dashboards
-21. THE System SHALL call GET /api/v1/notifications/analytics for notification analytics
-22. THE System SHALL call GET /api/v1/notifications/analytics/segment for segment-specific analytics
-23. THE System SHALL call GET /api/v1/notifications/analytics/export to export notification analytics
+18. WHEN generating GDPR compliance reports, THE System SHALL call POST /api/v1/audit-dashboard/reports/gdpr
+19. WHEN generating FERPA compliance reports, THE System SHALL call POST /api/v1/audit-dashboard/reports/ferpa
+20. WHEN viewing audit summary dashboards, THE System SHALL call GET /api/v1/audit-dashboard/summary
+21. WHEN viewing notification analytics, THE System SHALL call GET /api/v1/notifications/analytics
+22. WHEN viewing segment-specific analytics, THE System SHALL call GET /api/v1/notifications/analytics/segment
+23. WHEN exporting notification analytics, THE System SHALL call GET /api/v1/notifications/analytics/export
 
 ### Requirement 9: AI Features Integration Module
 
@@ -742,36 +530,36 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call GET /api/v1/ai/kill-switch to check AI feature availability
-2. THE System SHALL call POST /api/v1/ai/kill-switch/toggle to enable or disable AI features
-3. THE System SHALL call GET /api/v1/ai/kill-switch/history to view kill switch history
-4. THE System SHALL call GET /api/v1/duplicate-review-queue to display potential duplicate student records
-5. THE System SHALL call POST /api/v1/duplicate-review-queue to add items to review queue
-6. THE System SHALL call GET /api/v1/duplicate-review-queue/:queue_id for duplicate details
-7. THE System SHALL call PATCH /api/v1/duplicate-review-queue/:queue_id/review to review and decide on duplicates
-8. THE System SHALL call GET /api/v1/duplicate-review-queue/stats/summary for queue statistics
+1. WHEN checking AI feature availability, THE System SHALL call GET /api/v1/ai/kill-switch
+2. WHEN toggling AI features, THE System SHALL call POST /api/v1/ai/kill-switch/toggle to enable or disable AI features
+3. WHEN viewing kill switch history, THE System SHALL call GET /api/v1/ai/kill-switch/history
+4. WHEN displaying potential duplicate student records, THE System SHALL call GET /api/v1/duplicate-review-queue
+5. WHEN adding items to review queue, THE System SHALL call POST /api/v1/duplicate-review-queue
+6. WHEN viewing duplicate details, THE System SHALL call GET /api/v1/duplicate-review-queue/:queue_id
+7. WHEN reviewing and deciding on duplicates, THE System SHALL call PATCH /api/v1/duplicate-review-queue/:queue_id/review
+8. WHEN viewing queue statistics, THE System SHALL call GET /api/v1/duplicate-review-queue/stats/summary
 9. THE System SHALL provide a duplicate detection UI displaying potential duplicates with side-by-side comparison
 10. WHEN merging records, THE System SHALL call POST /api/v1/merges with primaryStudentId, duplicateStudentId, and fieldSelections
-11. THE System SHALL call POST /api/v1/merges/impact-assessment to assess merge impact before execution
-12. THE System SHALL call GET /api/v1/merges/:mergeId to retrieve merge details
-13. THE System SHALL call GET /api/v1/merges/student/:studentId/history to view student merge history
-14. THE System SHALL call POST /api/v1/merges/:mergeId/restore to restore merged records
-15. THE System SHALL call GET /api/v1/merges/:mergeId/restore-preview to preview restore operations
-16. THE System SHALL call GET /api/v1/approvals/recommendations to list AI recommendations requiring approval
-17. THE System SHALL call GET /api/v1/approvals/recommendations/:id for recommendation details
-18. THE System SHALL call POST /api/v1/approvals/recommendations/:id/approve to approve AI recommendations
-19. THE System SHALL call POST /api/v1/approvals/recommendations/:id/reject to reject AI recommendations
-20. THE System SHALL call POST /api/v1/approvals/recommendations/:id/request-info to request more information
-21. THE System SHALL call GET /api/v1/approvals/stats for approval statistics
-22. THE System SHALL call GET /api/v1/approvals/recommendations/:id/audit for audit trails
-23. THE System SHALL call GET /api/v1/ai-models to list AI models
-24. THE System SHALL call GET /api/v1/ai-models/:modelId for model details
-25. THE System SHALL call GET /api/v1/ai-models/name/:modelName/production to get production model version
+11. WHEN assessing merge impact, THE System SHALL call POST /api/v1/merges/impact-assessment before execution
+12. WHEN retrieving merge details, THE System SHALL call GET /api/v1/merges/:mergeId
+13. WHEN viewing student merge history, THE System SHALL call GET /api/v1/merges/student/:studentId/history
+14. WHEN restoring merged records, THE System SHALL call POST /api/v1/merges/:mergeId/restore
+15. WHEN previewing restore operations, THE System SHALL call GET /api/v1/merges/:mergeId/restore-preview
+16. WHEN listing AI recommendations requiring approval, THE System SHALL call GET /api/v1/approvals/recommendations
+17. WHEN viewing recommendation details, THE System SHALL call GET /api/v1/approvals/recommendations/:id
+18. WHEN approving AI recommendations, THE System SHALL call POST /api/v1/approvals/recommendations/:id/approve
+19. WHEN rejecting AI recommendations, THE System SHALL call POST /api/v1/approvals/recommendations/:id/reject
+20. WHEN requesting more information, THE System SHALL call POST /api/v1/approvals/recommendations/:id/request-info
+21. WHEN viewing approval statistics, THE System SHALL call GET /api/v1/approvals/stats
+22. WHEN viewing audit trails, THE System SHALL call GET /api/v1/approvals/recommendations/:id/audit
+23. WHEN listing AI models, THE System SHALL call GET /api/v1/ai-models
+24. WHEN viewing model details, THE System SHALL call GET /api/v1/ai-models/:modelId
+25. WHEN getting production model version, THE System SHALL call GET /api/v1/ai-models/name/:modelName/production
 26. THE System SHALL display explainability panels showing SHAP values and confidence scores for AI predictions
 27. THE System SHALL show an AI kill switch status indicator in the UI
 28. WHEN displaying duplicate suggestions, THE System SHALL show similarity scores as percentages
 29. WHEN merging records, THE System SHALL require confirmation before executing the merge
-30. THE System SHALL display a warning when AI features are disabled via kill switch
+30. WHEN AI features are disabled via kill switch, THE System SHALL display a warning
 31. THE System SHALL log all AI-assisted decisions in the audit log
 32. THE System SHALL display contributing factors for AI decisions in order of importance
 
@@ -781,35 +569,35 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call POST /api/v1/tenants to create new tenants
-2. THE System SHALL call GET /api/v1/tenants to list all tenants
-3. THE System SHALL call GET /api/v1/tenants/:tenantId to retrieve tenant details
-4. THE System SHALL call PATCH /api/v1/tenants/:tenantId to update tenant settings
-5. THE System SHALL call GET /api/v1/tenants/search to search tenants
-6. THE System SHALL call GET /api/v1/tenants/subdomain/:subdomain to get tenant by subdomain
-7. THE System SHALL call GET /api/v1/domains to list tenant domains
-8. THE System SHALL call POST /api/v1/domains to add custom domains
-9. THE System SHALL call POST /api/v1/domains/:domainId/verify to verify domain ownership
-10. THE System SHALL call DELETE /api/v1/domains/:domainId to remove domains
-11. THE System SHALL call POST /api/v1/domains/:domainId/provision-ssl to provision SSL certificates
-12. THE System SHALL call GET /api/v1/hierarchy/institutes to list institutes
-13. THE System SHALL call POST /api/v1/hierarchy/institutes to create institutes
-14. THE System SHALL call GET /api/v1/hierarchy/centers to list centers
-15. THE System SHALL call POST /api/v1/hierarchy/centers to create centers
-16. THE System SHALL call GET /api/v1/hierarchy/programs to list programs
-17. THE System SHALL call POST /api/v1/hierarchy/programs to create programs
-18. THE System SHALL call GET /api/v1/hierarchy/batches to list batches
-19. THE System SHALL call POST /api/v1/hierarchy/batches to create batches
-20. THE System SHALL call GET /api/v1/audit-logs to view audit logs with filtering
-21. THE System SHALL call GET /api/v1/audit-logs/event-types to get available event types
-22. THE System SHALL call GET /api/v1/audit-logs/actions to get action types
-23. THE System SHALL call POST /api/v1/audit-logs/export to export audit logs
-24. THE System SHALL call POST /api/v1/audit-logs/verify to verify hash chain integrity
-25. THE System SHALL call GET /api/v1/audit-dashboard/summary for audit summary
-26. THE System SHALL call GET /api/v1/audit-dashboard/recent-activity for recent activity
-27. THE System SHALL call GET /api/v1/audit-dashboard/suspicious-events for suspicious events
-28. THE System SHALL call POST /api/v1/audit-dashboard/reports/gdpr to generate GDPR reports
-29. THE System SHALL call POST /api/v1/audit-dashboard/reports/ferpa to generate FERPA reports
+1. WHEN creating new tenants, THE System SHALL call POST /api/v1/tenants
+2. WHEN listing all tenants, THE System SHALL call GET /api/v1/tenants
+3. WHEN retrieving tenant details, THE System SHALL call GET /api/v1/tenants/:tenantId
+4. WHEN updating tenant settings, THE System SHALL call PATCH /api/v1/tenants/:tenantId
+5. WHEN searching tenants, THE System SHALL call GET /api/v1/tenants/search
+6. WHEN getting tenant by subdomain, THE System SHALL call GET /api/v1/tenants/subdomain/:subdomain
+7. WHEN listing tenant domains, THE System SHALL call GET /api/v1/domains
+8. WHEN adding custom domains, THE System SHALL call POST /api/v1/domains
+9. WHEN verifying domain ownership, THE System SHALL call POST /api/v1/domains/:domainId/verify
+10. WHEN removing domains, THE System SHALL call DELETE /api/v1/domains/:domainId
+11. WHEN provisioning SSL certificates, THE System SHALL call POST /api/v1/domains/:domainId/provision-ssl
+12. WHEN listing institutes, THE System SHALL call GET /api/v1/hierarchy/institutes
+13. WHEN creating institutes, THE System SHALL call POST /api/v1/hierarchy/institutes
+14. WHEN listing centers, THE System SHALL call GET /api/v1/hierarchy/centers
+15. WHEN creating centers, THE System SHALL call POST /api/v1/hierarchy/centers
+16. WHEN listing programs, THE System SHALL call GET /api/v1/hierarchy/programs
+17. WHEN creating programs, THE System SHALL call POST /api/v1/hierarchy/programs
+18. WHEN listing batches, THE System SHALL call GET /api/v1/hierarchy/batches
+19. WHEN creating batches, THE System SHALL call POST /api/v1/hierarchy/batches
+20. WHEN viewing audit logs, THE System SHALL call GET /api/v1/audit-logs with filtering
+21. WHEN getting available event types, THE System SHALL call GET /api/v1/audit-logs/event-types
+22. WHEN getting action types, THE System SHALL call GET /api/v1/audit-logs/actions
+23. WHEN exporting audit logs, THE System SHALL call POST /api/v1/audit-logs/export
+24. WHEN verifying hash chain integrity, THE System SHALL call POST /api/v1/audit-logs/verify
+25. WHEN viewing audit summary, THE System SHALL call GET /api/v1/audit-dashboard/summary
+26. WHEN viewing recent activity, THE System SHALL call GET /api/v1/audit-dashboard/recent-activity
+27. WHEN viewing suspicious events, THE System SHALL call GET /api/v1/audit-dashboard/suspicious-events
+28. WHEN generating GDPR reports, THE System SHALL call POST /api/v1/audit-dashboard/reports/gdpr
+29. WHEN generating FERPA reports, THE System SHALL call POST /api/v1/audit-dashboard/reports/ferpa
 30. THE System SHALL provide tenant settings configuration including name, domain, and branding options
 31. THE System SHALL support user management with CRUD operations for user accounts
 32. THE System SHALL provide role management with granular permission assignment
@@ -831,14 +619,14 @@ The frontend will integrate with this fully implemented backend API and follow t
 1. THE System SHALL comply with WCAG 2.1 Level AA accessibility standards
 2. THE System SHALL support full keyboard navigation for all interactive elements
 3. THE System SHALL provide screen reader support with appropriate ARIA labels and roles
-4. THE System SHALL manage focus programmatically when opening modals, displaying errors, and navigating between pages
+4. WHEN opening modals, displaying errors, or navigating between pages, THE System SHALL manage focus programmatically
 5. THE System SHALL ensure all touch targets are minimum 44x44 pixels for mobile accessibility
 6. THE System SHALL maintain color contrast ratios of at least 4.5:1 for normal text and 3:1 for large text
-7. THE System SHALL display loading states with skeleton screens during data fetching
+7. WHEN fetching data, THE System SHALL display loading states with skeleton screens
 8. THE System SHALL implement error boundaries to gracefully handle component errors
-9. THE System SHALL display toast notifications for user actions with appropriate success, error, and info styling
+9. WHEN user actions complete, THE System SHALL display toast notifications with appropriate success, error, and info styling
 10. WHEN an error occurs, THE System SHALL display a user-friendly error message with recovery options
-11. THE System SHALL announce dynamic content changes to screen readers using ARIA live regions
+11. WHEN dynamic content changes, THE System SHALL announce changes to screen readers using ARIA live regions
 12. THE System SHALL provide skip navigation links for keyboard users
 13. THE System SHALL ensure form labels are properly associated with input fields
 14. THE System SHALL display focus indicators with 2px ring for all focusable elements
@@ -853,14 +641,14 @@ The frontend will integrate with this fully implemented backend API and follow t
 2. THE System SHALL use SQLite for offline storage in mobile PWA applications
 3. THE System SHALL implement optimistic UI updates for create, update, and delete operations
 4. THE System SHALL implement error handling with automatic retry logic for failed network requests
-5. THE System SHALL validate all form inputs using Zod schemas before submission
+5. WHEN submitting forms, THE System SHALL validate all form inputs using Zod schemas before submission
 6. THE System SHALL support file uploads for photos, documents, and CSV imports with progress indicators
 7. WHEN network connectivity is restored, THE System SHALL automatically synchronize offline data
 8. THE System SHALL display sync status indicators showing pending operations count
 9. WHEN an optimistic update fails, THE System SHALL rollback the UI change and display an error message
 10. THE System SHALL retry failed requests up to 3 times with exponential backoff
-11. THE System SHALL validate file uploads for type, size, and format before uploading
-12. THE System SHALL display upload progress as a percentage for files larger than 1MB
+11. WHEN uploading files, THE System SHALL validate file uploads for type, size, and format before uploading
+12. WHEN uploading files larger than 1MB, THE System SHALL display upload progress as a percentage
 13. THE System SHALL store authentication tokens securely in localStorage with expiration handling
 14. THE System SHALL support offline form data entry with local validation
 15. THE System SHALL queue offline operations in order of creation timestamp
@@ -880,10 +668,10 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 1. THE System SHALL implement client-side routing using React Router
 2. THE System SHALL protect authenticated routes requiring valid session tokens
-3. THE System SHALL redirect unauthenticated users to the login page
+3. WHEN unauthenticated users access protected routes, THE System SHALL redirect them to the login page
 4. THE System SHALL preserve the intended destination URL and redirect after successful login
 5. THE System SHALL implement role-based route protection preventing unauthorized access
-6. THE System SHALL display a 404 page for invalid routes
+6. WHEN invalid routes are accessed, THE System SHALL display a 404 page
 7. THE System SHALL support deep linking to specific resources (e.g., student detail pages)
 8. WHEN navigating between pages, THE System SHALL preserve scroll position for list views
 9. THE System SHALL update the browser title to reflect the current page
@@ -896,7 +684,7 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. THE System SHALL cache API responses for reference data (classes, teachers, terms) for 10 minutes
-2. THE System SHALL invalidate cached data when related mutations occur
+2. WHEN related mutations occur, THE System SHALL invalidate cached data
 3. THE System SHALL store user preferences in localStorage for persistence across sessions
 4. THE System SHALL implement request deduplication to prevent duplicate simultaneous API calls
 5. WHEN displaying lists, THE System SHALL implement pagination with configurable page sizes
@@ -945,15 +733,15 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. THE System SHALL display user-friendly error messages avoiding technical jargon
-2. THE System SHALL provide specific error messages indicating the field and issue for validation errors
+2. WHEN validation errors occur, THE System SHALL provide specific error messages indicating the field and issue
 3. THE System SHALL implement error boundaries to catch and display component errors gracefully
-4. THE System SHALL provide retry buttons for failed network requests
+4. WHEN network requests fail, THE System SHALL provide retry buttons
 5. THE System SHALL log errors to the console with detailed information for debugging
 6. WHEN a session expires, THE System SHALL display a modal prompting re-authentication
 7. THE System SHALL display different error messages for network errors, validation errors, and server errors
 8. WHEN an error occurs during form submission, THE System SHALL preserve form data for retry
-9. THE System SHALL implement fallback UI for failed component loads
-10. THE System SHALL display contact support information for unrecoverable errors
+9. WHEN component loads fail, THE System SHALL implement fallback UI
+10. WHEN unrecoverable errors occur, THE System SHALL display contact support information
 
 ### Requirement 18: Responsive Design and Mobile Support
 
@@ -964,8 +752,8 @@ The frontend will integrate with this fully implemented backend API and follow t
 1. THE System SHALL implement responsive layouts adapting to viewport widths from 320px to 2560px
 2. THE System SHALL provide touch-friendly interfaces with appropriate gesture support
 3. THE System SHALL optimize forms for mobile input with appropriate keyboard types
-4. THE System SHALL collapse navigation into a hamburger menu on screens below 768px width
-5. THE System SHALL stack cards and tables vertically on mobile devices
+4. WHEN screens are below 768px width, THE System SHALL collapse navigation into a hamburger menu
+5. WHEN displaying on mobile devices, THE System SHALL stack cards and tables vertically
 6. THE System SHALL use mobile-optimized date and time pickers
 7. WHEN displaying tables on mobile, THE System SHALL provide horizontal scrolling or card-based layouts
 8. THE System SHALL ensure all interactive elements are easily tappable on touch devices
@@ -979,15 +767,15 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. THE System SHALL store authentication tokens securely in localStorage with HttpOnly consideration
-2. THE System SHALL clear sensitive data from memory when users log out
+2. WHEN users log out, THE System SHALL clear sensitive data from memory
 3. THE System SHALL implement CSRF protection for state-changing operations
 4. THE System SHALL sanitize user inputs to prevent XSS attacks
-5. THE System SHALL validate all data on the client side before submission
+5. WHEN submitting data, THE System SHALL validate all data on the client side before submission
 6. THE System SHALL mask sensitive information (e.g., partial SSN display)
 7. WHEN displaying student photos, THE System SHALL require authentication for image URLs
 8. THE System SHALL implement rate limiting on the client side to prevent abuse
 9. THE System SHALL log security-relevant events for audit purposes
-10. THE System SHALL display security warnings for sensitive operations (e.g., bulk delete)
+10. WHEN performing sensitive operations (e.g., bulk delete), THE System SHALL display security warnings
 
 ### Requirement 20: Internationalization and Localization
 
@@ -1021,22 +809,22 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating a guardian, THE System SHALL call POST /api/v1/guardians with guardian details
-2. THE System SHALL call GET /api/v1/guardians/:guardianId to retrieve guardian information
-3. THE System SHALL call PUT /api/v1/guardians/:guardianId to update guardian details
-4. THE System SHALL call DELETE /api/v1/guardians/:guardianId to remove guardians
+2. WHEN retrieving guardian information, THE System SHALL call GET /api/v1/guardians/:guardianId
+3. WHEN updating guardian details, THE System SHALL call PUT /api/v1/guardians/:guardianId
+4. WHEN removing guardians, THE System SHALL call DELETE /api/v1/guardians/:guardianId
 5. WHEN creating guardian-student relationships, THE System SHALL call POST /api/v1/guardians/relationships
-6. THE System SHALL call GET /api/v1/guardians/students/:studentId/guardians to list student's guardians
-7. THE System SHALL call GET /api/v1/guardians/:guardianId/students to list guardian's students
-8. THE System SHALL call PUT /api/v1/guardians/relationships/:relationshipId to update relationships
-9. THE System SHALL call DELETE /api/v1/guardians/relationships/:relationshipId to remove relationships
-10. THE System SHALL call GET /api/v1/guardians/:guardianId/access/:studentId/:resourceType to check guardian access permissions
-11. THE System SHALL call GET /api/v1/guardians/students/:studentId/authorized/:resourceType to get authorized guardians for resources
-12. THE System SHALL call PUT /api/v1/guardians/relationships/:relationshipId/custody to update custody status
+6. WHEN listing student's guardians, THE System SHALL call GET /api/v1/guardians/students/:studentId/guardians
+7. WHEN listing guardian's students, THE System SHALL call GET /api/v1/guardians/:guardianId/students
+8. WHEN updating relationships, THE System SHALL call PUT /api/v1/guardians/relationships/:relationshipId
+9. WHEN removing relationships, THE System SHALL call DELETE /api/v1/guardians/relationships/:relationshipId
+10. WHEN checking guardian access permissions, THE System SHALL call GET /api/v1/guardians/:guardianId/access/:studentId/:resourceType
+11. WHEN getting authorized guardians for resources, THE System SHALL call GET /api/v1/guardians/students/:studentId/authorized/:resourceType
+12. WHEN updating custody status, THE System SHALL call PUT /api/v1/guardians/relationships/:relationshipId/custody
 13. WHEN managing emergency contacts, THE System SHALL call POST /api/v1/guardians/students/:studentId/emergency-contacts
-14. THE System SHALL call GET /api/v1/guardians/students/:studentId/emergency-contacts to list emergency contacts
-15. THE System SHALL call PUT /api/v1/guardians/emergency-contacts/:contactId to update emergency contacts
-16. THE System SHALL call DELETE /api/v1/guardians/emergency-contacts/:contactId to remove emergency contacts
-17. THE System SHALL call POST /api/v1/guardians/students/:studentId/emergency-contacts/reorder to reorder emergency contact priority
+14. WHEN listing emergency contacts, THE System SHALL call GET /api/v1/guardians/students/:studentId/emergency-contacts
+15. WHEN updating emergency contacts, THE System SHALL call PUT /api/v1/guardians/emergency-contacts/:contactId
+16. WHEN removing emergency contacts, THE System SHALL call DELETE /api/v1/guardians/emergency-contacts/:contactId
+17. WHEN reordering emergency contact priority, THE System SHALL call POST /api/v1/guardians/students/:studentId/emergency-contacts/reorder
 18. THE System SHALL display guardian access levels and permissions clearly
 19. THE System SHALL validate guardian relationships before allowing access to student data
 20. THE System SHALL support multiple guardians per student with different access levels
@@ -1048,16 +836,16 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating a legal hold, THE System SHALL call POST /api/v1/legal-hold with case details and affected entities
-2. THE System SHALL call GET /api/v1/legal-hold to list all active legal holds
-3. THE System SHALL call GET /api/v1/legal-hold/:holdId to retrieve legal hold details
-4. THE System SHALL call POST /api/v1/legal-hold/:caseId/release to release a legal hold
-5. THE System SHALL call GET /api/v1/legal-hold/check/:entityType/:entityId to check if an entity is on legal hold
-6. THE System SHALL call POST /api/v1/legal-hold/impact-assessment to assess the impact of placing a legal hold
-7. THE System SHALL display clear warnings when attempting to delete or modify data under legal hold
+2. WHEN listing all active legal holds, THE System SHALL call GET /api/v1/legal-hold
+3. WHEN retrieving legal hold details, THE System SHALL call GET /api/v1/legal-hold/:holdId
+4. WHEN releasing a legal hold, THE System SHALL call POST /api/v1/legal-hold/:caseId/release
+5. WHEN checking if an entity is on legal hold, THE System SHALL call GET /api/v1/legal-hold/check/:entityType/:entityId
+6. WHEN assessing the impact of placing a legal hold, THE System SHALL call POST /api/v1/legal-hold/impact-assessment
+7. WHEN attempting to delete or modify data under legal hold, THE System SHALL display clear warnings
 8. THE System SHALL prevent deletion of data under legal hold
 9. THE System SHALL display legal hold status prominently on affected records
 10. THE System SHALL maintain audit logs of all legal hold operations
-11. THE System SHALL notify relevant parties when legal holds are placed or released
+11. WHEN legal holds are placed or released, THE System SHALL notify relevant parties
 12. THE System SHALL support filtering and searching legal holds by case number, date, and entity type
 
 ### Requirement 23: SuperAdmin Impersonation
@@ -1067,16 +855,16 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN requesting impersonation, THE System SHALL call POST /api/v1/impersonation/request with target user and justification
-2. THE System SHALL call POST /api/v1/impersonation/approve/:requestId for approval workflow
-3. THE System SHALL call POST /api/v1/impersonation/reject/:requestId to reject impersonation requests
+2. WHEN approving impersonation, THE System SHALL call POST /api/v1/impersonation/approve/:requestId for approval workflow
+3. WHEN rejecting impersonation requests, THE System SHALL call POST /api/v1/impersonation/reject/:requestId
 4. WHEN starting impersonation, THE System SHALL call POST /api/v1/impersonation/start with approved request details
-5. THE System SHALL call POST /api/v1/impersonation/end/:sessionId to end impersonation sessions
-6. THE System SHALL call GET /api/v1/impersonation/session/:sessionId to retrieve session details
-7. THE System SHALL call GET /api/v1/impersonation/pending to list pending impersonation requests
-8. THE System SHALL call GET /api/v1/impersonation/audit-report to generate audit reports
-9. THE System SHALL call POST /api/v1/impersonation/log-action to log all actions during impersonation
-10. THE System SHALL display a prominent banner when in impersonation mode showing target user name and session expiration time
-11. THE System SHALL require multi-factor authentication before allowing impersonation
+5. WHEN ending impersonation sessions, THE System SHALL call POST /api/v1/impersonation/end/:sessionId
+6. WHEN retrieving session details, THE System SHALL call GET /api/v1/impersonation/session/:sessionId
+7. WHEN listing pending impersonation requests, THE System SHALL call GET /api/v1/impersonation/pending
+8. WHEN generating audit reports, THE System SHALL call GET /api/v1/impersonation/audit-report
+9. WHEN logging actions during impersonation, THE System SHALL call POST /api/v1/impersonation/log-action
+10. WHEN in impersonation mode, THE System SHALL display a prominent banner showing target user name and session expiration time
+11. WHEN allowing impersonation, THE System SHALL require multi-factor authentication before allowing impersonation
 12. THE System SHALL enforce time limits on impersonation sessions (maximum 4 hours)
 13. THE System SHALL log all actions performed during impersonation with impersonation context
 14. THE System SHALL display impersonation status in the UI header
@@ -1086,14 +874,14 @@ The frontend will integrate with this fully implemented backend API and follow t
 18. THE System SHALL automatically assign a different SuperAdmin for approval
 19. THE System SHALL grant full access (not view-only) to impersonated user's capabilities during impersonation sessions
 20. THE System SHALL allow SuperAdmins to perform any action the target user can perform including create, read, update, and delete operations
-21. THE System SHALL send email notifications to approvers when impersonation is requested
-22. THE System SHALL send email notifications to requesters when impersonation is approved or rejected
+21. WHEN impersonation is requested, THE System SHALL send email notifications to approvers
+22. WHEN impersonation is approved or rejected, THE System SHALL send email notifications to requesters
 23. THE System SHALL display impersonation request history with justifications and approvers
 24. THE System SHALL support searching and filtering impersonation audit logs by date, admin, target user, and action type
 25. THE System SHALL display session timer counting down in the impersonation banner
-26. THE System SHALL automatically expire sessions after 4 hours and log the expiration
+26. WHEN sessions reach 4 hours, THE System SHALL automatically expire sessions and log the expiration
 27. THE System SHALL prevent SuperAdmins from approving their own impersonation requests
-28. THE System SHALL display clear warnings about full access capabilities before starting impersonation
+28. WHEN starting impersonation, THE System SHALL display clear warnings about full access capabilities
 29. THE System SHALL include impersonation context in all audit log entries created during impersonation sessions
 30. THE System SHALL generate comprehensive audit reports showing all impersonation sessions with duration, actions performed, and justifications
 
@@ -1104,17 +892,17 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN registering an LTI platform, THE System SHALL call POST /api/v1/lti/platforms with platform configuration
-2. THE System SHALL call GET /api/v1/lti/platforms to list registered LTI platforms
+2. WHEN listing registered LTI platforms, THE System SHALL call GET /api/v1/lti/platforms
 3. WHEN initiating LTI login, THE System SHALL call POST /api/v1/lti/login with OIDC parameters
 4. WHEN launching LTI resources, THE System SHALL call POST /api/v1/lti/launch with LTI launch parameters
-5. THE System SHALL call GET /api/v1/lti/deep-link/resources to retrieve available deep link resources
-6. THE System SHALL call POST /api/v1/lti/deep-link/response to handle deep link selections
+5. WHEN retrieving available deep link resources, THE System SHALL call GET /api/v1/lti/deep-link/resources
+6. WHEN handling deep link selections, THE System SHALL call POST /api/v1/lti/deep-link/response
 7. WHEN submitting grades to LMS, THE System SHALL call POST /api/v1/lti/grades/:lineItemId
-8. THE System SHALL call POST /api/v1/lti/roster/sync to synchronize roster data from LMS
+8. WHEN synchronizing roster data from LMS, THE System SHALL call POST /api/v1/lti/roster/sync
 9. THE System SHALL display LTI platform configuration interface
 10. THE System SHALL validate LTI 1.3 security requirements including JWT validation
 11. THE System SHALL support LTI Advantage services (Assignment and Grade Services, Names and Role Provisioning Service, Deep Linking)
-12. THE System SHALL handle LTI launch errors gracefully with user-friendly messages
+12. WHEN LTI launch errors occur, THE System SHALL handle errors gracefully with user-friendly messages
 
 ### Requirement 25: OneRoster Export
 
@@ -1123,9 +911,9 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating an export, THE System SHALL call POST /api/v1/oneroster/exports with export parameters
-2. THE System SHALL call GET /api/v1/oneroster/exports/:exportId to check export status
-3. THE System SHALL call GET /api/v1/oneroster/exports/:exportId/download to download the export ZIP file
-4. THE System SHALL call DELETE /api/v1/oneroster/exports/:exportId to remove old exports
+2. WHEN checking export status, THE System SHALL call GET /api/v1/oneroster/exports/:exportId
+3. WHEN downloading the export ZIP file, THE System SHALL call GET /api/v1/oneroster/exports/:exportId/download
+4. WHEN removing old exports, THE System SHALL call DELETE /api/v1/oneroster/exports/:exportId
 5. THE System SHALL display export progress with status updates
 6. THE System SHALL validate OneRoster v1.1 format compliance
 7. THE System SHALL include all required OneRoster entities (orgs, academicSessions, courses, classes, users, enrollments)
@@ -1140,17 +928,17 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating a workflow, THE System SHALL call POST /api/v1/workflows with workflow definition
-2. THE System SHALL call GET /api/v1/workflows to list all workflows
-3. THE System SHALL call GET /api/v1/workflows/:id to retrieve workflow details
-4. THE System SHALL call PUT /api/v1/workflows/:id to update workflow definitions
-5. THE System SHALL call POST /api/v1/workflows/:id/publish to publish workflows
-6. THE System SHALL call POST /api/v1/workflows/:id/test to test workflows in sandbox mode
+2. WHEN listing all workflows, THE System SHALL call GET /api/v1/workflows
+3. WHEN retrieving workflow details, THE System SHALL call GET /api/v1/workflows/:id
+4. WHEN updating workflow definitions, THE System SHALL call PUT /api/v1/workflows/:id
+5. WHEN publishing workflows, THE System SHALL call POST /api/v1/workflows/:id/publish
+6. WHEN testing workflows in sandbox mode, THE System SHALL call POST /api/v1/workflows/:id/test
 7. WHEN creating A/B tests, THE System SHALL call POST /api/v1/workflows/ab-tests
-8. THE System SHALL call POST /api/v1/workflows/ab-tests/:id/start to start A/B tests
-9. THE System SHALL call POST /api/v1/workflows/:id/deploy to deploy workflows to production
-10. THE System SHALL call GET /api/v1/workflows/:id/executions to view workflow execution history
-11. THE System SHALL call GET /api/v1/workflows/executions/:executionId for execution details
-12. THE System SHALL call DELETE /api/v1/workflows/:id to delete workflows
+8. WHEN starting A/B tests, THE System SHALL call POST /api/v1/workflows/ab-tests/:id/start
+9. WHEN deploying workflows to production, THE System SHALL call POST /api/v1/workflows/:id/deploy
+10. WHEN viewing workflow execution history, THE System SHALL call GET /api/v1/workflows/:id/executions
+11. WHEN viewing execution details, THE System SHALL call GET /api/v1/workflows/executions/:executionId
+12. WHEN deleting workflows, THE System SHALL call DELETE /api/v1/workflows/:id
 13. THE System SHALL provide a visual workflow builder with drag-and-drop nodes
 14. THE System SHALL support workflow triggers (time-based, event-based, manual)
 15. THE System SHALL support workflow actions (send notification, update record, call API, conditional logic)
@@ -1164,12 +952,12 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN issuing a credential, THE System SHALL call POST /api/v1/credentials/issue with credential details
-2. THE System SHALL call GET /api/v1/credentials/verify/:credentialId to verify credential authenticity
-3. THE System SHALL call POST /api/v1/credentials/revoke to revoke credentials
-4. THE System SHALL call POST /api/v1/credentials/anchor-blockchain to anchor credentials to blockchain
-5. THE System SHALL call GET /api/v1/credentials/history/:credentialId to view credential history
-6. THE System SHALL call POST /api/v1/credentials/batch-issue for bulk credential issuance
-7. THE System SHALL call GET /api/v1/credentials/qr/:credentialId to generate QR codes for credentials
+2. WHEN verifying credential authenticity, THE System SHALL call GET /api/v1/credentials/verify/:credentialId
+3. WHEN revoking credentials, THE System SHALL call POST /api/v1/credentials/revoke
+4. WHEN anchoring credentials to blockchain, THE System SHALL call POST /api/v1/credentials/anchor-blockchain
+5. WHEN viewing credential history, THE System SHALL call GET /api/v1/credentials/history/:credentialId
+6. WHEN performing bulk credential issuance, THE System SHALL call POST /api/v1/credentials/batch-issue
+7. WHEN generating QR codes for credentials, THE System SHALL call GET /api/v1/credentials/qr/:credentialId
 8. THE System SHALL display credential verification status with blockchain confirmation
 9. THE System SHALL support W3C Verifiable Credentials standard
 10. THE System SHALL display credential QR codes for mobile verification
@@ -1183,15 +971,15 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN uploading media, THE System SHALL call POST /api/v1/media/upload with multipart/form-data
-2. THE System SHALL call GET /api/v1/media/stats to display storage statistics
-3. THE System SHALL call POST /api/v1/media/lifecycle/apply to apply lifecycle policies
-4. THE System SHALL call GET /api/v1/media/:id to retrieve media metadata
-5. THE System SHALL call GET /api/v1/media/:id/url to get signed URLs for secure access
-6. THE System SHALL call POST /api/v1/media/:id/transition to transition storage tiers
-7. THE System SHALL call DELETE /api/v1/media/:id to delete media files
-8. THE System SHALL display upload progress for files larger than 1MB
+2. WHEN displaying storage statistics, THE System SHALL call GET /api/v1/media/stats
+3. WHEN applying lifecycle policies, THE System SHALL call POST /api/v1/media/lifecycle/apply
+4. WHEN retrieving media metadata, THE System SHALL call GET /api/v1/media/:id
+5. WHEN getting signed URLs for secure access, THE System SHALL call GET /api/v1/media/:id/url
+6. WHEN transitioning storage tiers, THE System SHALL call POST /api/v1/media/:id/transition
+7. WHEN deleting media files, THE System SHALL call DELETE /api/v1/media/:id
+8. WHEN uploading files larger than 1MB, THE System SHALL display upload progress
 9. THE System SHALL support drag-and-drop file uploads
-10. THE System SHALL validate file types and sizes before upload
+10. WHEN uploading files, THE System SHALL validate file types and sizes before upload
 11. THE System SHALL display media thumbnails for images and videos
 12. THE System SHALL support bulk media operations
 13. THE System SHALL display storage tier information (hot, warm, cold, archive)
@@ -1204,10 +992,10 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN simplifying content, THE System SHALL call POST /api/v1/content/simplify with content and target reading level
-2. THE System SHALL call GET /api/v1/content/preferences to retrieve simplification preferences
-3. THE System SHALL call PUT /api/v1/content/preferences to update preferences
-4. THE System SHALL call GET /api/v1/content/history to view simplification history
-5. THE System SHALL call PUT /api/v1/content/simplifications/:id/override to override AI simplifications
+2. WHEN retrieving simplification preferences, THE System SHALL call GET /api/v1/content/preferences
+3. WHEN updating preferences, THE System SHALL call PUT /api/v1/content/preferences
+4. WHEN viewing simplification history, THE System SHALL call GET /api/v1/content/history
+5. WHEN overriding AI simplifications, THE System SHALL call PUT /api/v1/content/simplifications/:id/override
 6. THE System SHALL display original and simplified content side-by-side
 7. THE System SHALL support multiple reading levels (elementary, middle school, high school, college)
 8. THE System SHALL display readability scores for content
@@ -1220,18 +1008,18 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call GET /api/v1/minors-protection/:userId/check to determine if user is a minor
-2. THE System SHALL call GET /api/v1/minors-protection/:userId/protection-status to get protection status
+1. WHEN determining if user is a minor, THE System SHALL call GET /api/v1/minors-protection/:userId/check
+2. WHEN getting protection status, THE System SHALL call GET /api/v1/minors-protection/:userId/protection-status
 3. WHEN requesting parental consent, THE System SHALL call POST /api/v1/minors-protection/consent/request
-4. THE System SHALL call POST /api/v1/minors-protection/consent/:requestId/approve for guardian approval
-5. THE System SHALL call POST /api/v1/minors-protection/consent/:requestId/deny for guardian denial
-6. THE System SHALL call GET /api/v1/minors-protection/consent/pending/:guardianId to list pending consent requests
-7. THE System SHALL call GET /api/v1/minors-protection/consent/review to list consents for review
-8. THE System SHALL call POST /api/v1/minors-protection/consent/:consentId/reverify to reverify consent
-9. THE System SHALL call GET /api/v1/minors-protection/:userId/consent/:purpose to check consent for specific purposes
+4. WHEN guardian approves consent, THE System SHALL call POST /api/v1/minors-protection/consent/:requestId/approve
+5. WHEN guardian denies consent, THE System SHALL call POST /api/v1/minors-protection/consent/:requestId/deny
+6. WHEN listing pending consent requests, THE System SHALL call GET /api/v1/minors-protection/consent/pending/:guardianId
+7. WHEN listing consents for review, THE System SHALL call GET /api/v1/minors-protection/consent/review
+8. WHEN reverifying consent, THE System SHALL call POST /api/v1/minors-protection/consent/:consentId/reverify
+9. WHEN checking consent for specific purposes, THE System SHALL call GET /api/v1/minors-protection/:userId/consent/:purpose
 10. THE System SHALL display age-appropriate interfaces for minor users
 11. THE System SHALL restrict features for minors without parental consent
-12. THE System SHALL send consent requests to guardians via email
+12. WHEN consent requests are created, THE System SHALL send consent requests to guardians via email
 13. THE System SHALL display consent status prominently on minor user profiles
 14. THE System SHALL enforce consent expiration and reverification requirements
 
@@ -1242,15 +1030,15 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating a DSAR, THE System SHALL call POST /api/v1/dsar/request with request details
-2. THE System SHALL call GET /api/v1/dsar/pending to list pending DSAR requests
-3. THE System SHALL call POST /api/v1/dsar/:requestId/process to process DSAR requests
-4. THE System SHALL call GET /api/v1/dsar/:requestId to check request status
-5. THE System SHALL call GET /api/v1/dsar/user/:userId to view user's DSAR history
-6. THE System SHALL call GET /api/v1/dsar/:exportId/download to download DSAR exports
+2. WHEN listing pending DSAR requests, THE System SHALL call GET /api/v1/dsar/pending
+3. WHEN processing DSAR requests, THE System SHALL call POST /api/v1/dsar/:requestId/process
+4. WHEN checking request status, THE System SHALL call GET /api/v1/dsar/:requestId
+5. WHEN viewing user's DSAR history, THE System SHALL call GET /api/v1/dsar/user/:userId
+6. WHEN downloading DSAR exports, THE System SHALL call GET /api/v1/dsar/:exportId/download
 7. THE System SHALL display DSAR request form with identity verification
 8. THE System SHALL generate comprehensive data exports including all personal data
 9. THE System SHALL track DSAR processing time to ensure regulatory compliance
-10. THE System SHALL notify users when DSAR exports are ready
+10. WHEN DSAR exports are ready, THE System SHALL notify users
 11. THE System SHALL support DSAR request types (access, rectification, erasure, portability)
 12. THE System SHALL display DSAR processing status with progress indicators
 
@@ -1261,22 +1049,22 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating a rule, THE System SHALL call POST /api/v1/academic-rules/rules with rule definition
-2. THE System SHALL call GET /api/v1/academic-rules/rules to list all rules
-3. THE System SHALL call GET /api/v1/academic-rules/rules/:ruleId to retrieve rule details
-4. THE System SHALL call PUT /api/v1/academic-rules/rules/:ruleId to update rules
-5. THE System SHALL call POST /api/v1/academic-rules/rules/:ruleId/deactivate to deactivate rules
-6. THE System SHALL call DELETE /api/v1/academic-rules/rules/:ruleId to delete rules
-7. THE System SHALL call GET /api/v1/academic-rules/metadata/types to get available rule types
-8. THE System SHALL call POST /api/v1/academic-rules/rules/validate to validate rule syntax
-9. THE System SHALL call POST /api/v1/academic-rules/rules/evaluate to evaluate rules for students
-10. THE System SHALL call GET /api/v1/academic-rules/rules/evaluations/:studentId to view student evaluations
+2. WHEN listing all rules, THE System SHALL call GET /api/v1/academic-rules/rules
+3. WHEN retrieving rule details, THE System SHALL call GET /api/v1/academic-rules/rules/:ruleId
+4. WHEN updating rules, THE System SHALL call PUT /api/v1/academic-rules/rules/:ruleId
+5. WHEN deactivating rules, THE System SHALL call POST /api/v1/academic-rules/rules/:ruleId/deactivate
+6. WHEN deleting rules, THE System SHALL call DELETE /api/v1/academic-rules/rules/:ruleId
+7. WHEN getting available rule types, THE System SHALL call GET /api/v1/academic-rules/metadata/types
+8. WHEN validating rule syntax, THE System SHALL call POST /api/v1/academic-rules/rules/validate
+9. WHEN evaluating rules for students, THE System SHALL call POST /api/v1/academic-rules/rules/evaluate
+10. WHEN viewing student evaluations, THE System SHALL call GET /api/v1/academic-rules/rules/evaluations/:studentId
 11. WHEN creating overrides, THE System SHALL call POST /api/v1/academic-rules/overrides
-12. THE System SHALL call GET /api/v1/academic-rules/overrides to list overrides
-13. THE System SHALL call GET /api/v1/academic-rules/overrides/statistics for override statistics
-14. THE System SHALL call GET /api/v1/academic-rules/overrides/pending/:role for pending approvals
-15. THE System SHALL call GET /api/v1/academic-rules/overrides/student/:studentId for student overrides
-16. THE System SHALL call POST /api/v1/academic-rules/overrides/:overrideId/approve to approve overrides
-17. THE System SHALL call POST /api/v1/academic-rules/overrides/:overrideId/reject to reject overrides
+12. WHEN listing overrides, THE System SHALL call GET /api/v1/academic-rules/overrides
+13. WHEN viewing override statistics, THE System SHALL call GET /api/v1/academic-rules/overrides/statistics
+14. WHEN viewing pending approvals, THE System SHALL call GET /api/v1/academic-rules/overrides/pending/:role
+15. WHEN viewing student overrides, THE System SHALL call GET /api/v1/academic-rules/overrides/student/:studentId
+16. WHEN approving overrides, THE System SHALL call POST /api/v1/academic-rules/overrides/:overrideId/approve
+17. WHEN rejecting overrides, THE System SHALL call POST /api/v1/academic-rules/overrides/:overrideId/reject
 18. THE System SHALL provide a visual rule builder interface
 19. THE System SHALL display rule evaluation results with explanations
 20. THE System SHALL support retroactive rule application with impact analysis
@@ -1288,17 +1076,17 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN sending notifications, THE System SHALL call POST /api/v1/notifications/send with userId, templateId, and data
-2. THE System SHALL call GET /api/v1/notifications to list user notifications with pagination
-3. THE System SHALL call PUT /api/v1/notifications/:notificationId/read to mark notifications as read
-4. THE System SHALL call POST /api/v1/notifications/opt-out to opt out of notification types
-5. THE System SHALL call POST /api/v1/notifications/opt-in to opt in to notification types
-6. THE System SHALL call GET /api/v1/notifications/metrics to view notification metrics
-7. THE System SHALL call GET /api/v1/notifications/preferences to get user notification preferences
-8. THE System SHALL call PUT /api/v1/notifications/preferences/dnd to set do-not-disturb periods
-9. THE System SHALL call POST /api/v1/notifications/consent to update notification consent
-10. THE System SHALL call GET /api/v1/notifications/failed to list failed notifications
-11. THE System SHALL call POST /api/v1/notifications/:notificationId/retry to retry failed notifications
-12. THE System SHALL call GET /api/v1/notifications/:notificationId/status to check notification status
+2. WHEN listing user notifications, THE System SHALL call GET /api/v1/notifications with pagination
+3. WHEN marking notifications as read, THE System SHALL call PUT /api/v1/notifications/:notificationId/read
+4. WHEN opting out of notification types, THE System SHALL call POST /api/v1/notifications/opt-out
+5. WHEN opting in to notification types, THE System SHALL call POST /api/v1/notifications/opt-in
+6. WHEN viewing notification metrics, THE System SHALL call GET /api/v1/notifications/metrics
+7. WHEN getting user notification preferences, THE System SHALL call GET /api/v1/notifications/preferences
+8. WHEN setting do-not-disturb periods, THE System SHALL call PUT /api/v1/notifications/preferences/dnd
+9. WHEN recording consent, THE System SHALL call POST /api/v1/notifications/consent
+10. WHEN listing failed notifications, THE System SHALL call GET /api/v1/notifications/failed
+11. WHEN retrying failed notifications, THE System SHALL call POST /api/v1/notifications/:notificationId/retry
+12. WHEN checking notification status, THE System SHALL call GET /api/v1/notifications/:notificationId/status
 13. THE System SHALL display a notification bell icon with unread count
 14. THE System SHALL display notifications in a dropdown panel
 15. THE System SHALL support notification filtering by type and status
@@ -1313,25 +1101,25 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating a schema, THE System SHALL call POST /api/v1/schemas with schema definition
-2. THE System SHALL call GET /api/v1/schemas to list schema snapshots
-3. THE System SHALL call GET /api/v1/schemas/:snapshotId to retrieve snapshot details
-4. THE System SHALL call GET /api/v1/schemas/latest/:formType to get the latest schema for a form type
-5. THE System SHALL call GET /api/v1/schemas/:snapshotId/history to view schema history
-6. THE System SHALL call GET /api/v1/schemas/:snapshotId/verify to verify snapshot integrity using SHA-256
-7. THE System SHALL call PATCH /api/v1/schemas/:snapshotId/status to update snapshot status
-8. THE System SHALL call POST /api/v1/schemas/:snapshotId/export to export schemas
-9. THE System SHALL call POST /api/v1/schemas/import to import schemas
-10. THE System SHALL call GET /api/v1/schemas/field-types to get available field types
-11. THE System SHALL call POST /api/v1/schemas/integrity/check to check schema integrity
-12. THE System SHALL call POST /api/v1/schema-migration/analyze to analyze migration impact
-13. THE System SHALL call POST /api/v1/schema-migration/dry-run to perform dry-run migrations
-14. THE System SHALL call POST /api/v1/schema-migration/execute to execute migrations
-15. THE System SHALL call GET /api/v1/schema-migration to list migrations
-16. THE System SHALL call GET /api/v1/schema-migration/:migrationId for migration details
+2. WHEN listing schema snapshots, THE System SHALL call GET /api/v1/schemas
+3. WHEN retrieving snapshot details, THE System SHALL call GET /api/v1/schemas/:snapshotId
+4. WHEN getting the latest schema for a form type, THE System SHALL call GET /api/v1/schemas/latest/:formType
+5. WHEN viewing schema history, THE System SHALL call GET /api/v1/schemas/:snapshotId/history
+6. WHEN verifying snapshot integrity using SHA-256, THE System SHALL call GET /api/v1/schemas/:snapshotId/verify
+7. WHEN updating snapshot status, THE System SHALL call PATCH /api/v1/schemas/:snapshotId/status
+8. WHEN exporting schemas, THE System SHALL call POST /api/v1/schemas/:snapshotId/export
+9. WHEN importing schemas, THE System SHALL call POST /api/v1/schemas/import
+10. WHEN getting available field types, THE System SHALL call GET /api/v1/schemas/field-types
+11. WHEN checking schema integrity, THE System SHALL call POST /api/v1/schemas/integrity/check
+12. WHEN analyzing migration impact, THE System SHALL call POST /api/v1/schema-migration/analyze
+13. WHEN performing dry-run migrations, THE System SHALL call POST /api/v1/schema-migration/dry-run
+14. WHEN executing migrations, THE System SHALL call POST /api/v1/schema-migration/execute
+15. WHEN listing migrations, THE System SHALL call GET /api/v1/schema-migration
+16. WHEN viewing migration details, THE System SHALL call GET /api/v1/schema-migration/:migrationId
 17. THE System SHALL provide a visual schema builder with drag-and-drop field placement
 18. THE System SHALL support field types including text, number, date, dropdown, checkbox, file upload
 19. THE System SHALL display schema version history with diff view
-20. THE System SHALL validate schema changes before migration
+20. WHEN migrating schemas, THE System SHALL validate schema changes before migration
 
 ### Requirement 35: Enrollment Management
 
@@ -1340,13 +1128,13 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating an enrollment, THE System SHALL call POST /api/v1/enrollments with enrollment details
-2. THE System SHALL call GET /api/v1/enrollments/:id to retrieve enrollment details
-3. THE System SHALL call GET /api/v1/enrollments to list enrollments with filters
-4. THE System SHALL call PATCH /api/v1/enrollments/:id/status to update enrollment status
-5. THE System SHALL call PATCH /api/v1/enrollments/:id/dates to update enrollment dates
-6. THE System SHALL call GET /api/v1/enrollments/student/:studentId/history to view student enrollment history
-7. THE System SHALL call POST /api/v1/enrollments/bulk to bulk enroll students
-8. THE System SHALL call DELETE /api/v1/enrollments/:id to delete enrollments
+2. WHEN retrieving enrollment details, THE System SHALL call GET /api/v1/enrollments/:id
+3. WHEN listing enrollments, THE System SHALL call GET /api/v1/enrollments with filters
+4. WHEN updating enrollment status, THE System SHALL call PATCH /api/v1/enrollments/:id/status
+5. WHEN updating enrollment dates, THE System SHALL call PATCH /api/v1/enrollments/:id/dates
+6. WHEN viewing student enrollment history, THE System SHALL call GET /api/v1/enrollments/student/:studentId/history
+7. WHEN bulk enrolling students, THE System SHALL call POST /api/v1/enrollments/bulk
+8. WHEN deleting enrollments, THE System SHALL call DELETE /api/v1/enrollments/:id
 9. THE System SHALL display enrollment status (active, inactive, withdrawn, completed)
 10. THE System SHALL validate enrollment dates to ensure start date is before end date
 11. THE System SHALL prevent duplicate enrollments for the same student and program
@@ -1361,25 +1149,25 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating an exam, THE System SHALL call POST /api/v1/assessments/exams with exam details
-2. THE System SHALL call POST /api/v1/assessments/exams/:examId/questions to add questions to exams
-3. THE System SHALL call POST /api/v1/assessments/exams/:examId/start to start exam sessions
-4. THE System SHALL call POST /api/v1/assessments/sessions/:sessionId/answers to submit answers
-5. THE System SHALL call POST /api/v1/assessments/sessions/:sessionId/events to log exam events
-6. THE System SHALL call POST /api/v1/assessments/sessions/:sessionId/submit to submit completed exams
-7. THE System SHALL call GET /api/v1/assessments/exams/:examId/statistics for exam statistics
-8. THE System SHALL call POST /api/v1/assessments/sessions/:sessionId/detect-suspicious to detect suspicious activity
-9. THE System SHALL call POST /api/v1/assessments/question-banks to create question banks
-10. THE System SHALL call GET /api/v1/assessments/question-banks to list question banks
-11. THE System SHALL call GET /api/v1/assessments/question-banks/:bankId to retrieve question bank details
-12. THE System SHALL call POST /api/v1/assessments/question-banks/:bankId/questions to add questions to banks
-13. THE System SHALL call PUT /api/v1/assessments/questions/:questionId to update questions
-14. THE System SHALL call DELETE /api/v1/assessments/questions/:questionId to delete questions
-15. THE System SHALL call POST /api/v1/assessments/question-banks/:bankId/publish to publish question banks
-16. THE System SHALL call POST /api/v1/assessments/question-banks/:bankId/version to create new versions
-17. THE System SHALL call GET /api/v1/assessments/questions/:questionId/analytics for question analytics
-18. THE System SHALL call GET /api/v1/assessments/question-banks/:bankId/analytics for bank analytics
-19. THE System SHALL call GET /api/v1/assessments/question-banks/:bankId/export to export question banks
-20. THE System SHALL call POST /api/v1/assessments/question-banks/import to import question banks
+2. WHEN adding questions to exams, THE System SHALL call POST /api/v1/assessments/exams/:examId/questions
+3. WHEN starting exam sessions, THE System SHALL call POST /api/v1/assessments/exams/:examId/start
+4. WHEN submitting answers, THE System SHALL call POST /api/v1/assessments/sessions/:sessionId/answers
+5. WHEN logging exam events, THE System SHALL call POST /api/v1/assessments/sessions/:sessionId/events
+6. WHEN submitting completed exams, THE System SHALL call POST /api/v1/assessments/sessions/:sessionId/submit
+7. WHEN viewing exam statistics, THE System SHALL call GET /api/v1/assessments/exams/:examId/statistics
+8. WHEN detecting suspicious activity, THE System SHALL call POST /api/v1/assessments/sessions/:sessionId/detect-suspicious
+9. WHEN creating question banks, THE System SHALL call POST /api/v1/assessments/question-banks
+10. WHEN listing question banks, THE System SHALL call GET /api/v1/assessments/question-banks
+11. WHEN retrieving question bank details, THE System SHALL call GET /api/v1/assessments/question-banks/:bankId
+12. WHEN adding questions to banks, THE System SHALL call POST /api/v1/assessments/question-banks/:bankId/questions
+13. WHEN updating questions, THE System SHALL call PUT /api/v1/assessments/questions/:questionId
+14. WHEN deleting questions, THE System SHALL call DELETE /api/v1/assessments/questions/:questionId
+15. WHEN publishing question banks, THE System SHALL call POST /api/v1/assessments/question-banks/:bankId/publish
+16. WHEN creating new versions, THE System SHALL call POST /api/v1/assessments/question-banks/:bankId/version
+17. WHEN viewing question analytics, THE System SHALL call GET /api/v1/assessments/questions/:questionId/analytics
+18. WHEN viewing bank analytics, THE System SHALL call GET /api/v1/assessments/question-banks/:bankId/analytics
+19. WHEN exporting question banks, THE System SHALL call GET /api/v1/assessments/question-banks/:bankId/export
+20. WHEN importing question banks, THE System SHALL call POST /api/v1/assessments/question-banks/import
 21. THE System SHALL support multiple question types (multiple choice, true/false, short answer, essay)
 22. THE System SHALL display exam timer during exam sessions
 23. THE System SHALL auto-save exam answers periodically
@@ -1391,24 +1179,24 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call GET /api/v1/payments/health to check payment gateway status
-2. THE System SHALL call GET /api/v1/payments/methods to get available payment methods
+1. WHEN checking payment gateway status, THE System SHALL call GET /api/v1/payments/health
+2. WHEN getting available payment methods, THE System SHALL call GET /api/v1/payments/methods
 3. WHEN creating a payment, THE System SHALL call POST /api/v1/payments with payment details
-4. THE System SHALL call GET /api/v1/payments to list payments with filters
+4. WHEN listing payments, THE System SHALL call GET /api/v1/payments with filters
 5. WHEN creating an invoice, THE System SHALL call POST /api/v1/invoices with invoice details
-6. THE System SHALL call GET /api/v1/invoices/:id to retrieve invoice details
-7. THE System SHALL call GET /api/v1/invoices/number/:invoice_number to get invoices by number
-8. THE System SHALL call GET /api/v1/invoices to list invoices with pagination
-9. THE System SHALL call PATCH /api/v1/invoices/:id/status to update invoice status
-10. THE System SHALL call GET /api/v1/invoices/:id/pdf to generate invoice PDFs
-11. THE System SHALL call GET /api/v1/invoices/gaps/detect to detect invoice number gaps
+6. WHEN retrieving invoice details, THE System SHALL call GET /api/v1/invoices/:id
+7. WHEN getting invoices by number, THE System SHALL call GET /api/v1/invoices/number/:invoice_number
+8. WHEN listing invoices, THE System SHALL call GET /api/v1/invoices with pagination
+9. WHEN updating invoice status, THE System SHALL call PATCH /api/v1/invoices/:id/status
+10. WHEN generating invoice PDFs, THE System SHALL call GET /api/v1/invoices/:id/pdf
+11. WHEN detecting invoice number gaps, THE System SHALL call GET /api/v1/invoices/gaps/detect
 12. WHEN requesting refunds, THE System SHALL call POST /api/v1/refunds with refund details
-13. THE System SHALL call GET /api/v1/refunds to list refunds
-14. THE System SHALL call GET /api/v1/refunds/:id for refund details
-15. THE System SHALL call POST /api/v1/refunds/:id/approve to approve refunds
-16. THE System SHALL call POST /api/v1/refunds/:id/reject to reject refunds
-17. THE System SHALL call POST /api/v1/refunds/:id/process to process approved refunds
-18. THE System SHALL call GET /api/v1/refunds/stats for refund statistics
+13. WHEN listing refunds, THE System SHALL call GET /api/v1/refunds
+14. WHEN viewing refund details, THE System SHALL call GET /api/v1/refunds/:id
+15. WHEN approving refunds, THE System SHALL call POST /api/v1/refunds/:id/approve
+16. WHEN rejecting refunds, THE System SHALL call POST /api/v1/refunds/:id/reject
+17. WHEN processing approved refunds, THE System SHALL call POST /api/v1/refunds/:id/process
+18. WHEN viewing refund statistics, THE System SHALL call GET /api/v1/refunds/stats
 19. THE System SHALL display payment status (pending, completed, failed, refunded)
 20. THE System SHALL support multiple payment methods (credit card, bank transfer, cash)
 21. THE System SHALL generate printable invoices with organization branding
@@ -1421,19 +1209,19 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN recording consent, THE System SHALL call POST /api/v1/consents with consent details
-2. THE System SHALL call POST /api/v1/consents/bulk for bulk consent recording
-3. THE System SHALL call GET /api/v1/consents/statistics for consent statistics
-4. THE System SHALL call GET /api/v1/consents/:userId to get user consents
-5. THE System SHALL call GET /api/v1/consents/:userId/:purpose to get specific consent
-6. THE System SHALL call GET /api/v1/consents/:userId/:purpose/history for consent history
-7. THE System SHALL call POST /api/v1/consents/:userId/:purpose/withdraw to withdraw consent
-8. THE System SHALL call GET /api/v1/consents/:userId/:purpose/check to check consent status
+2. WHEN recording bulk consent, THE System SHALL call POST /api/v1/consents/bulk
+3. WHEN viewing consent statistics, THE System SHALL call GET /api/v1/consents/statistics
+4. WHEN getting user consents, THE System SHALL call GET /api/v1/consents/:userId
+5. WHEN getting specific consent, THE System SHALL call GET /api/v1/consents/:userId/:purpose
+6. WHEN viewing consent history, THE System SHALL call GET /api/v1/consents/:userId/:purpose/history
+7. WHEN withdrawing consent, THE System SHALL call POST /api/v1/consents/:userId/:purpose/withdraw
+8. WHEN checking consent status, THE System SHALL call GET /api/v1/consents/:userId/:purpose/check
 9. THE System SHALL display consent forms with clear purpose descriptions
 10. THE System SHALL require explicit consent actions (no pre-checked boxes)
 11. THE System SHALL display consent history with timestamps and versions
 12. THE System SHALL support consent withdrawal with immediate effect
 13. THE System SHALL display consent expiration dates and renewal requirements
-14. THE System SHALL send consent renewal reminders before expiration
+14. WHEN consent is about to expire, THE System SHALL send consent renewal reminders
 
 ### Requirement 39: Data Retention and Lifecycle
 
@@ -1442,22 +1230,22 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating retention policies, THE System SHALL call POST /api/v1/policies/retention with policy details
-2. THE System SHALL call GET /api/v1/policies/retention to list retention policies
-3. THE System SHALL call GET /api/v1/policies/retention/:id to retrieve policy details
-4. THE System SHALL call PATCH /api/v1/policies/retention/:id to update policies
-5. THE System SHALL call DELETE /api/v1/policies/retention/:id to delete policies
-6. THE System SHALL call POST /api/v1/policies/retention/calculate-lifecycle to calculate lifecycle dates
-7. THE System SHALL call GET /api/v1/policies/retention/statistics for policy statistics
-8. THE System SHALL call GET /api/v1/policies/retention/records/archival for records eligible for archival
-9. THE System SHALL call GET /api/v1/policies/retention/records/deletion for records eligible for deletion
-10. THE System SHALL call POST /api/v1/lifecycle/process to process lifecycle transitions
-11. THE System SHALL call GET /api/v1/lifecycle/history for lifecycle history
-12. THE System SHALL call GET /api/v1/lifecycle/stats for lifecycle statistics
-13. THE System SHALL call POST /api/v1/lifecycle/transition for manual lifecycle transitions
-14. THE System SHALL call GET /api/v1/lifecycle/stage/:dataType/:recordDate to get lifecycle stage
+2. WHEN listing retention policies, THE System SHALL call GET /api/v1/policies/retention
+3. WHEN retrieving policy details, THE System SHALL call GET /api/v1/policies/retention/:id
+4. WHEN updating policies, THE System SHALL call PATCH /api/v1/policies/retention/:id
+5. WHEN deleting policies, THE System SHALL call DELETE /api/v1/policies/retention/:id
+6. WHEN calculating lifecycle dates, THE System SHALL call POST /api/v1/policies/retention/calculate-lifecycle
+7. WHEN viewing policy statistics, THE System SHALL call GET /api/v1/policies/retention/statistics
+8. WHEN viewing records eligible for archival, THE System SHALL call GET /api/v1/policies/retention/records/archival
+9. WHEN viewing records eligible for deletion, THE System SHALL call GET /api/v1/policies/retention/records/deletion
+10. WHEN processing lifecycle transitions, THE System SHALL call POST /api/v1/lifecycle/process
+11. WHEN viewing lifecycle history, THE System SHALL call GET /api/v1/lifecycle/history
+12. WHEN viewing lifecycle statistics, THE System SHALL call GET /api/v1/lifecycle/stats
+13. WHEN performing manual lifecycle transitions, THE System SHALL call POST /api/v1/lifecycle/transition
+14. WHEN getting lifecycle stage, THE System SHALL call GET /api/v1/lifecycle/stage/:dataType/:recordDate
 15. THE System SHALL display retention policy rules with clear descriptions
 16. THE System SHALL show records approaching retention deadlines
-17. THE System SHALL require approval for manual retention policy overrides
+17. WHEN overriding retention policies manually, THE System SHALL require approval
 18. THE System SHALL display lifecycle stage for all data records
 
 ### Requirement 40: Accessibility Features
@@ -1466,17 +1254,17 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call POST /api/v1/accessibility/audit to run accessibility audits
-2. THE System SHALL call POST /api/v1/accessibility/check-contrast to check color contrast ratios
-3. THE System SHALL call POST /api/v1/accessibility/validate-keyboard to validate keyboard navigation
-4. THE System SHALL call POST /api/v1/accessibility/check-screen-reader to check screen reader compatibility
-5. THE System SHALL call POST /api/v1/accessibility/reports to generate accessibility reports
-6. THE System SHALL call GET /api/v1/accessibility/reports to list accessibility reports
+1. WHEN running accessibility audits, THE System SHALL call POST /api/v1/accessibility/audit
+2. WHEN checking color contrast ratios, THE System SHALL call POST /api/v1/accessibility/check-contrast
+3. WHEN validating keyboard navigation, THE System SHALL call POST /api/v1/accessibility/validate-keyboard
+4. WHEN checking screen reader compatibility, THE System SHALL call POST /api/v1/accessibility/check-screen-reader
+5. WHEN generating accessibility reports, THE System SHALL call POST /api/v1/accessibility/reports
+6. WHEN listing accessibility reports, THE System SHALL call GET /api/v1/accessibility/reports
 7. WHEN generating alt text, THE System SHALL call POST /api/v1/alt-text/generate for AI-powered alt text generation
-8. THE System SHALL call POST /api/v1/alt-text/batch for batch alt text generation
-9. THE System SHALL call PUT /api/v1/alt-text/:fileId to update alt text
-10. THE System SHALL call GET /api/v1/alt-text/:fileId to retrieve alt text
-11. THE System SHALL call POST /api/v1/alt-text/validate to validate alt text quality
+8. WHEN performing batch alt text generation, THE System SHALL call POST /api/v1/alt-text/batch
+9. WHEN updating alt text, THE System SHALL call PUT /api/v1/alt-text/:fileId
+10. WHEN retrieving alt text, THE System SHALL call GET /api/v1/alt-text/:fileId
+11. WHEN validating alt text quality, THE System SHALL call POST /api/v1/alt-text/validate
 12. THE System SHALL comply with WCAG 2.1 Level AA standards
 13. THE System SHALL support full keyboard navigation
 14. THE System SHALL provide screen reader support with ARIA labels
@@ -1491,12 +1279,12 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call POST /api/v1/cache/clear to clear all caches
-2. THE System SHALL call POST /api/v1/cache/clear/:pattern to clear caches matching pattern
-3. THE System SHALL call GET /api/v1/cache/stats to view cache statistics
-4. THE System SHALL call GET /api/v1/cache/keys to list cached keys
-5. THE System SHALL call GET /api/v1/cache/keys/:key to get specific cache value
-6. THE System SHALL call DELETE /api/v1/cache/keys/:key to delete specific cache entry
+1. WHEN clearing all caches, THE System SHALL call POST /api/v1/cache/clear
+2. WHEN clearing caches matching pattern, THE System SHALL call POST /api/v1/cache/clear/:pattern
+3. WHEN viewing cache statistics, THE System SHALL call GET /api/v1/cache/stats
+4. WHEN listing cached keys, THE System SHALL call GET /api/v1/cache/keys
+5. WHEN getting specific cache value, THE System SHALL call GET /api/v1/cache/keys/:key
+6. WHEN deleting specific cache entry, THE System SHALL call DELETE /api/v1/cache/keys/:key
 7. THE System SHALL display cache hit/miss ratios
 8. THE System SHALL show cache memory usage
 9. THE System SHALL display cache TTL (time-to-live) for entries
@@ -1511,17 +1299,17 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating IP rules, THE System SHALL call POST /api/v1/ip-access/rules with rule configuration
-2. THE System SHALL call GET /api/v1/ip-access/rules to list all IP access rules
-3. THE System SHALL call GET /api/v1/ip-access/rules/:ruleId to retrieve rule details
-4. THE System SHALL call PUT /api/v1/ip-access/rules/:ruleId to update rules
-5. THE System SHALL call DELETE /api/v1/ip-access/rules/:ruleId to delete rules
-6. THE System SHALL call POST /api/v1/ip-access/check to check if IP is allowed
-7. THE System SHALL call GET /api/v1/ip-access/logs to view access logs
+2. WHEN listing all IP access rules, THE System SHALL call GET /api/v1/ip-access/rules
+3. WHEN retrieving rule details, THE System SHALL call GET /api/v1/ip-access/rules/:ruleId
+4. WHEN updating rules, THE System SHALL call PUT /api/v1/ip-access/rules/:ruleId
+5. WHEN deleting rules, THE System SHALL call DELETE /api/v1/ip-access/rules/:ruleId
+6. WHEN checking if IP is allowed, THE System SHALL call POST /api/v1/ip-access/check
+7. WHEN viewing access logs, THE System SHALL call GET /api/v1/ip-access/logs
 8. THE System SHALL display IP whitelist and blacklist
 9. THE System SHALL support CIDR notation for IP ranges
 10. THE System SHALL display access denied events with IP addresses
 11. THE System SHALL support rule priorities for overlapping ranges
-12. THE System SHALL validate IP address formats before saving
+12. WHEN saving IP addresses, THE System SHALL validate IP address formats
 
 ### Requirement 43: Webhook Management
 
@@ -1530,9 +1318,9 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN creating webhooks, THE System SHALL call POST /api/v1/webhooks with webhook configuration
-2. THE System SHALL call GET /api/v1/webhooks to list all webhooks
-3. THE System SHALL call GET /api/v1/webhooks/:webhookId to retrieve webhook details
-4. THE System SHALL call DELETE /api/v1/webhooks/:webhookId to delete webhooks
+2. WHEN listing all webhooks, THE System SHALL call GET /api/v1/webhooks
+3. WHEN retrieving webhook details, THE System SHALL call GET /api/v1/webhooks/:webhookId
+4. WHEN deleting webhooks, THE System SHALL call DELETE /api/v1/webhooks/:webhookId
 5. THE System SHALL display webhook event types available for subscription
 6. THE System SHALL show webhook delivery logs with success/failure status
 7. THE System SHALL support webhook signature verification configuration
@@ -1547,12 +1335,12 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN importing bank statements, THE System SHALL call POST /api/v1/bank-reconciliation/import with statement file
-2. THE System SHALL call GET /api/v1/bank-reconciliation/unmatched to list unmatched transactions
-3. THE System SHALL call POST /api/v1/bank-reconciliation/match to manually match transactions
-4. THE System SHALL call POST /api/v1/bank-reconciliation/auto-match to automatically match transactions
-5. THE System SHALL call GET /api/v1/bank-reconciliation/reports to generate reconciliation reports
-6. THE System SHALL call GET /api/v1/bank-reconciliation/discrepancies to list discrepancies
-7. THE System SHALL call POST /api/v1/bank-reconciliation/resolve to resolve discrepancies
+2. WHEN listing unmatched transactions, THE System SHALL call GET /api/v1/bank-reconciliation/unmatched
+3. WHEN manually matching transactions, THE System SHALL call POST /api/v1/bank-reconciliation/match
+4. WHEN automatically matching transactions, THE System SHALL call POST /api/v1/bank-reconciliation/auto-match
+5. WHEN generating reconciliation reports, THE System SHALL call GET /api/v1/bank-reconciliation/reports
+6. WHEN listing discrepancies, THE System SHALL call GET /api/v1/bank-reconciliation/discrepancies
+7. WHEN resolving discrepancies, THE System SHALL call POST /api/v1/bank-reconciliation/resolve
 8. THE System SHALL display matched and unmatched transactions side-by-side
 9. THE System SHALL show reconciliation status (reconciled, pending, discrepancy)
 10. THE System SHALL support multiple bank accounts
@@ -1565,13 +1353,13 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call GET /api/v1/risk-scoring/students/:studentId/score to retrieve student risk score
-2. THE System SHALL call GET /api/v1/risk-scoring/students/:studentId/factors to get contributing risk factors
-3. THE System SHALL call GET /api/v1/risk-scoring/students/:studentId/history to view risk score history
-4. THE System SHALL call GET /api/v1/risk-scoring/at-risk to list all at-risk students
-5. THE System SHALL call POST /api/v1/risk-scoring/interventions to log intervention actions
-6. THE System SHALL call GET /api/v1/risk-scoring/interventions/:studentId to view student interventions
-7. THE System SHALL call GET /api/v1/risk-scoring/dashboard for risk dashboard summary
+1. WHEN retrieving student risk score, THE System SHALL call GET /api/v1/risk-scoring/students/:studentId/score
+2. WHEN getting contributing risk factors, THE System SHALL call GET /api/v1/risk-scoring/students/:studentId/factors
+3. WHEN viewing risk score history, THE System SHALL call GET /api/v1/risk-scoring/students/:studentId/history
+4. WHEN listing all at-risk students, THE System SHALL call GET /api/v1/risk-scoring/at-risk
+5. WHEN logging intervention actions, THE System SHALL call POST /api/v1/risk-scoring/interventions
+6. WHEN viewing student interventions, THE System SHALL call GET /api/v1/risk-scoring/interventions/:studentId
+7. WHEN viewing risk dashboard summary, THE System SHALL call GET /api/v1/risk-scoring/dashboard
 8. THE System SHALL display risk scores with color coding (green, yellow, red)
 9. THE System SHALL show SHAP values explaining risk score factors
 10. THE System SHALL display intervention recommendations based on risk factors
@@ -1587,11 +1375,11 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN requesting optimization, THE System SHALL call POST /api/v1/schedules/optimize with constraints and preferences
-2. THE System SHALL call GET /api/v1/schedules/proposals to list optimization proposals
-3. THE System SHALL call GET /api/v1/schedules/proposals/:proposalId to view proposal details
-4. THE System SHALL call POST /api/v1/schedules/proposals/:proposalId/publish to accept and publish proposal
-5. THE System SHALL call POST /api/v1/schedules/proposals/:proposalId/reject to reject proposal
-6. THE System SHALL call GET /api/v1/schedules/optimization-history to view optimization history
+2. WHEN listing optimization proposals, THE System SHALL call GET /api/v1/schedules/proposals
+3. WHEN viewing proposal details, THE System SHALL call GET /api/v1/schedules/proposals/:proposalId
+4. WHEN accepting and publishing proposal, THE System SHALL call POST /api/v1/schedules/proposals/:proposalId/publish
+5. WHEN rejecting proposal, THE System SHALL call POST /api/v1/schedules/proposals/:proposalId/reject
+6. WHEN viewing optimization history, THE System SHALL call GET /api/v1/schedules/optimization-history
 7. THE System SHALL display optimization constraints (teacher availability, room capacity, student preferences)
 8. THE System SHALL show optimization results with conflict count and efficiency score
 9. THE System SHALL display side-by-side comparison of current vs proposed schedule
@@ -1607,14 +1395,14 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call POST /api/v1/data-minimization/analyze to analyze data minimization opportunities
-2. THE System SHALL call GET /api/v1/data-minimization/recommendations to get minimization recommendations
-3. THE System SHALL call POST /api/v1/data-minimization/apply to apply minimization rules
-4. THE System SHALL call GET /api/v1/data-minimization/reports to generate minimization reports
-5. THE System SHALL call GET /api/v1/data-minimization/stats for minimization statistics
+1. WHEN analyzing data minimization opportunities, THE System SHALL call POST /api/v1/data-minimization/analyze
+2. WHEN getting minimization recommendations, THE System SHALL call GET /api/v1/data-minimization/recommendations
+3. WHEN applying minimization rules, THE System SHALL call POST /api/v1/data-minimization/apply
+4. WHEN generating minimization reports, THE System SHALL call GET /api/v1/data-minimization/reports
+5. WHEN viewing minimization statistics, THE System SHALL call GET /api/v1/data-minimization/stats
 6. THE System SHALL display fields eligible for minimization
 7. THE System SHALL show data usage patterns to identify unused fields
-8. THE System SHALL display minimization impact assessment before applying
+8. WHEN applying minimization, THE System SHALL display minimization impact assessment before applying
 9. THE System SHALL support field-level minimization rules
 10. THE System SHALL track minimization actions in audit logs
 
@@ -1624,20 +1412,20 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call GET /api/v1/ai-models to list all AI models
-2. THE System SHALL call GET /api/v1/ai-models/:modelId to retrieve model details
-3. THE System SHALL call GET /api/v1/ai-models/name/:modelName/versions to list model versions
-4. THE System SHALL call GET /api/v1/ai-models/name/:modelName/production to get production model version
-5. THE System SHALL call POST /api/v1/ai-models/:modelId/deploy to deploy model to production
-6. THE System SHALL call POST /api/v1/ai-models/:modelId/rollback to rollback to previous version
-7. THE System SHALL call POST /api/v1/ai-models/:modelId/validate to validate model performance
-8. THE System SHALL call GET /api/v1/ai-models/:modelId/metrics to view model metrics
-9. THE System SHALL call GET /api/v1/ai-models/:modelId/validation-history to view validation history
-10. THE System SHALL call POST /api/v1/ai-models/:modelId/archive to archive old models
-11. THE System SHALL call GET /api/v1/ai-models/deployment-history for deployment history
-12. THE System SHALL call POST /api/v1/ai-models/compare to compare model versions
-13. THE System SHALL call GET /api/v1/ai-models/:modelId/usage-stats for usage statistics
-14. THE System SHALL call POST /api/v1/ai-models/:modelId/test to test model with sample data
+1. WHEN listing all AI models, THE System SHALL call GET /api/v1/ai-models
+2. WHEN retrieving model details, THE System SHALL call GET /api/v1/ai-models/:modelId
+3. WHEN listing model versions, THE System SHALL call GET /api/v1/ai-models/name/:modelName/versions
+4. WHEN getting production model version, THE System SHALL call GET /api/v1/ai-models/name/:modelName/production
+5. WHEN deploying model to production, THE System SHALL call POST /api/v1/ai-models/:modelId/deploy
+6. WHEN rolling back to previous version, THE System SHALL call POST /api/v1/ai-models/:modelId/rollback
+7. WHEN validating model performance, THE System SHALL call POST /api/v1/ai-models/:modelId/validate
+8. WHEN viewing model metrics, THE System SHALL call GET /api/v1/ai-models/:modelId/metrics
+9. WHEN viewing validation history, THE System SHALL call GET /api/v1/ai-models/:modelId/validation-history
+10. WHEN archiving old models, THE System SHALL call POST /api/v1/ai-models/:modelId/archive
+11. WHEN viewing deployment history, THE System SHALL call GET /api/v1/ai-models/deployment-history
+12. WHEN comparing model versions, THE System SHALL call POST /api/v1/ai-models/compare
+13. WHEN viewing usage statistics, THE System SHALL call GET /api/v1/ai-models/:modelId/usage-stats
+14. WHEN testing model with sample data, THE System SHALL call POST /api/v1/ai-models/:modelId/test
 15. THE System SHALL display model version comparison with performance metrics
 16. THE System SHALL show model deployment status (development, staging, production)
 17. THE System SHALL display model validation results with accuracy, precision, recall
@@ -1651,13 +1439,13 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call POST /api/v1/notification-fallback/configure to configure fallback chains
-2. THE System SHALL call GET /api/v1/notification-fallback/chains to list fallback chains
-3. THE System SHALL call GET /api/v1/notification-fallback/chains/:chainId to retrieve chain details
-4. THE System SHALL call PUT /api/v1/notification-fallback/chains/:chainId to update chains
-5. THE System SHALL call DELETE /api/v1/notification-fallback/chains/:chainId to delete chains
-6. THE System SHALL call GET /api/v1/notification-fallback/logs to view fallback execution logs
-7. THE System SHALL call GET /api/v1/notification-fallback/stats for fallback statistics
+1. WHEN configuring fallback chains, THE System SHALL call POST /api/v1/notification-fallback/configure
+2. WHEN listing fallback chains, THE System SHALL call GET /api/v1/notification-fallback/chains
+3. WHEN retrieving chain details, THE System SHALL call GET /api/v1/notification-fallback/chains/:chainId
+4. WHEN updating chains, THE System SHALL call PUT /api/v1/notification-fallback/chains/:chainId
+5. WHEN deleting chains, THE System SHALL call DELETE /api/v1/notification-fallback/chains/:chainId
+6. WHEN viewing fallback execution logs, THE System SHALL call GET /api/v1/notification-fallback/logs
+7. WHEN viewing fallback statistics, THE System SHALL call GET /api/v1/notification-fallback/stats
 8. THE System SHALL display fallback chain configuration with channel order
 9. THE System SHALL show fallback execution history with success/failure per channel
 10. THE System SHALL display fallback statistics (primary success rate, fallback usage rate)
@@ -1672,11 +1460,11 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 1. THE System SHALL provide a SuperAdmin dashboard showing platform-wide statistics
 2. THE System SHALL display total tenant count, active users, and system health metrics
-3. THE System SHALL call GET /api/v1/tenants to list all tenants with filtering and search
-4. THE System SHALL call POST /api/v1/tenants to provision new tenants
-5. THE System SHALL call GET /api/v1/tenants/:tenantId to view tenant details
-6. THE System SHALL call PATCH /api/v1/tenants/:tenantId to update tenant settings
-7. THE System SHALL call GET /api/v1/tenants/search to search tenants by name, domain, or subdomain
+3. WHEN listing all tenants, THE System SHALL call GET /api/v1/tenants with filtering and search
+4. WHEN provisioning new tenants, THE System SHALL call POST /api/v1/tenants
+5. WHEN viewing tenant details, THE System SHALL call GET /api/v1/tenants/:tenantId
+6. WHEN updating tenant settings, THE System SHALL call PATCH /api/v1/tenants/:tenantId
+7. WHEN searching tenants, THE System SHALL call GET /api/v1/tenants/search by name, domain, or subdomain
 8. THE System SHALL display tenant tier information (Basic, Business, Enterprise)
 9. THE System SHALL show tenant resource usage and quotas
 10. THE System SHALL display tenant feature flags and enabled features
@@ -1708,9 +1496,9 @@ The frontend will integrate with this fully implemented backend API and follow t
 9. THE System SHALL configure default retention policies
 10. THE System SHALL provision database schema with RLS policies
 11. THE System SHALL create initial admin user with credentials
-12. THE System SHALL send welcome email to tenant admin
+12. WHEN provisioning completes, THE System SHALL send welcome email to tenant admin
 13. THE System SHALL display provisioning progress with status updates
-14. THE System SHALL handle provisioning errors with rollback capability
+14. WHEN provisioning errors occur, THE System SHALL handle errors with rollback capability
 15. THE System SHALL display provisioning summary with access details
 16. THE System SHALL support custom domain configuration during provisioning
 17. THE System SHALL configure tenant branding (logo, colors)
@@ -1725,25 +1513,25 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN adding a custom domain, THE System SHALL call POST /api/v1/domains with domain name
-2. THE System SHALL call GET /api/v1/domains to list all domains for tenant
-3. THE System SHALL call GET /api/v1/domains/:domainId to retrieve domain details
-4. THE System SHALL call POST /api/v1/domains/:domainId/verify to initiate domain verification
-5. THE System SHALL call DELETE /api/v1/domains/:domainId to remove domains
-6. THE System SHALL call POST /api/v1/domains/:domainId/provision-ssl to provision SSL certificates
-7. THE System SHALL call GET /api/v1/domains/:domainId/ssl-status to check SSL certificate status
-8. THE System SHALL call POST /api/v1/domains/:domainId/renew-ssl to renew SSL certificates
-9. THE System SHALL call GET /api/v1/domains/:domainId/dns-records to get required DNS records
-10. THE System SHALL call POST /api/v1/domains/:domainId/set-primary to set primary domain
+2. WHEN listing all domains for tenant, THE System SHALL call GET /api/v1/domains
+3. WHEN retrieving domain details, THE System SHALL call GET /api/v1/domains/:domainId
+4. WHEN initiating domain verification, THE System SHALL call POST /api/v1/domains/:domainId/verify
+5. WHEN removing domains, THE System SHALL call DELETE /api/v1/domains/:domainId
+6. WHEN provisioning SSL certificates, THE System SHALL call POST /api/v1/domains/:domainId/provision-ssl
+7. WHEN checking SSL certificate status, THE System SHALL call GET /api/v1/domains/:domainId/ssl-status
+8. WHEN renewing SSL certificates, THE System SHALL call POST /api/v1/domains/:domainId/renew-ssl
+9. WHEN getting required DNS records, THE System SHALL call GET /api/v1/domains/:domainId/dns-records
+10. WHEN setting primary domain, THE System SHALL call POST /api/v1/domains/:domainId/set-primary
 11. THE System SHALL display domain verification status (pending, verified, failed)
 12. THE System SHALL show required DNS records (TXT, CNAME) for verification
 13. THE System SHALL display SSL certificate status (pending, active, expiring, expired)
 14. THE System SHALL show SSL certificate expiration date
-15. THE System SHALL send alerts for SSL certificates expiring within 30 days
+15. WHEN SSL certificates are expiring within 30 days, THE System SHALL send alerts
 16. THE System SHALL display domain verification instructions step-by-step
 17. THE System SHALL support automatic SSL renewal via Let's Encrypt
 18. THE System SHALL show domain routing status (active, inactive)
 19. THE System SHALL display primary domain indicator
-20. THE System SHALL validate domain format before saving
+20. THE System SHALL validate domain names before saving
 
 ### Requirement 53: Schema Migration Tools
 
@@ -1752,12 +1540,12 @@ The frontend will integrate with this fully implemented backend API and follow t
 #### Acceptance Criteria
 
 1. WHEN analyzing migration impact, THE System SHALL call POST /api/v1/schema-migration/analyze with old and new schema versions
-2. THE System SHALL call POST /api/v1/schema-migration/dry-run to simulate migration without changes
-3. THE System SHALL call POST /api/v1/schema-migration/execute to perform actual migration
-4. THE System SHALL call GET /api/v1/schema-migration to list all migrations
-5. THE System SHALL call GET /api/v1/schema-migration/:migrationId to retrieve migration details
-6. THE System SHALL call GET /api/v1/schema-migration/:migrationId/logs to view migration logs
-7. THE System SHALL call POST /api/v1/schema-migration/:migrationId/rollback to rollback failed migrations
+2. WHEN simulating migration without changes, THE System SHALL call POST /api/v1/schema-migration/dry-run
+3. WHEN performing actual migration, THE System SHALL call POST /api/v1/schema-migration/execute
+4. WHEN listing all migrations, THE System SHALL call GET /api/v1/schema-migration
+5. WHEN retrieving migration details, THE System SHALL call GET /api/v1/schema-migration/:migrationId
+6. WHEN viewing migration logs, THE System SHALL call GET /api/v1/schema-migration/:migrationId/logs
+7. WHEN rolling back failed migrations, THE System SHALL call POST /api/v1/schema-migration/:migrationId/rollback
 8. THE System SHALL display migration impact assessment showing affected records
 9. THE System SHALL show field mapping between old and new schemas
 10. THE System SHALL display data transformation rules for migration
@@ -1766,8 +1554,8 @@ The frontend will integrate with this fully implemented backend API and follow t
 13. THE System SHALL show migration execution time estimate
 14. THE System SHALL display migration success/failure status per record
 15. THE System SHALL support manual field mapping for complex migrations
-16. THE System SHALL validate data compatibility before migration
-17. THE System SHALL create backup snapshots before migration
+16. WHEN migrating, THE System SHALL validate data compatibility before migration
+17. WHEN migrating, THE System SHALL create backup snapshots before migration
 18. THE System SHALL display rollback capability status
 19. THE System SHALL show migration history with dates and users
 20. THE System SHALL support incremental migrations for large datasets
@@ -1778,15 +1566,15 @@ The frontend will integrate with this fully implemented backend API and follow t
 
 #### Acceptance Criteria
 
-1. THE System SHALL call GET /api/v1/audit-dashboard/summary to display audit summary
-2. THE System SHALL call GET /api/v1/audit-dashboard/recent-activity to show recent audit events
-3. THE System SHALL call GET /api/v1/audit-dashboard/suspicious-events to list flagged events
-4. THE System SHALL call GET /api/v1/audit-dashboard/user-activity/:userId to view user-specific activity
-5. THE System SHALL call POST /api/v1/audit-dashboard/reports/gdpr to generate GDPR compliance reports
-6. THE System SHALL call POST /api/v1/audit-dashboard/reports/ferpa to generate FERPA compliance reports
-7. THE System SHALL call GET /api/v1/audit-dashboard/event-types to get event type statistics
-8. THE System SHALL call GET /api/v1/audit-dashboard/anomalies to detect anomalous patterns
-9. THE System SHALL call POST /api/v1/audit-logs/verify to verify audit log integrity
+1. WHEN displaying audit summary, THE System SHALL call GET /api/v1/audit-dashboard/summary
+2. WHEN showing recent audit events, THE System SHALL call GET /api/v1/audit-dashboard/recent-activity
+3. WHEN listing flagged events, THE System SHALL call GET /api/v1/audit-dashboard/suspicious-events
+4. WHEN viewing user-specific activity, THE System SHALL call GET /api/v1/audit-dashboard/user-activity/:userId
+5. WHEN generating GDPR compliance reports, THE System SHALL call POST /api/v1/audit-dashboard/reports/gdpr
+6. WHEN generating FERPA compliance reports, THE System SHALL call POST /api/v1/audit-dashboard/reports/ferpa
+7. WHEN getting event type statistics, THE System SHALL call GET /api/v1/audit-dashboard/event-types
+8. WHEN detecting anomalous patterns, THE System SHALL call GET /api/v1/audit-dashboard/anomalies
+9. WHEN verifying audit log integrity, THE System SHALL call POST /api/v1/audit-logs/verify
 10. THE System SHALL display audit event timeline with filtering by date, user, and event type
 11. THE System SHALL show suspicious event alerts with severity levels
 12. THE System SHALL display user activity heatmap showing access patterns
