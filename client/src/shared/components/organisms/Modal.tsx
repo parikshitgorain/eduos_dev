@@ -1,5 +1,4 @@
-import { ReactNode, useEffect, useRef } from 'react';
-import { Button } from '../atoms/Button';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 export interface ModalProps {
   isOpen: boolean;

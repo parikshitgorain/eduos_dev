@@ -1,4 +1,4 @@
-import { useState, useEffect, InputHTMLAttributes } from 'react';
+import { useState, useEffect, type InputHTMLAttributes } from 'react';
 import { Input } from '../atoms/Input';
 
 export interface SearchBarProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> {

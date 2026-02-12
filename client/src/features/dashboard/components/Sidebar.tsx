@@ -1,11 +1,12 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useUIStore } from '@/stores/uiStore';
+import type { ReactElement } from 'react';
 
 interface NavItem {
   label: string;
   path: string;
-  icon: JSX.Element;
+  icon: ReactElement;
   roles?: string[];
 }
 

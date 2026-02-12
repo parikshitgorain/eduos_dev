@@ -18,7 +18,7 @@ import { syncEngine } from '@/offline/syncEngine';
  * ```
  */
 export function useOffline() {
-  const { isOffline, setOfflineStatus, pendingSyncCount, setPendingSyncCount } = useUIStore();
+  const { isOffline, setOfflineStatus, pendingSyncCount } = useUIStore();
   
   useEffect(() => {
     // Handler for coming back online

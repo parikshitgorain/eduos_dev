@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { ReactElement } from 'react';
 
 interface QuickAction {
   label: string;
-  icon: JSX.Element;
+  icon: ReactElement;
   path: string;
   color: string;
   roles?: string[];

@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect } from 'react';
+import { type ReactNode, useState, useEffect } from 'react';
 
 export interface Tab {
   id: string;
@@ -80,8 +80,6 @@ export function Tabs({ tabs, defaultTab, onChange }: TabsProps) {
       handleTabChange(tabs[newIndex].id);
     }
   };
-  
-  const activeTabContent = tabs.find(tab => tab.id === activeTab)?.content;
   
   return (
     <div className="w-full">

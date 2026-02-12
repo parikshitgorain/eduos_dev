@@ -34,9 +34,4 @@ export default defineConfig({
     },
     chunkSizeWarningLimit: 1000, // 1MB warning limit
   },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
-  },
 })

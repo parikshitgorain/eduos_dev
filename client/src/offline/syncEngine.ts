@@ -1,4 +1,4 @@
-import { db, OfflineOperation, OfflineAttendance } from './db';
+import { db, type OfflineOperation, type OfflineAttendance } from './db';
 import { useUIStore } from '@/stores/uiStore';
 
 /**
@@ -53,7 +53,7 @@ export class SyncEngine {
       // Get all unsynced attendance records
       const unsyncedRecords = await db.attendance
         .where('synced')
-        .equals(false)
+        .equals(0) // 0 = false for Dexie IndexableType
         .sortBy('timestamp');
       
       if (unsyncedRecords.length === 0) {
@@ -61,17 +61,8 @@ export class SyncEngine {
         return { success: true, synced: 0 };
       }
       
-      // Prepare sync payload
-      const syncPayload = unsyncedRecords.map(record => ({
-        sessionId: record.sessionId,
-        studentId: record.studentId,
-        status: record.status,
-        date: record.date,
-        timestamp: record.timestamp,
-      }));
-      
       // Call API to sync (this would be replaced with actual API call)
-      // const result = await attendanceService.syncAttendance(syncPayload);
+      // const result = await attendanceService.syncAttendance(unsyncedRecords);
       
       // For now, simulate successful sync
       const result: SyncResult = {
@@ -88,11 +79,11 @@ export class SyncEngine {
       // Mark records as synced
       const syncedIds = unsyncedRecords.map(r => r.id!);
       await db.attendance.bulkUpdate(
-        syncedIds.map(id => ({ key: id, changes: { synced: true } }))
+        syncedIds.map(id => ({ key: id, changes: { synced: 1 } })) // 1 = true
       );
       
       // Update pending sync count
-      const remainingCount = await db.attendance.where('synced').equals(false).count();
+      const remainingCount = await db.attendance.where('synced').equals(0).count();
       setPendingSyncCount(remainingCount);
       
       return result;
@@ -120,7 +111,7 @@ export class SyncEngine {
         .where({ sessionId: conflict.sessionId, studentId: conflict.studentId })
         .modify({ 
           status: conflict.serverStatus as OfflineAttendance['status'],
-          synced: true,
+          synced: 1, // 1 = true
           timestamp: conflict.serverTimestamp,
         });
     }
@@ -137,11 +128,11 @@ export class SyncEngine {
       ...operation,
       timestamp: Date.now(),
       retryCount: 0,
-      synced: false,
+      synced: 0, // 0 = false
     });
     
     // Update pending sync count
-    const count = await db.operations.where('synced').equals(false).count();
+    const count = await db.operations.where('synced').equals(0).count();
     useUIStore.getState().setPendingSyncCount(count);
   }
   
@@ -152,7 +143,7 @@ export class SyncEngine {
   async processQueue(): Promise<void> {
     const operations = await db.operations
       .where('synced')
-      .equals(false)
+      .equals(0) // 0 = false
       .sortBy('timestamp');
     
     for (const op of operations) {
@@ -161,7 +152,7 @@ export class SyncEngine {
         await this.executeOperation(op);
         
         // Mark as synced
-        await db.operations.update(op.id!, { synced: true });
+        await db.operations.update(op.id!, { synced: 1 }); // 1 = true
         
       } catch (error) {
         // Increment retry count and store error
@@ -180,7 +171,7 @@ export class SyncEngine {
     }
     
     // Update pending sync count
-    const remainingCount = await db.operations.where('synced').equals(false).count();
+    const remainingCount = await db.operations.where('synced').equals(0).count();
     useUIStore.getState().setPendingSyncCount(remainingCount);
   }
   
@@ -224,7 +215,7 @@ export class SyncEngine {
     failed: number;
   }> {
     const total = await db.operations.count();
-    const pending = await db.operations.where('synced').equals(false).count();
+    const pending = await db.operations.where('synced').equals(0).count();
     const failed = await db.operations.where('retryCount').above(0).count();
     
     return { total, pending, failed };
@@ -234,7 +225,7 @@ export class SyncEngine {
    * Clear all synced operations from queue
    */
   async clearSyncedOperations(): Promise<void> {
-    await db.operations.where('synced').equals(true).delete();
+    await db.operations.where('synced').equals(1).delete(); // 1 = true
   }
   
   /**

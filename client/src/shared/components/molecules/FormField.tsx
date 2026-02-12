@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { type ReactNode } from 'react';
 
 export interface FormFieldProps {
   label: string;
@@ -31,9 +31,6 @@ export function FormField({
   // Generate IDs for ARIA associations
   const errorId = error && htmlFor ? `${htmlFor}-error` : undefined;
   const hintId = hint && htmlFor ? `${htmlFor}-hint` : undefined;
-  
-  // Build aria-describedby value
-  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   
   return (
     <div className="w-full">

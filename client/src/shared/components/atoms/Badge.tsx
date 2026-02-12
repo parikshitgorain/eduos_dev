@@ -1,4 +1,4 @@
-import { HTMLAttributes, ReactNode } from 'react';
+import { type HTMLAttributes, type ReactNode } from 'react';
 
 export type BadgeVariant = 'success' | 'error' | 'warning' | 'info' | 'neutral';
 export type BadgeSize = 'sm' | 'md' | 'lg';

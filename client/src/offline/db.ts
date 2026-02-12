@@ -1,4 +1,4 @@
-import Dexie, { Table } from 'dexie';
+import Dexie, { type Table } from 'dexie';
 
 /**
  * Offline attendance record stored in IndexedDB
@@ -10,7 +10,7 @@ export interface OfflineAttendance {
   status: 'present' | 'absent' | 'late' | 'excused';
   date: string;
   timestamp: number;
-  synced: boolean;
+  synced: number; // 0 = false, 1 = true (Dexie IndexableType)
 }
 
 /**
@@ -25,7 +25,7 @@ export interface OfflineOperation {
   data: unknown;
   timestamp: number;
   retryCount: number;
-  synced: boolean;
+  synced: number; // 0 = false, 1 = true (Dexie IndexableType)
   error?: string;
 }
 
