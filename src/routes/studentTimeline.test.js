@@ -194,6 +194,7 @@ describe('Student Timeline Routes', () => {
         event_type: 'assessment',
         event_id: 'grade-1',
         event_data: {
+          student_id: mockStudentId,
           grade_id: 'grade-1',
           score: 85,
           max_score: 100,
