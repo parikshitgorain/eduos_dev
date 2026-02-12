@@ -176,7 +176,7 @@ router.get('/:studentId/timeline/events/:eventType/:eventId', async (req, res) =
     const eventDetails = await studentTimelineService.getEventDetails(eventType, eventId, tenantId);
 
     // Verify event belongs to the requested student
-    if (eventDetails && eventDetails.student_id !== studentId) {
+    if (eventDetails && eventDetails.event_data && eventDetails.event_data.student_id !== studentId) {
       return res.status(403).json({
         success: false,
         error: 'Event does not belong to the specified student'

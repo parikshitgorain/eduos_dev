@@ -492,7 +492,18 @@ class NotificationService {
   async deliverNotification(notification) {
     const { notification_id, recipient_id, priority, channels, type } = notification;
 
-    console.log(`[Notification] Delivering notification ${notification_id} to recipient ${recipient_id}`);
+    // Use structured logging instead of console.log
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(JSON.stringify({
+        level: 'info',
+        message: 'Delivering notification',
+        notification_id,
+        recipient_id,
+        priority,
+        channels,
+        type
+      }));
+    }
 
     // Get user preferences
     const userResult = await query(
@@ -1560,6 +1571,7 @@ class NotificationService {
 
     return {
       notification_id: notificationId,
+      tenant_id: notification.tenant_id,
       recipient_id: notification.recipient_id,
       type: notification.type,
       priority: notification.priority,

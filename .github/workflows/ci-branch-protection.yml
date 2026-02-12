@@ -2,9 +2,9 @@ name: CI Pipeline with Branch Protection
 
 on:
   push:
-    branches: [ main, develop, 'feature/**', 'EduOS_v3' ]
+    branches: [ production, developer, 'feature/**', 'hotfix/**' ]
   pull_request:
-    branches: [ main, develop ]  # Only PRs to protected branches
+    branches: [ production, developer ]
 
 env:
   NODE_VERSION: '18.x'

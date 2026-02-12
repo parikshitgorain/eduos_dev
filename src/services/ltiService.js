@@ -248,12 +248,31 @@ class LTIService {
   /**
    * Handle deep linking request
    */
-  async handleDeepLinkingRequest(idToken) {
-    jwt.decode(idToken, { complete: true });
+  async handleDeepLinkingRequest(idToken, platformId) {
+    // Get platform details for verification
+    const platformQuery = 'SELECT * FROM lti_platforms WHERE platform_id = $1';
+    const platformResult = await pool.query(platformQuery, [platformId]);
     
-    // Note: publicKey should be fetched from JWKS endpoint
-    // This is a placeholder - actual implementation needs platform context
-    const verified = jwt.decode(idToken);
+    if (platformResult.rows.length === 0) {
+      throw new Error('Platform not found');
+    }
+    
+    const platform = platformResult.rows[0];
+    
+    // Decode token to get kid
+    const decoded = jwt.decode(idToken, { complete: true });
+    if (!decoded) {
+      throw new Error('Invalid token');
+    }
+    
+    // Fetch and verify with public key
+    const publicKey = await this.fetchJWKS(platform.jwks_uri, decoded.header.kid);
+    
+    const verified = jwt.verify(idToken, publicKey, {
+      algorithms: ['RS256'],
+      audience: platform.client_id,
+      issuer: platform.issuer
+    });
 
     const deepLinkClaim = verified['https://purl.imsglobal.org/spec/lti-dl/claim/deep_linking_settings'];
 
