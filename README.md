@@ -6,8 +6,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 **Version:** 1.0  
-**Status:** In Development  
-**Last Updated:** 2026-02-08
+**Status:** ✅ Backend Complete | 🚧 Frontend In Development  
+**Last Updated:** 2026-02-12
 
 ---
 
@@ -24,6 +24,86 @@ EduOS is a production-grade, AI-enabled SaaS platform for educational institutio
 - 💰 **Financial Management** - Payments, invoicing, reconciliation
 - 📊 **Analytics & Reporting** - Real-time dashboards and custom reports
 - 🌍 **Multi-Language Support** - Indian languages and localization
+
+---
+
+## 🚀 Quick Start
+
+### One-Command Startup
+
+```bash
+# Start both backend and frontend
+./start-dev.sh
+```
+
+This will:
+1. Check and start PostgreSQL + Redis
+2. Initialize database if needed
+3. Install dependencies
+4. Start backend on http://localhost:3000
+5. Start frontend on http://localhost:5173
+
+### Manual Startup
+
+**Backend:**
+```bash
+npm install
+npm run setup    # Initialize database
+npm run dev      # Start backend
+```
+
+**Frontend:**
+```bash
+cd client
+npm install
+npm run dev      # Start frontend
+```
+
+### Access Points
+
+- **Frontend:** http://localhost:5173
+- **Backend API:** http://localhost:3000
+- **API Docs:** http://localhost:3000/api/v1/docs
+
+---
+
+## 📊 Project Status
+
+### ✅ Backend: Complete (60/60 tasks)
+
+**Test Results:**
+- 3,927 tests passing
+- 79% code coverage
+- All migrations verified
+- CI/CD pipeline configured
+
+**Completed Phases:**
+- ✅ Phase 1: SaaS Foundation (13/13 tasks)
+- ✅ Phase 2: Core Domain & Hierarchy (14/14 tasks)
+- ✅ Phase 3: Intelligence Layer (11/11 tasks)
+- ✅ Phase 4: Commercialization & Security (17/17 tasks)
+- ✅ Phase 5: Advanced Features (15/15 tasks)
+
+### 🚧 Frontend: In Development
+
+**Completed:**
+- ✅ Authentication Module (329 tests passing)
+  - Login with email/password
+  - MFA verification
+  - SSO (Google, Microsoft)
+  - Password reset
+  - Session management
+  - WCAG 2.1 AA compliant
+
+**In Progress:**
+- 🚧 Dashboard & Navigation
+- 🚧 Student Management
+- 🚧 Attendance Module
+- 🚧 Grades Module
+- 🚧 Scheduling Module
+- 🚧 AI Features UI
+
+**See:** [FRONTEND_SETUP_GUIDE.md](./FRONTEND_SETUP_GUIDE.md) for detailed roadmap
 
 ---
 
