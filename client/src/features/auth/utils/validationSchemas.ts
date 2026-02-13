@@ -1,7 +1,19 @@
 import { z } from 'zod';
 
 /**
- * Login form validation schema
+ * Base login form data structure
+ * Used for both regular and SuperAdmin login
+ */
+export interface LoginFormData {
+  tenantId?: string;
+  email: string;
+  password: string;
+  rememberMe: boolean;
+  captchaToken?: string;
+}
+
+/**
+ * Login form validation schema (regular users)
  * Validates tenant selection, email, password, remember me checkbox, and optional CAPTCHA token
  */
 export const loginSchema = z.object({
@@ -12,7 +24,17 @@ export const loginSchema = z.object({
   captchaToken: z.string().optional(),
 });
 
-export type LoginFormData = z.infer<typeof loginSchema>;
+/**
+ * SuperAdmin login validation schema
+ * Same as loginSchema but tenantId is optional for platform administrators
+ */
+export const loginSchemaWithoutTenant = z.object({
+  tenantId: z.string().optional(),
+  email: z.string().email('Please enter a valid email address'),
+  password: z.string().min(1, 'Password is required'),
+  rememberMe: z.boolean(),
+  captchaToken: z.string().optional(),
+});
 
 /**
  * MFA (Multi-Factor Authentication) validation schema

@@ -922,14 +922,14 @@ This implementation plan breaks down the complete EduOS frontend application int
 
 ### 4.1 Grades Module - Types and Services
 
-- [ ] 4.1.1 Create `src/features/grades/types/grade.types.ts`
+- [x] 4.1.1 Create `src/features/grades/types/grade.types.ts`
   - Define `Grade` interface
   - Define `GradeHistory` interface
   - Define `GradingScale` interface
   - Define `GradeFilters` interface
   - _Requirements: 4.1, 4.2, 4.3_
 
-- [ ] 4.1.2 Create `src/features/grades/services/gradeService.ts`
+- [x] 4.1.2 Create `src/features/grades/services/gradeService.ts`
   - `getGrades(examId)` - Fetch grades for exam
   - `getStudentGrades(studentId)` - Fetch student's grades
   - `createGrade(data)` - Create grade
