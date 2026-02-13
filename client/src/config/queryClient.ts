@@ -123,6 +123,13 @@ export const queryKeys = {
     all: ['organization'] as const,
     hierarchy: () => [...queryKeys.organization.all, 'hierarchy'] as const,
     tenants: () => [...queryKeys.organization.all, 'tenants'] as const,
+    tenant: (id: string) => [...queryKeys.organization.tenants(), id] as const,
+    schools: () => [...queryKeys.organization.all, 'schools'] as const,
+    school: (id: string) => [...queryKeys.organization.schools(), id] as const,
+    departments: () => [...queryKeys.organization.all, 'departments'] as const,
+    department: (id: string) => [...queryKeys.organization.departments(), id] as const,
+    batches: () => [...queryKeys.organization.all, 'batches'] as const,
+    batch: (id: string) => [...queryKeys.organization.batches(), id] as const,
   },
   
   // Reports

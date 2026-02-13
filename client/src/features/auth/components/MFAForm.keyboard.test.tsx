@@ -40,7 +40,7 @@ describe('MFAForm - Keyboard Navigation', () => {
 
       const verifyButton = screen.getByRole('button', { name: /verify/i });
       expect(verifyButton).toBeInTheDocument();
-      expect(verifyButton.type).toBe('submit');
+      expect((verifyButton as HTMLButtonElement).type).toBe('submit');
     });
   });
 

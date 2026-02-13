@@ -35,7 +35,7 @@ describe('ForgotPasswordForm - Keyboard Navigation', () => {
 
       const submitButton = screen.getByRole('button', { name: /send password reset link/i });
       expect(submitButton).toBeInTheDocument();
-      expect(submitButton.type).toBe('submit');
+      expect((submitButton as HTMLButtonElement).type).toBe('submit');
     });
   });
 

@@ -98,6 +98,9 @@ describe('formatters - Property-Based Tests', () => {
         fc.property(
           fc.date({ min: new Date('1900-01-01'), max: new Date('2100-12-31') }),
           (date) => {
+            // Skip invalid dates (fast-check can generate NaN dates)
+            fc.pre(!isNaN(date.getTime()));
+            
             const result = formatDate(date);
             
             // Should match DD/MM/YYYY pattern
@@ -126,6 +129,9 @@ describe('formatters - Property-Based Tests', () => {
         fc.property(
           fc.date({ min: new Date('2000-01-01'), max: new Date('2030-12-31') }),
           (date) => {
+            // Skip invalid dates (fast-check can generate NaN dates)
+            fc.pre(!isNaN(date.getTime()));
+            
             const isoString = date.toISOString();
             const result = formatDate(isoString);
             
@@ -238,6 +244,9 @@ describe('formatters - Property-Based Tests', () => {
         fc.property(
           fc.date({ min: new Date('2000-01-01'), max: new Date('2030-12-31') }),
           (date) => {
+            // Skip invalid dates (fast-check can generate NaN dates)
+            fc.pre(!isNaN(date.getTime()));
+            
             const formatted = formatDate(date);
             const parsed = parseDate(formatted);
             

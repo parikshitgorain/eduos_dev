@@ -26,7 +26,7 @@ describe('ToastContext', () => {
 
     expect(() => {
       render(<TestComponent />);
-    }).toThrow('useToast must be used within a ToastProvider');
+    }).toThrow('useToast must be used within ToastProvider');
 
     consoleError.mockRestore();
   });
@@ -100,7 +100,7 @@ describe('ToastContext', () => {
 
     expect(screen.getByText('Info message')).toBeInTheDocument();
 
-    const closeButton = screen.getByLabelText('Close notification');
+    const closeButton = screen.getByLabelText('Dismiss notification');
     await user.click(closeButton);
 
     await waitFor(() => {

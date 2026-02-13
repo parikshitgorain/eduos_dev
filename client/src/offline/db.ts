@@ -30,6 +30,22 @@ export interface OfflineOperation {
 }
 
 /**
+ * Operation queue entry for enhanced queue manager
+ */
+export interface QueuedOperation {
+  id?: number;
+  type: 'attendance' | 'student' | 'grade' | 'other';
+  operation: 'create' | 'update' | 'delete';
+  data: any;
+  timestamp: string;
+  retryCount: number;
+  maxRetries: number;
+  status: 'pending' | 'processing' | 'failed' | 'completed';
+  error?: string;
+  lastAttempt?: string;
+}
+
+/**
  * Cached data with expiration
  */
 export interface CachedData {
@@ -45,15 +61,17 @@ export interface CachedData {
  * Tables:
  * - attendance: Offline attendance records
  * - operations: Sync queue for all offline operations (CRITICAL for offline functionality)
+ * - operationQueue: Enhanced queue with retry logic and status tracking
  * - cache: Cached API responses
  */
 export class EduOSDatabase extends Dexie {
   attendance!: Table<OfflineAttendance, number>;
   operations!: Table<OfflineOperation, number>;
+  operationQueue!: Table<QueuedOperation, number>;
   cache!: Table<CachedData, string>;
 
-  constructor() {
-    super('eduos-offline');
+  constructor(dbName: string = 'eduos-offline') {
+    super(dbName);
     
     // Define schema version 1
     this.version(1).stores({
@@ -63,6 +81,9 @@ export class EduOSDatabase extends Dexie {
       // Operations table: indexed by type, resource, timestamp, and synced status
       // This is the Sync Queue table - CRITICAL for queuing operations when offline
       operations: '++id, type, resource, timestamp, synced',
+      
+      // Operation Queue table: enhanced queue with retry logic
+      operationQueue: '++id, type, status, timestamp',
       
       // Cache table: indexed by key and expiration time
       cache: 'key, expiresAt',
