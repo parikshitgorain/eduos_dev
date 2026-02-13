@@ -3,7 +3,7 @@
  * Displays student information in a card format with avatar, details, and action buttons
  */
 
-import { FC } from 'react';
+import { type FC } from 'react';
 import { Avatar } from '@/shared/components/atoms/Avatar';
 import { Badge } from '@/shared/components/atoms/Badge';
 import { Button } from '@/shared/components/atoms/Button';
@@ -26,7 +26,6 @@ export const StudentCard: FC<StudentCardProps> = ({ student, onEdit, onView }) =
             src={student.photoUrl} 
             alt={student.name} 
             size="md"
-            fallback={`${student.firstName[0]}${student.lastName[0]}`}
           />
           <div>
             <h3 className="font-medium text-gray-900">{student.name}</h3>

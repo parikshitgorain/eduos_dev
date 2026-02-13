@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { db } from '@/offline/db';
+import { db, type OfflineAttendance } from '@/offline/db';
 import type { AttendanceStatus } from '../types/attendance.types';
 import { useToast } from '@/shared/context/ToastContext';
 import { useUIStore } from '@/stores/uiStore';
@@ -37,15 +37,13 @@ export function useMarkAttendanceOffline() {
       }
 
       // Store in IndexedDB
-      const record = {
+      const record: OfflineAttendance = {
         sessionId,
         studentId,
         status,
-        markedAt: new Date().toISOString(),
-        markedBy: 'current-user', // TODO: Get from auth context
-        notes,
-        synced: false,
-        localTimestamp: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0], // YYYY-MM-DD format
+        timestamp: Date.now(),
+        synced: 0, // 0 = false (Dexie IndexableType)
       };
 
       await db.attendance.add(record);
@@ -53,14 +51,14 @@ export function useMarkAttendanceOffline() {
       // Update pending sync count
       const unsyncedCount = await db.attendance
         .where('synced')
-        .equals(false)
+        .equals(0)
         .count();
       setPendingSyncCount(unsyncedCount);
 
       return record;
     },
 
-    onSuccess: (_, variables) => {
+    onSuccess: (_: OfflineAttendance, variables: { sessionId: string; studentId: string; status: AttendanceStatus; notes?: string }) => {
       // Invalidate the records for this session to trigger refetch
       queryClient.invalidateQueries({
         queryKey: attendanceKeys.records(variables.sessionId),
@@ -105,16 +103,15 @@ export function useBulkMarkAttendanceOffline() {
       }
 
       // Store all records in IndexedDB
-      const timestamp = new Date().toISOString();
-      const attendanceRecords = records.map((record) => ({
+      const timestamp = Date.now();
+      const date = new Date().toISOString().split('T')[0];
+      const attendanceRecords: OfflineAttendance[] = records.map((record) => ({
         sessionId,
         studentId: record.studentId,
         status: record.status,
-        markedAt: timestamp,
-        markedBy: 'current-user', // TODO: Get from auth context
-        notes: record.notes,
-        synced: false,
-        localTimestamp: timestamp,
+        date,
+        timestamp,
+        synced: 0, // 0 = false (Dexie IndexableType)
       }));
 
       await db.attendance.bulkAdd(attendanceRecords);
@@ -122,14 +119,14 @@ export function useBulkMarkAttendanceOffline() {
       // Update pending sync count
       const unsyncedCount = await db.attendance
         .where('synced')
-        .equals(false)
+        .equals(0)
         .count();
       setPendingSyncCount(unsyncedCount);
 
       return attendanceRecords;
     },
 
-    onSuccess: (data, variables) => {
+    onSuccess: (data: OfflineAttendance[], variables: { sessionId: string; records: Array<{ studentId: string; status: AttendanceStatus; notes?: string }> }) => {
       // Invalidate the records for this session
       queryClient.invalidateQueries({
         queryKey: attendanceKeys.records(variables.sessionId),
@@ -167,6 +164,6 @@ export async function getOfflineAttendanceRecords(sessionId: string) {
 export async function getUnsyncedAttendanceRecords() {
   return await db.attendance
     .where('synced')
-    .equals(false)
-    .sortBy('localTimestamp');
+    .equals(0)
+    .sortBy('timestamp');
 }

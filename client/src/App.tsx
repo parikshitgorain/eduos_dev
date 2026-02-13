@@ -11,6 +11,7 @@ import { ProtectedRoute } from './features/auth/components/ProtectedRoute';
 import { DashboardLayout } from './features/dashboard/components/DashboardLayout';
 import { DashboardPage } from './features/dashboard/pages/DashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { DiagnosticPage } from './pages/DiagnosticPage';
 import { ROUTES } from './config/routes';
 
 /**
@@ -140,6 +141,9 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+              
+              {/* Diagnostic page for testing */}
+              <Route path="/diagnostic" element={<DiagnosticPage />} />
               
               {/* Root redirect - goes to dashboard if authenticated, login if not */}
               <Route path="/" element={<Navigate to={ROUTES.DASHBOARD} replace />} />

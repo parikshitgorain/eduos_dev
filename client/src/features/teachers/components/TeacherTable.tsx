@@ -37,7 +37,7 @@ export const TeacherTable: FC<TeacherTableProps> = ({
   const columns = [
     {
       key: 'name',
-      header: 'Name',
+      label: 'Name',
       sortable: true,
       render: (teacher: Teacher) => (
         <div className="flex items-center gap-2">
@@ -47,7 +47,7 @@ export const TeacherTable: FC<TeacherTableProps> = ({
     },
     {
       key: 'employeeId',
-      header: 'Employee ID',
+      label: 'Employee ID',
       sortable: true,
       render: (teacher: Teacher) => (
         <span className="text-sm text-gray-600">{teacher.employeeId}</span>
@@ -55,7 +55,7 @@ export const TeacherTable: FC<TeacherTableProps> = ({
     },
     {
       key: 'email',
-      header: 'Email',
+      label: 'Email',
       sortable: true,
       render: (teacher: Teacher) => (
         <span className="text-sm text-gray-600">{teacher.email}</span>
@@ -63,7 +63,7 @@ export const TeacherTable: FC<TeacherTableProps> = ({
     },
     {
       key: 'subjects',
-      header: 'Subjects',
+      label: 'Subjects',
       render: (teacher: Teacher) => (
         <div className="flex flex-wrap gap-1">
           {teacher.subjects.slice(0, 2).map((subject, index) => (
@@ -84,7 +84,7 @@ export const TeacherTable: FC<TeacherTableProps> = ({
     },
     {
       key: 'department',
-      header: 'Department',
+      label: 'Department',
       sortable: true,
       render: (teacher: Teacher) => (
         <span className="text-sm text-gray-600">{teacher.department || '-'}</span>
@@ -92,7 +92,7 @@ export const TeacherTable: FC<TeacherTableProps> = ({
     },
     {
       key: 'status',
-      header: 'Status',
+      label: 'Status',
       sortable: true,
       render: (teacher: Teacher) => (
         <Badge variant={getStatusVariant(teacher.status)}>
@@ -102,7 +102,7 @@ export const TeacherTable: FC<TeacherTableProps> = ({
     },
     {
       key: 'actions',
-      header: 'Actions',
+      label: 'Actions',
       render: (teacher: Teacher) => (
         <div className="flex items-center gap-2">
           <Button

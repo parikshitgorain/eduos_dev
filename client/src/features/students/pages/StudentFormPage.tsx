@@ -13,6 +13,7 @@ import { DuplicateDetection } from '../components/DuplicateDetection';
 import { useStudent, useCreateStudent, useUpdateStudent } from '../hooks/useStudents';
 import { useStudentDuplicates } from '../hooks/useStudentDuplicates';
 import type { StudentFormValues } from '../schemas/studentSchema';
+import type { StudentFormData } from '../types/student.types';
 
 export const StudentFormPage: FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -22,14 +23,15 @@ export const StudentFormPage: FC = () => {
   const [formData, setFormData] = useState<Partial<StudentFormValues>>({});
   const [ignoredDuplicates, setIgnoredDuplicates] = useState<Set<string>>(new Set());
 
-  const { data: student, isLoading: studentLoading } = useStudent(id!, { enabled: isEditMode });
+  const { data: student, isLoading: studentLoading } = useStudent(id!);
   const createStudent = useCreateStudent();
   const updateStudent = useUpdateStudent();
 
   // Check for duplicates only in create mode
+  const shouldCheckDuplicates = !isEditMode && Object.keys(formData).length > 0;
   const { data: duplicates = [] } = useStudentDuplicates(
-    formData,
-    !isEditMode && Object.keys(formData).length > 0
+    formData as Partial<StudentFormData>,
+    shouldCheckDuplicates
   );
 
   // Filter out ignored duplicates

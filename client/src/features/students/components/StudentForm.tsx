@@ -3,7 +3,7 @@
  * Form for creating/editing students with React Hook Form + Zod validation
  */
 
-import { FC, useState } from 'react';
+import { useState, type FC } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormField } from '@/shared/components/molecules/FormField';

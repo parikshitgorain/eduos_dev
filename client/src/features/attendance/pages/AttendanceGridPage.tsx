@@ -86,7 +86,7 @@ export const AttendanceGridPage: FC = () => {
       <AttendanceFilters
         filters={filters}
         onFiltersChange={handleFiltersChange}
-        classes={classes.map(c => ({ id: c.id, name: c.name }))}
+        classes={Array.isArray(classes) ? classes.map((c: any) => ({ id: c.id, name: c.name })) : []}
       />
       
       {/* Sessions List */}

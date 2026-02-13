@@ -25,12 +25,12 @@ export const studentFormSchema = z.object({
   
   email: emailSchema,
   
-  phone: indianPhoneSchema.optional().or(z.literal('')),
+  phone: z.string().regex(/^([6-9]\d{9})?$/, 'Please enter a valid 10-digit Indian phone number').optional(),
   
   dateOfBirth: dobSchema,
   
   gender: z.enum(['male', 'female', 'other'], {
-    errorMap: () => ({ message: 'Please select a gender' }),
+    message: 'Please select a gender',
   }),
   
   batchId: requiredStringSchema,

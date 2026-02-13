@@ -4,7 +4,7 @@
  * Features: filters, table view, pagination, add button
  */
 
-import { type FC, useState } from 'react';
+import { useState, type FC } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/atoms/Button';
 import { Icon } from '@/shared/components/atoms/Icon';
@@ -101,21 +101,22 @@ export const ClassListPage: FC = () => {
               value={filters.grade || ''}
               onChange={(e) => handleGradeChange(e.target.value)}
               aria-label="Filter by grade"
-            >
-              <option value="">All Grades</option>
-              <option value="1">Grade 1</option>
-              <option value="2">Grade 2</option>
-              <option value="3">Grade 3</option>
-              <option value="4">Grade 4</option>
-              <option value="5">Grade 5</option>
-              <option value="6">Grade 6</option>
-              <option value="7">Grade 7</option>
-              <option value="8">Grade 8</option>
-              <option value="9">Grade 9</option>
-              <option value="10">Grade 10</option>
-              <option value="11">Grade 11</option>
-              <option value="12">Grade 12</option>
-            </Select>
+              options={[
+                { value: '', label: 'All Grades' },
+                { value: '1', label: 'Grade 1' },
+                { value: '2', label: 'Grade 2' },
+                { value: '3', label: 'Grade 3' },
+                { value: '4', label: 'Grade 4' },
+                { value: '5', label: 'Grade 5' },
+                { value: '6', label: 'Grade 6' },
+                { value: '7', label: 'Grade 7' },
+                { value: '8', label: 'Grade 8' },
+                { value: '9', label: 'Grade 9' },
+                { value: '10', label: 'Grade 10' },
+                { value: '11', label: 'Grade 11' },
+                { value: '12', label: 'Grade 12' }
+              ]}
+            />
           </div>
 
           {/* Status Filter */}
@@ -124,12 +125,13 @@ export const ClassListPage: FC = () => {
               value={filters.status || ''}
               onChange={(e) => handleStatusChange(e.target.value)}
               aria-label="Filter by status"
-            >
-              <option value="">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="archived">Archived</option>
-            </Select>
+              options={[
+                { value: '', label: 'All Statuses' },
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Inactive' },
+                { value: 'archived', label: 'Archived' }
+              ]}
+            />
           </div>
         </div>
 
@@ -139,19 +141,20 @@ export const ClassListPage: FC = () => {
             value={filters.subject || ''}
             onChange={(e) => handleSubjectChange(e.target.value)}
             aria-label="Filter by subject"
-          >
-            <option value="">All Subjects</option>
-            <option value="Mathematics">Mathematics</option>
-            <option value="Physics">Physics</option>
-            <option value="Chemistry">Chemistry</option>
-            <option value="Biology">Biology</option>
-            <option value="English">English</option>
-            <option value="Hindi">Hindi</option>
-            <option value="History">History</option>
-            <option value="Geography">Geography</option>
-            <option value="Computer Science">Computer Science</option>
-            <option value="Physical Education">Physical Education</option>
-          </Select>
+            options={[
+              { value: '', label: 'All Subjects' },
+              { value: 'Mathematics', label: 'Mathematics' },
+              { value: 'Physics', label: 'Physics' },
+              { value: 'Chemistry', label: 'Chemistry' },
+              { value: 'Biology', label: 'Biology' },
+              { value: 'English', label: 'English' },
+              { value: 'Hindi', label: 'Hindi' },
+              { value: 'History', label: 'History' },
+              { value: 'Geography', label: 'Geography' },
+              { value: 'Computer Science', label: 'Computer Science' },
+              { value: 'Physical Education', label: 'Physical Education' }
+            ]}
+          />
         </div>
       </div>
 

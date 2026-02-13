@@ -4,7 +4,7 @@
  * Features: filters, table view, pagination, add button
  */
 
-import { type FC, useState } from 'react';
+import { useState, type FC } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/atoms/Button';
 import { Icon } from '@/shared/components/atoms/Icon';
@@ -101,15 +101,16 @@ export const TeacherListPage: FC = () => {
               value={filters.department || ''}
               onChange={(e) => handleDepartmentChange(e.target.value)}
               aria-label="Filter by department"
-            >
-              <option value="">All Departments</option>
-              <option value="Mathematics">Mathematics</option>
-              <option value="Science">Science</option>
-              <option value="English">English</option>
-              <option value="Social Studies">Social Studies</option>
-              <option value="Physical Education">Physical Education</option>
-              <option value="Arts">Arts</option>
-            </Select>
+              options={[
+                { value: '', label: 'All Departments' },
+                { value: 'Mathematics', label: 'Mathematics' },
+                { value: 'Science', label: 'Science' },
+                { value: 'English', label: 'English' },
+                { value: 'Social Studies', label: 'Social Studies' },
+                { value: 'Physical Education', label: 'Physical Education' },
+                { value: 'Arts', label: 'Arts' }
+              ]}
+            />
           </div>
 
           {/* Status Filter */}
@@ -118,12 +119,13 @@ export const TeacherListPage: FC = () => {
               value={filters.status || ''}
               onChange={(e) => handleStatusChange(e.target.value)}
               aria-label="Filter by status"
-            >
-              <option value="">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="on_leave">On Leave</option>
-            </Select>
+              options={[
+                { value: '', label: 'All Statuses' },
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Inactive' },
+                { value: 'on_leave', label: 'On Leave' }
+              ]}
+            />
           </div>
         </div>
 
@@ -133,19 +135,20 @@ export const TeacherListPage: FC = () => {
             value={filters.subject || ''}
             onChange={(e) => handleSubjectChange(e.target.value)}
             aria-label="Filter by subject"
-          >
-            <option value="">All Subjects</option>
-            <option value="Mathematics">Mathematics</option>
-            <option value="Physics">Physics</option>
-            <option value="Chemistry">Chemistry</option>
-            <option value="Biology">Biology</option>
-            <option value="English">English</option>
-            <option value="Hindi">Hindi</option>
-            <option value="History">History</option>
-            <option value="Geography">Geography</option>
-            <option value="Computer Science">Computer Science</option>
-            <option value="Physical Education">Physical Education</option>
-          </Select>
+            options={[
+              { value: '', label: 'All Subjects' },
+              { value: 'Mathematics', label: 'Mathematics' },
+              { value: 'Physics', label: 'Physics' },
+              { value: 'Chemistry', label: 'Chemistry' },
+              { value: 'Biology', label: 'Biology' },
+              { value: 'English', label: 'English' },
+              { value: 'Hindi', label: 'Hindi' },
+              { value: 'History', label: 'History' },
+              { value: 'Geography', label: 'Geography' },
+              { value: 'Computer Science', label: 'Computer Science' },
+              { value: 'Physical Education', label: 'Physical Education' }
+            ]}
+          />
         </div>
       </div>
 

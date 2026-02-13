@@ -3,7 +3,7 @@
  * Displays teacher profile information with subjects, classes, and schedule
  */
 
-import { FC } from 'react';
+import { type FC } from 'react';
 import { Avatar } from '@/shared/components/atoms/Avatar';
 import { Badge } from '@/shared/components/atoms/Badge';
 import { Icon } from '@/shared/components/atoms/Icon';
@@ -28,7 +28,6 @@ export const TeacherProfile: FC<TeacherProfileProps> = ({ teacher }) => {
             src={teacher.photoUrl}
             alt={teacher.name}
             size="lg"
-            fallback={`${teacher.firstName[0]}${teacher.lastName[0]}`}
           />
           <div className="flex-1">
             <div className="flex items-start justify-between">

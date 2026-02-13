@@ -3,8 +3,8 @@
  * Sortable table displaying student list with actions
  */
 
-import { FC } from 'react';
-import { Table, TableColumn } from '@/shared/components/organisms/Table';
+import { type FC } from 'react';
+import { Table, type TableColumn } from '@/shared/components/organisms/Table';
 import { Badge } from '@/shared/components/atoms/Badge';
 import { Button } from '@/shared/components/atoms/Button';
 import type { Student } from '../types/student.types';

@@ -3,7 +3,7 @@
  * Filter attendance sessions by date range, class/batch, and status
  */
 
-import { type FC, useState, useEffect } from 'react';
+import { useState, useEffect, type FC } from 'react';
 import { Input } from '@/shared/components/atoms/Input';
 import { Select } from '@/shared/components/atoms/Select';
 import { Button } from '@/shared/components/atoms/Button';
@@ -100,14 +100,11 @@ export const AttendanceFilters: FC<AttendanceFiltersProps> = ({
             id="classId"
             value={localFilters.classId || ''}
             onChange={(e) => handleFilterChange('classId', e.target.value)}
-          >
-            <option value="">All Classes</option>
-            {classes.map((cls) => (
-              <option key={cls.id} value={cls.id}>
-                {cls.name}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: '', label: 'All Classes' },
+              ...classes.map((cls) => ({ value: cls.id, label: cls.name }))
+            ]}
+          />
         </div>
         
         {/* Batch Filter */}
@@ -122,14 +119,11 @@ export const AttendanceFilters: FC<AttendanceFiltersProps> = ({
             id="batchId"
             value={localFilters.batchId || ''}
             onChange={(e) => handleFilterChange('batchId', e.target.value)}
-          >
-            <option value="">All Batches</option>
-            {batches.map((batch) => (
-              <option key={batch.id} value={batch.id}>
-                {batch.name}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: '', label: 'All Batches' },
+              ...batches.map((batch) => ({ value: batch.id, label: batch.name }))
+            ]}
+          />
         </div>
         
         {/* Status Filter */}
@@ -144,12 +138,13 @@ export const AttendanceFilters: FC<AttendanceFiltersProps> = ({
             id="status"
             value={localFilters.status || ''}
             onChange={(e) => handleFilterChange('status', e.target.value as any)}
-          >
-            <option value="">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-          </Select>
+            options={[
+              { value: '', label: 'All Statuses' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'in_progress', label: 'In Progress' },
+              { value: 'completed', label: 'Completed' }
+            ]}
+          />
         </div>
         
         {/* Teacher Filter */}
@@ -165,14 +160,11 @@ export const AttendanceFilters: FC<AttendanceFiltersProps> = ({
               id="teacherId"
               value={localFilters.teacherId || ''}
               onChange={(e) => handleFilterChange('teacherId', e.target.value)}
-            >
-              <option value="">All Teachers</option>
-              {teachers.map((teacher) => (
-                <option key={teacher.id} value={teacher.id}>
-                  {teacher.name}
-                </option>
-              ))}
-            </Select>
+              options={[
+                { value: '', label: 'All Teachers' },
+                ...teachers.map((teacher) => ({ value: teacher.id, label: teacher.name }))
+              ]}
+            />
           </div>
         )}
       </div>

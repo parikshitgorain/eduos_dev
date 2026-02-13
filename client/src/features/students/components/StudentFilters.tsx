@@ -3,7 +3,7 @@
  * Filter controls for student list (search, batch, status, date range)
  */
 
-import { FC } from 'react';
+import { type FC } from 'react';
 import { SearchBar } from '@/shared/components/molecules/SearchBar';
 import { Select } from '@/shared/components/atoms/Select';
 import { Input } from '@/shared/components/atoms/Input';
@@ -48,8 +48,7 @@ export const StudentFilters: FC<StudentFiltersProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="lg:col-span-2">
           <SearchBar
-            value={filters.search || ''}
-            onChange={handleSearchChange}
+            onSearch={handleSearchChange}
             placeholder="Search by name, email, or ID..."
           />
         </div>
@@ -58,46 +57,48 @@ export const StudentFilters: FC<StudentFiltersProps> = ({
           <Select
             value={filters.batchId || ''}
             onChange={handleBatchChange}
-            label="Batch"
-          >
-            <option value="">All Batches</option>
-            {batches.map((batch) => (
-              <option key={batch.id} value={batch.id}>
-                {batch.name}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: '', label: 'All Batches' },
+              ...batches.map((batch) => ({ value: batch.id, label: batch.name }))
+            ]}
+          />
         </div>
 
         <div>
           <Select
             value={filters.enrollmentStatus || ''}
             onChange={handleStatusChange}
-            label="Status"
-          >
-            <option value="">All Statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="withdrawn">Withdrawn</option>
-            <option value="completed">Completed</option>
-          </Select>
+            options={[
+              { value: '', label: 'All Statuses' },
+              { value: 'active', label: 'Active' },
+              { value: 'inactive', label: 'Inactive' },
+              { value: 'withdrawn', label: 'Withdrawn' },
+              { value: 'completed', label: 'Completed' }
+            ]}
+          />
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
+          <label htmlFor="enrollment-date-from" className="block text-sm font-medium text-gray-700 mb-1">
+            Enrollment Date From
+          </label>
           <Input
+            id="enrollment-date-from"
             type="date"
-            label="Enrollment Date From"
             value={filters.enrollmentDateFrom || ''}
             onChange={handleDateFromChange}
           />
         </div>
 
         <div>
+          <label htmlFor="enrollment-date-to" className="block text-sm font-medium text-gray-700 mb-1">
+            Enrollment Date To
+          </label>
           <Input
+            id="enrollment-date-to"
             type="date"
-            label="Enrollment Date To"
             value={filters.enrollmentDateTo || ''}
             onChange={handleDateToChange}
           />

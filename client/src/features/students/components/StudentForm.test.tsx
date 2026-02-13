@@ -9,11 +9,11 @@ import userEvent from '@testing-library/user-event';
 import * as fc from 'fast-check';
 import '@testing-library/jest-dom/vitest';
 import { StudentForm } from './StudentForm';
-import { studentFormSchema } from '../schemas/studentSchema';
+import { studentFormSchema, type StudentFormValues } from '../schemas/studentSchema';
 
 describe('StudentForm - Property-Based Tests', () => {
-  let mockOnSubmit: ReturnType<typeof vi.fn>;
-  let mockOnCancel: ReturnType<typeof vi.fn>;
+  let mockOnSubmit: (data: StudentFormValues) => void;
+  let mockOnCancel: () => void;
 
   beforeEach(() => {
     mockOnSubmit = vi.fn();

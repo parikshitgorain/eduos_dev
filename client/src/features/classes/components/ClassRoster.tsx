@@ -3,7 +3,7 @@
  * Displays list of students enrolled in a class with search and filter
  */
 
-import { FC, useState } from 'react';
+import { useState, type FC } from 'react';
 import { Avatar } from '@/shared/components/atoms/Avatar';
 import { Badge } from '@/shared/components/atoms/Badge';
 import { SearchBar } from '@/shared/components/molecules/SearchBar';
@@ -81,7 +81,6 @@ export const ClassRoster: FC<ClassRosterProps> = ({
                     src={student.photoUrl}
                     alt={student.name}
                     size="md"
-                    fallback={student.name.split(' ').map(n => n[0]).join('')}
                   />
                   <div>
                     <h4 className="font-medium text-gray-900">{student.name}</h4>

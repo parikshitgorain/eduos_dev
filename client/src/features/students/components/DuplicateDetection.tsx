@@ -40,14 +40,14 @@ export const DuplicateDetection: FC<DuplicateDetectionProps> = ({
   };
 
   return (
-    <Alert
-      variant="warning"
-      title="Potential Duplicate Students Found"
-      className="mb-6"
-    >
-      <div className="space-y-4 mt-4">
-        {duplicates.map((duplicate) => (
-          <div
+    <div className="mb-6">
+      <Alert
+        variant="warning"
+        title="Potential Duplicate Students Found"
+      >
+        <div className="space-y-4 mt-4">
+          {duplicates.map((duplicate) => (
+            <div
             key={duplicate.student.id}
             className="bg-white rounded-lg border border-yellow-200 p-4"
           >
@@ -181,5 +181,6 @@ export const DuplicateDetection: FC<DuplicateDetectionProps> = ({
         </p>
       </div>
     </Alert>
+    </div>
   );
 };

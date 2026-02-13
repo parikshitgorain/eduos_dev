@@ -60,8 +60,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         id: 'test-user-123',
         email: 'test@eduos.com',
         name: 'Test User',
-        role: 'admin',
+        roles: ['admin'],
         tenantId: 'test-tenant',
+        tenantName: 'Test Tenant',
       });
       setToken('mock-token-for-testing');
       setIsLoading(false);

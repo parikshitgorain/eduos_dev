@@ -217,7 +217,11 @@ describe('SyncEngine Property Tests', () => {
             // Queue all operations
             for (const op of operations) {
               await db.operations.add({
-                ...op,
+                type: op.type,
+                resource: op.resource,
+                resourceId: op.resourceId,
+                data: op.data,
+                timestamp: op.timestamp,
                 retryCount: 0,
                 synced: 0,
               });
@@ -313,10 +317,7 @@ describe('SyncEngine Property Tests', () => {
 
             try {
               // Queue the operation
-              await syncEngine.queueOperation({
-                ...operation,
-                timestamp: Date.now(),
-              });
+              await syncEngine.queueOperation(operation);
 
               // Process queue 3 times (should fail each time)
               await syncEngine.processQueue();

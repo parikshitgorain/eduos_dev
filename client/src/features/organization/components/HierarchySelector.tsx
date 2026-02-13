@@ -3,7 +3,7 @@
  * Cascading dropdowns for organizational hierarchy: Tenant → School → Department → Batch
  */
 
-import { FC, useEffect } from 'react';
+import { useEffect, type FC } from 'react';
 import { Select } from '@/shared/components/atoms/Select';
 import { useTenants, useSchools, useDepartments, useBatches } from '../hooks/useOrganization';
 import type { OrganizationHierarchy } from '../types/organization.types';
@@ -105,14 +105,11 @@ export const HierarchySelector: FC<HierarchySelectorProps> = ({
             disabled={disabled || tenantsLoading}
             required={required}
             aria-label="Select tenant"
-          >
-            <option value="">Select Tenant</option>
-            {tenants?.map((tenant) => (
-              <option key={tenant.id} value={tenant.id}>
-                {tenant.name}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: '', label: 'Select Tenant' },
+              ...(tenants?.map((tenant) => ({ value: tenant.id, label: tenant.name })) || [])
+            ]}
+          />
         </div>
       )}
 
@@ -129,14 +126,11 @@ export const HierarchySelector: FC<HierarchySelectorProps> = ({
             disabled={disabled || schoolsLoading || (levels.includes('tenant') && !value.tenant)}
             required={required}
             aria-label="Select school"
-          >
-            <option value="">Select School</option>
-            {schools?.map((school) => (
-              <option key={school.id} value={school.id}>
-                {school.name}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: '', label: 'Select School' },
+              ...(schools?.map((school) => ({ value: school.id, label: school.name })) || [])
+            ]}
+          />
         </div>
       )}
 
@@ -153,14 +147,11 @@ export const HierarchySelector: FC<HierarchySelectorProps> = ({
             disabled={disabled || departmentsLoading || (levels.includes('school') && !value.school)}
             required={required}
             aria-label="Select department"
-          >
-            <option value="">Select Department</option>
-            {departments?.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: '', label: 'Select Department' },
+              ...(departments?.map((department) => ({ value: department.id, label: department.name })) || [])
+            ]}
+          />
         </div>
       )}
 
@@ -177,14 +168,11 @@ export const HierarchySelector: FC<HierarchySelectorProps> = ({
             disabled={disabled || batchesLoading || (levels.includes('department') && !value.department)}
             required={required}
             aria-label="Select batch"
-          >
-            <option value="">Select Batch</option>
-            {batches?.map((batch) => (
-              <option key={batch.id} value={batch.id}>
-                {batch.name} ({batch.academicYear})
-              </option>
-            ))}
-          </Select>
+            options={[
+              { value: '', label: 'Select Batch' },
+              ...(batches?.map((batch) => ({ value: batch.id, label: `${batch.name} (${batch.academicYear})` })) || [])
+            ]}
+          />
         </div>
       )}
     </div>

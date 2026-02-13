@@ -65,7 +65,7 @@ export const StudentListPage: FC = () => {
       {/* Filters */}
       <StudentFilters
         filters={filters}
-        onFilterChange={handleFilterChange}
+        onFiltersChange={handleFilterChange}
       />
 
       {/* View Mode Toggle */}

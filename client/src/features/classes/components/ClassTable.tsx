@@ -3,7 +3,7 @@
  * Displays classes in a sortable table format
  */
 
-import { FC, useState } from 'react';
+import { useState, type FC } from 'react';
 import { Table } from '@/shared/components/organisms/Table';
 import { Badge } from '@/shared/components/atoms/Badge';
 import { Button } from '@/shared/components/atoms/Button';
@@ -55,7 +55,7 @@ export const ClassTable: FC<ClassTableProps> = ({ classes, onView, onEdit }) => 
   const columns = [
     {
       key: 'name',
-      header: 'Class Name',
+      label: 'Class Name',
       sortable: true,
       render: (classItem: Class) => (
         <div>
@@ -68,7 +68,7 @@ export const ClassTable: FC<ClassTableProps> = ({ classes, onView, onEdit }) => 
     },
     {
       key: 'grade',
-      header: 'Grade',
+      label: 'Grade',
       sortable: true,
       render: (classItem: Class) => (
         <span className="text-gray-900">{classItem.grade}</span>
@@ -76,7 +76,7 @@ export const ClassTable: FC<ClassTableProps> = ({ classes, onView, onEdit }) => 
     },
     {
       key: 'teacherName',
-      header: 'Teacher',
+      label: 'Teacher',
       sortable: true,
       render: (classItem: Class) => (
         <span className="text-gray-900">{classItem.teacherName}</span>
@@ -84,7 +84,7 @@ export const ClassTable: FC<ClassTableProps> = ({ classes, onView, onEdit }) => 
     },
     {
       key: 'subject',
-      header: 'Subject',
+      label: 'Subject',
       sortable: true,
       render: (classItem: Class) => (
         <span className="text-gray-900">{classItem.subject || '-'}</span>
@@ -92,7 +92,7 @@ export const ClassTable: FC<ClassTableProps> = ({ classes, onView, onEdit }) => 
     },
     {
       key: 'studentCount',
-      header: 'Students',
+      label: 'Students',
       sortable: true,
       render: (classItem: Class) => (
         <div className="text-gray-900">
@@ -105,7 +105,7 @@ export const ClassTable: FC<ClassTableProps> = ({ classes, onView, onEdit }) => 
     },
     {
       key: 'status',
-      header: 'Status',
+      label: 'Status',
       sortable: true,
       render: (classItem: Class) => {
         const variant =
@@ -119,7 +119,7 @@ export const ClassTable: FC<ClassTableProps> = ({ classes, onView, onEdit }) => 
     },
     {
       key: 'actions',
-      header: 'Actions',
+      label: 'Actions',
       sortable: false,
       render: (classItem: Class) => (
         <div className="flex items-center gap-2">
@@ -148,9 +148,7 @@ export const ClassTable: FC<ClassTableProps> = ({ classes, onView, onEdit }) => 
     <Table
       data={sortedClasses}
       columns={columns}
-      sortColumn={sortColumn}
-      sortDirection={sortDirection}
-      onSort={handleSort}
+      keyExtractor={(classItem) => classItem.id}
     />
   );
 };
