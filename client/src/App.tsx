@@ -10,6 +10,11 @@ import { SSOCallbackPage } from './features/auth/pages/SSOCallbackPage';
 import { ProtectedRoute } from './features/auth/components/ProtectedRoute';
 import { DashboardLayout } from './features/dashboard/components/DashboardLayout';
 import { DashboardPage } from './features/dashboard/pages/DashboardPage';
+import { StudentListPage } from './features/students/pages/StudentListPage';
+import { StudentFormPage } from './features/students/pages/StudentFormPage';
+import { AttendanceGridPage } from './features/attendance/pages/AttendanceGridPage';
+import { ClassListPage } from './features/classes/pages/ClassListPage';
+import { TeacherListPage } from './features/teachers/pages/TeacherListPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { DiagnosticPage } from './pages/DiagnosticPage';
 import { ROUTES } from './config/routes';
@@ -53,29 +58,77 @@ function App() {
                 }
               />
               
-              {/* Placeholder routes for other features */}
+              {/* Students routes */}
               <Route
                 path={ROUTES.STUDENTS}
                 element={
                   <ProtectedRoute>
                     <DashboardLayout>
-                      <PlaceholderPage title="Students" />
+                      <StudentListPage />
                     </DashboardLayout>
                   </ProtectedRoute>
                 }
               />
               
               <Route
-                path={ROUTES.ATTENDANCE}
+                path="/students/new"
                 element={
                   <ProtectedRoute>
                     <DashboardLayout>
-                      <PlaceholderPage title="Attendance" />
+                      <StudentFormPage />
                     </DashboardLayout>
                   </ProtectedRoute>
                 }
               />
               
+              <Route
+                path="/students/:id/edit"
+                element={
+                  <ProtectedRoute>
+                    <DashboardLayout>
+                      <StudentFormPage />
+                    </DashboardLayout>
+                  </ProtectedRoute>
+                }
+              />
+              
+              {/* Attendance routes */}
+              <Route
+                path={ROUTES.ATTENDANCE}
+                element={
+                  <ProtectedRoute>
+                    <DashboardLayout>
+                      <AttendanceGridPage />
+                    </DashboardLayout>
+                  </ProtectedRoute>
+                }
+              />
+              
+              {/* Classes routes */}
+              <Route
+                path={ROUTES.CLASSES}
+                element={
+                  <ProtectedRoute>
+                    <DashboardLayout>
+                      <ClassListPage />
+                    </DashboardLayout>
+                  </ProtectedRoute>
+                }
+              />
+              
+              {/* Teachers routes */}
+              <Route
+                path={ROUTES.TEACHERS}
+                element={
+                  <ProtectedRoute>
+                    <DashboardLayout>
+                      <TeacherListPage />
+                    </DashboardLayout>
+                  </ProtectedRoute>
+                }
+              />
+              
+              {/* Placeholder routes for features not yet implemented */}
               <Route
                 path={ROUTES.GRADES}
                 element={
@@ -93,28 +146,6 @@ function App() {
                   <ProtectedRoute>
                     <DashboardLayout>
                       <PlaceholderPage title="Schedule" />
-                    </DashboardLayout>
-                  </ProtectedRoute>
-                }
-              />
-              
-              <Route
-                path={ROUTES.TEACHERS}
-                element={
-                  <ProtectedRoute>
-                    <DashboardLayout>
-                      <PlaceholderPage title="Teachers" />
-                    </DashboardLayout>
-                  </ProtectedRoute>
-                }
-              />
-              
-              <Route
-                path={ROUTES.CLASSES}
-                element={
-                  <ProtectedRoute>
-                    <DashboardLayout>
-                      <PlaceholderPage title="Classes" />
                     </DashboardLayout>
                   </ProtectedRoute>
                 }
