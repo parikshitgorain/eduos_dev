@@ -171,13 +171,13 @@ export function Sidebar() {
                   key={item.path}
                   to={item.path}
                   className={`
-                    flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium
-                    transition-colors duration-150
+                    flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
+                    transition-all duration-150
                     focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2
                     ${
                       active
-                        ? 'bg-primary-50 text-primary-600'
-                        : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
+                        ? 'bg-primary-100 text-primary-700 shadow-sm'
+                        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                     }
                   `}
                   aria-current={active ? 'page' : undefined}
