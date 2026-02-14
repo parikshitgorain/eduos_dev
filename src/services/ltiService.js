@@ -161,7 +161,7 @@ class LTIService {
     }
 
     // Fetch platform
-    const platformQuery = `SELECT * FROM lti_platforms WHERE platform_id = $1`;
+    const platformQuery = 'SELECT * FROM lti_platforms WHERE platform_id = $1';
     const platformResult = await pool.query(platformQuery, [platform_id]);
     const platform = platformResult.rows[0];
 
@@ -248,9 +248,31 @@ class LTIService {
   /**
    * Handle deep linking request
    */
-  async handleDeepLinkingRequest(idToken) {
+  async handleDeepLinkingRequest(idToken, platformId) {
+    // Get platform details for verification
+    const platformQuery = 'SELECT * FROM lti_platforms WHERE platform_id = $1';
+    const platformResult = await pool.query(platformQuery, [platformId]);
+    
+    if (platformResult.rows.length === 0) {
+      throw new Error('Platform not found');
+    }
+    
+    const platform = platformResult.rows[0];
+    
+    // Decode token to get kid
     const decoded = jwt.decode(idToken, { complete: true });
-    const verified = jwt.verify(idToken, publicKey, { algorithms: ['RS256'] });
+    if (!decoded) {
+      throw new Error('Invalid token');
+    }
+    
+    // Fetch and verify with public key
+    const publicKey = await this.fetchJWKS(platform.jwks_uri, decoded.header.kid);
+    
+    const verified = jwt.verify(idToken, publicKey, {
+      algorithms: ['RS256'],
+      audience: platform.client_id,
+      issuer: platform.issuer
+    });
 
     const deepLinkClaim = verified['https://purl.imsglobal.org/spec/lti-dl/claim/deep_linking_settings'];
 
@@ -270,7 +292,7 @@ class LTIService {
    * Create deep linking response
    */
   async createDeepLinkingResponse(platformId, selectedResources, returnUrl) {
-    const platformQuery = `SELECT * FROM lti_platforms WHERE platform_id = $1`;
+    const platformQuery = 'SELECT * FROM lti_platforms WHERE platform_id = $1';
     const platformResult = await pool.query(platformQuery, [platformId]);
     const platform = platformResult.rows[0];
 
@@ -306,7 +328,7 @@ class LTIService {
     const { userId, scoreGiven, scoreMaximum, comment } = gradeData;
 
     // Validate session
-    const sessionQuery = `SELECT * FROM lti_sessions WHERE session_id = $1`;
+    const sessionQuery = 'SELECT * FROM lti_sessions WHERE session_id = $1';
     const sessionResult = await pool.query(sessionQuery, [sessionId]);
     
     if (sessionResult.rows.length === 0) {
@@ -346,7 +368,7 @@ class LTIService {
    * Sync roster from LMS via LTI Names and Role Provisioning Services (NRPS)
    */
   async syncRoster(platformId, contextId, accessToken) {
-    const platformQuery = `SELECT * FROM lti_platforms WHERE platform_id = $1`;
+    const platformQuery = 'SELECT * FROM lti_platforms WHERE platform_id = $1';
     const platformResult = await pool.query(platformQuery, [platformId]);
     const platform = platformResult.rows[0];
 

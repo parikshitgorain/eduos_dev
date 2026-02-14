@@ -109,7 +109,7 @@ describe('Redis Configuration', () => {
       
       // Reset modules to trigger new config
       jest.resetModules();
-      const MockRedis2 = require('ioredis');
+      require('ioredis');
       const redisModule2 = require('./redis');
       
       expect(redisModule2.redis).toBeDefined();
@@ -121,7 +121,7 @@ describe('Redis Configuration', () => {
       process.env.NODE_ENV = 'production';
       
       jest.resetModules();
-      const MockRedis2 = require('ioredis');
+      require('ioredis');
       const redisModule2 = require('./redis');
       
       expect(redisModule2.redis).toBeDefined();

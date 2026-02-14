@@ -17,7 +17,7 @@ class StudentRecordPortabilityService {
   async exportToJSONLD(studentId, tenantId) {
     // Fetch student data
     const student = await db.query(
-      `SELECT * FROM students WHERE student_id = $1 AND tenant_id = $2`,
+      'SELECT * FROM students WHERE student_id = $1 AND tenant_id = $2',
       [studentId, tenantId]
     );
 
@@ -147,7 +147,7 @@ class StudentRecordPortabilityService {
 
     // Get institution metadata
     const tenant = await db.query(
-      `SELECT name, subdomain FROM tenants WHERE tenant_id = $1`,
+      'SELECT name, subdomain FROM tenants WHERE tenant_id = $1',
       [tenantId]
     );
 

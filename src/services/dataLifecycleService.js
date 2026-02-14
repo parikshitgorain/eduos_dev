@@ -237,7 +237,7 @@ async function getTransitionHistory(tenantId, filters = {}) {
       params.push(filters.endDate);
     }
 
-    query += ` ORDER BY created_at DESC LIMIT 100`;
+    query += ' ORDER BY created_at DESC LIMIT 100';
 
     const result = await client.query(query, params);
     return result.rows;

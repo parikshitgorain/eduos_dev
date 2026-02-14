@@ -28,6 +28,7 @@ describe('Notification Fallback Routes', () => {
       const mockStatus = {
         notification_id: notificationId,
         recipient_id: 'user-123',
+        tenant_id: '00000000-0000-0000-0000-000000000001',
         overall_status: 'failed'
       };
 
@@ -89,6 +90,7 @@ describe('Notification Fallback Routes', () => {
       const notificationId = 'notif-123';
 
       notificationService.getNotificationDeliveryStatus.mockResolvedValue({
+        tenant_id: '00000000-0000-0000-0000-000000000001',
         notification_id: notificationId
       });
       notificationService.retryNotificationDelivery.mockResolvedValue({
@@ -111,6 +113,7 @@ describe('Notification Fallback Routes', () => {
       const mockStatus = {
         notification_id: notificationId,
         recipient_id: 'user-123',
+        tenant_id: '00000000-0000-0000-0000-000000000001',
         type: 'alert',
         priority: 'normal',
         created_at: new Date(),
@@ -153,6 +156,7 @@ describe('Notification Fallback Routes', () => {
       const notificationId = 'notif-123';
       const mockStatus = {
         notification_id: notificationId,
+        tenant_id: '00000000-0000-0000-0000-000000000001',
         overall_status: 'failed',
         delivery_attempts: [
           { channel: 'push', status: 'failed' },
@@ -268,6 +272,7 @@ describe('Notification Fallback Routes', () => {
       const notificationId = 'notif-123';
       const mockStatus = {
         notification_id: notificationId,
+        tenant_id: '00000000-0000-0000-0000-000000000001',
         overall_status: 'delivered',
         delivery_attempts: [
           {
@@ -316,6 +321,7 @@ describe('Notification Fallback Routes', () => {
       const notificationId = 'notif-123';
       const mockStatus = {
         notification_id: notificationId,
+        tenant_id: '00000000-0000-0000-0000-000000000001',
         overall_status: 'pending',
         delivery_attempts: [
           { channel: 'push', status: 'failed', attempt: 1 },

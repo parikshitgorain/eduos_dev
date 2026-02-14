@@ -4,7 +4,6 @@
  */
 
 const AssessmentService = require('./assessmentService');
-const crypto = require('crypto');
 
 describe('AssessmentService - Grade Appeals Workflow', () => {
   let assessmentService;
@@ -638,10 +637,6 @@ describe('AssessmentService - Grade Appeals Workflow', () => {
       const tenantId = 'tenant-123';
       const gradeId = 'grade-456';
       const studentId = 'student-789';
-      const teacherId = 'teacher-123';
-      const deptHeadId = 'dept-head-456';
-      const deanId = 'dean-789';
-      const adminId = 'admin-001';
 
       // Step 1: Submit appeal
       const mockGrade = {

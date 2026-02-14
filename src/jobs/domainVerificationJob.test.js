@@ -20,13 +20,10 @@ jest.mock('../services/domainVerificationService', () => ({
   runBackgroundJob: jest.fn()
 }));
 
-// Import fresh module for each test suite
-let domainVerificationJob;
-
 describe('Domain Verification Job', () => {
   beforeAll(() => {
     // Load module once
-    domainVerificationJob = require('./domainVerificationJob');
+    require('./domainVerificationJob');
   });
   
   beforeEach(() => {

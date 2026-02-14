@@ -162,32 +162,32 @@ class AcademicRuleService {
    */
   validateActionParameters(action, index) {
     switch (action.type) {
-      case ACTION_TYPES.SET_ELIGIBILITY:
-        if (typeof action.eligible !== 'boolean') {
-          throw new Error(`Action ${index}: set_eligibility requires boolean 'eligible' parameter`);
-        }
-        break;
+    case ACTION_TYPES.SET_ELIGIBILITY:
+      if (typeof action.eligible !== 'boolean') {
+        throw new Error(`Action ${index}: set_eligibility requires boolean 'eligible' parameter`);
+      }
+      break;
 
-      case ACTION_TYPES.APPLY_GRACE_MARKS:
-        if (typeof action.marks !== 'number' || action.marks < 0) {
-          throw new Error(`Action ${index}: apply_grace_marks requires positive number 'marks' parameter`);
-        }
-        if (action.max_marks !== undefined && (typeof action.max_marks !== 'number' || action.max_marks < 0)) {
-          throw new Error(`Action ${index}: max_marks must be a positive number`);
-        }
-        break;
+    case ACTION_TYPES.APPLY_GRACE_MARKS:
+      if (typeof action.marks !== 'number' || action.marks < 0) {
+        throw new Error(`Action ${index}: apply_grace_marks requires positive number 'marks' parameter`);
+      }
+      if (action.max_marks !== undefined && (typeof action.max_marks !== 'number' || action.max_marks < 0)) {
+        throw new Error(`Action ${index}: max_marks must be a positive number`);
+      }
+      break;
 
-      case ACTION_TYPES.SEND_NOTIFICATION:
-        if (!action.message || typeof action.message !== 'string') {
-          throw new Error(`Action ${index}: send_notification requires string 'message' parameter`);
-        }
-        break;
+    case ACTION_TYPES.SEND_NOTIFICATION:
+      if (!action.message || typeof action.message !== 'string') {
+        throw new Error(`Action ${index}: send_notification requires string 'message' parameter`);
+      }
+      break;
 
-      case ACTION_TYPES.BLOCK_ENROLLMENT:
-        if (!action.reason || typeof action.reason !== 'string') {
-          throw new Error(`Action ${index}: block_enrollment requires string 'reason' parameter`);
-        }
-        break;
+    case ACTION_TYPES.BLOCK_ENROLLMENT:
+      if (!action.reason || typeof action.reason !== 'string') {
+        throw new Error(`Action ${index}: block_enrollment requires string 'reason' parameter`);
+      }
+      break;
     }
   }
 
@@ -216,7 +216,7 @@ class AcademicRuleService {
       if (this.hasConflictingConditions(conditions, existingConditions)) {
         throw new Error(
           `Rule conflicts with existing rule "${existingRule.rule_name}" (ID: ${existingRule.rule_id}). ` +
-          `Please review or deactivate the conflicting rule first.`
+          'Please review or deactivate the conflicting rule first.'
         );
       }
     }
@@ -626,24 +626,24 @@ class AcademicRuleService {
     }
     
     switch (operator) {
-      case '>=':
-        return contextValue >= value;
-      case '<=':
-        return contextValue <= value;
-      case '>':
-        return contextValue > value;
-      case '<':
-        return contextValue < value;
-      case '==':
-        return contextValue == value;
-      case '!=':
-        return contextValue != value;
-      case 'in':
-        return Array.isArray(value) && value.includes(contextValue);
-      case 'not_in':
-        return Array.isArray(value) && !value.includes(contextValue);
-      default:
-        return false;
+    case '>=':
+      return contextValue >= value;
+    case '<=':
+      return contextValue <= value;
+    case '>':
+      return contextValue > value;
+    case '<':
+      return contextValue < value;
+    case '==':
+      return contextValue == value;
+    case '!=':
+      return contextValue != value;
+    case 'in':
+      return Array.isArray(value) && value.includes(contextValue);
+    case 'not_in':
+      return Array.isArray(value) && !value.includes(contextValue);
+    default:
+      return false;
     }
   }
 
@@ -698,20 +698,20 @@ class AcademicRuleService {
    */
   async executeAction(action, studentId, tenantId, context, rule) {
     switch (action.type) {
-      case ACTION_TYPES.SET_ELIGIBILITY:
-        return await this.setEligibility(studentId, tenantId, action.eligible, rule);
+    case ACTION_TYPES.SET_ELIGIBILITY:
+      return await this.setEligibility(studentId, tenantId, action.eligible, rule);
         
-      case ACTION_TYPES.APPLY_GRACE_MARKS:
-        return await this.applyGraceMarks(studentId, tenantId, action.marks, action.max_marks, context);
+    case ACTION_TYPES.APPLY_GRACE_MARKS:
+      return await this.applyGraceMarks(studentId, tenantId, action.marks, action.max_marks, context);
         
-      case ACTION_TYPES.SEND_NOTIFICATION:
-        return await this.sendNotification(studentId, tenantId, action.message, rule, context);
+    case ACTION_TYPES.SEND_NOTIFICATION:
+      return await this.sendNotification(studentId, tenantId, action.message, rule, context);
         
-      case ACTION_TYPES.BLOCK_ENROLLMENT:
-        return await this.blockEnrollment(studentId, tenantId, action.reason, rule);
+    case ACTION_TYPES.BLOCK_ENROLLMENT:
+      return await this.blockEnrollment(studentId, tenantId, action.reason, rule);
         
-      default:
-        throw new Error(`Unknown action type: ${action.type}`);
+    default:
+      throw new Error(`Unknown action type: ${action.type}`);
     }
   }
 

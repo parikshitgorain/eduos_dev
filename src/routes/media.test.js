@@ -122,7 +122,7 @@ describe('Media Routes', () => {
 
       mediaService.getSignedUrl.mockResolvedValue(mockResult);
 
-      const response = await request(app)
+      await request(app)
         .get('/api/v1/media/test-file-id/url?tenant_id=test-tenant&user_id=test-user&expires_in=7200')
         .expect(200);
 

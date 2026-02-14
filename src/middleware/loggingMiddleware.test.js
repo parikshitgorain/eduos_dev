@@ -197,7 +197,7 @@ describe('Logging Middleware', () => {
         next(error);
       });
 
-      app.use((err, req, res, next) => {
+      app.use((err, _req, res, _next) => {
         res.status(500).json({ error: err.message });
       });
 

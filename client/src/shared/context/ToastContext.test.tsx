@@ -5,16 +5,16 @@ import { ToastProvider, useToast } from './ToastContext';
 
 // Test component that uses the toast hook
 function TestComponent() {
-  const { showError, showSuccess, showInfo, showWarning } = useToast();
+  const { showToast } = useToast();
 
   return (
     <div>
-      <button onClick={() => showError('Error message', { label: 'Retry', onClick: vi.fn() })}>
+      <button onClick={() => showToast('Error message', 'error')}>
         Show Error
       </button>
-      <button onClick={() => showSuccess('Success message')}>Show Success</button>
-      <button onClick={() => showInfo('Info message')}>Show Info</button>
-      <button onClick={() => showWarning('Warning message')}>Show Warning</button>
+      <button onClick={() => showToast('Success message', 'success')}>Show Success</button>
+      <button onClick={() => showToast('Info message', 'info')}>Show Info</button>
+      <button onClick={() => showToast('Warning message', 'warning')}>Show Warning</button>
     </div>
   );
 }
@@ -26,12 +26,12 @@ describe('ToastContext', () => {
 
     expect(() => {
       render(<TestComponent />);
-    }).toThrow('useToast must be used within a ToastProvider');
+    }).toThrow('useToast must be used within ToastProvider');
 
     consoleError.mockRestore();
   });
 
-  it('should show error toast with retry button', async () => {
+  it('should show error toast', async () => {
     const user = userEvent.setup();
     render(
       <ToastProvider>
@@ -43,7 +43,6 @@ describe('ToastContext', () => {
     await user.click(button);
 
     expect(screen.getByText('Error message')).toBeInTheDocument();
-    expect(screen.getByText('Retry')).toBeInTheDocument();
   });
 
   it('should show success toast', async () => {
@@ -101,7 +100,7 @@ describe('ToastContext', () => {
 
     expect(screen.getByText('Info message')).toBeInTheDocument();
 
-    const closeButton = screen.getByLabelText('Close notification');
+    const closeButton = screen.getByLabelText('Dismiss notification');
     await user.click(closeButton);
 
     await waitFor(() => {

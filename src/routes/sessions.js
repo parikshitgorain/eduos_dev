@@ -268,6 +268,9 @@ router.post('/revoke-security', extractUserInfo, async (req, res) => {
       reason || 'security_event'
     );
 
+    // Log admin action for audit trail
+    console.log(`[AUDIT] Admin ${userId} revoked ${revokedCount} sessions for user ${targetUserId}. Reason: ${reason || 'security_event'}`);
+
     res.json({
       message: 'User sessions revoked for security event',
       targetUserId: targetUserId,

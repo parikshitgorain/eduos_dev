@@ -140,7 +140,7 @@ describe('GET /api/v1/tenants/search', () => {
       .query({ q: 'School' });
 
     expect(mockClient.query).toHaveBeenCalledWith(
-      expect.stringContaining("status = 'active'"),
+      expect.stringContaining('status = \'active\''),
       expect.any(Array)
     );
   });
@@ -189,11 +189,11 @@ describe('GET /api/v1/tenants/search', () => {
 
     await request(app)
       .get('/api/v1/tenants/search')
-      .query({ q: "St. Mary's" });
+      .query({ q: 'St. Mary\'s' });
 
     expect(mockClient.query).toHaveBeenCalledWith(
       expect.any(String),
-      ["%St. Mary's%"]
+      ['%St. Mary\'s%']
     );
   });
 });

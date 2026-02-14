@@ -5,7 +5,6 @@
  */
 
 const AttendanceService = require('./attendanceService');
-const crypto = require('crypto');
 
 describe('AttendanceService', () => {
   let attendanceService;

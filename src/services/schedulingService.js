@@ -50,7 +50,7 @@ class SchedulingService {
 
       // Call the conflict detection function
       const result = await client.query(
-        `SELECT * FROM detect_schedule_conflicts($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        'SELECT * FROM detect_schedule_conflicts($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
         [
           tenant_id,
           room_id,
@@ -368,7 +368,7 @@ class SchedulingService {
         paramCount++;
       }
 
-      query += ` ORDER BY s.day_of_week, s.start_time`;
+      query += ' ORDER BY s.day_of_week, s.start_time';
 
       const result = await client.query(query, values);
       return result.rows;
@@ -488,7 +488,7 @@ class SchedulingService {
         values.push(conflict_type);
       }
 
-      query += ` ORDER BY c.detected_at DESC`;
+      query += ' ORDER BY c.detected_at DESC';
 
       const result = await client.query(query, values);
       return result.rows;
@@ -632,7 +632,7 @@ class SchedulingService {
         values.push(status);
       }
 
-      query += ` ORDER BY created_at DESC`;
+      query += ' ORDER BY created_at DESC';
 
       const result = await client.query(query, values);
       return result.rows;

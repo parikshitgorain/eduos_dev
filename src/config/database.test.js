@@ -47,7 +47,6 @@ describe('Database Configuration', () => {
   let mockConnect;
   let mockEnd;
   let mockClient;
-  let Pool;
 
   beforeAll(() => {
     // Set test environment variables BEFORE first require
@@ -65,7 +64,6 @@ describe('Database Configuration', () => {
 
     // Get mocked functions
     const pg = require('pg');
-    Pool = pg.Pool;
     mockQuery = pg.__mockQuery;
     mockConnect = pg.__mockConnect;
     mockEnd = pg.__mockEnd;
@@ -312,7 +310,7 @@ describe('Database Configuration', () => {
         return await client.query('INSERT INTO users VALUES ($1)', [1]);
       });
 
-      const result = await database.transaction(callback);
+      await database.transaction(callback);
 
       expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
       expect(callback).toHaveBeenCalledWith(mockClient);
@@ -326,7 +324,7 @@ describe('Database Configuration', () => {
         .mockRejectedValueOnce(new Error('Query failed')) // Callback error
         .mockResolvedValueOnce({}); // ROLLBACK
 
-      const callback = jest.fn(async (client) => {
+      const callback = jest.fn(async (_client) => {
         throw new Error('Query failed');
       });
 

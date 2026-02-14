@@ -428,7 +428,8 @@ describe('PaymentService', () => {
     });
 
     it('should return false for invalid Stripe signature', () => {
-      const Stripe = require('stripe');
+      // Stripe module is required for webhook verification
+      require('stripe');
       const mockStripe = paymentService.stripe;
       
       mockStripe.webhooks.constructEvent = jest.fn().mockImplementation(() => {

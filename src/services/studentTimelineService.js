@@ -249,193 +249,193 @@ class StudentTimelineService {
     let lineage = [];
 
     switch (eventType) {
-      case 'enrollment':
-        event = await db('enrollments')
+    case 'enrollment':
+      event = await db('enrollments')
+        .where({ 
+          enrollment_id: eventId,
+          tenant_id: tenantId
+        })
+        .leftJoin('batches', 'enrollments.batch_id', 'batches.batch_id')
+        .leftJoin('programs', 'batches.program_id', 'programs.program_id')
+        .leftJoin('users as creator', 'enrollments.created_by', 'creator.user_id')
+        .select(
+          'enrollments.*',
+          'batches.batch_name',
+          'programs.program_name',
+          'programs.program_code',
+          'creator.first_name as creator_first_name',
+          'creator.last_name as creator_last_name'
+        )
+        .first();
+
+      if (event) {
+        lineage.push({
+          step: 'enrollment_created',
+          timestamp: event.created_at,
+          created_by: event.created_by,
+          creator_name: `${event.creator_first_name || ''} ${event.creator_last_name || ''}`.trim(),
+          details: 'Enrollment record created'
+        });
+
+        if (event.updated_at && event.updated_at !== event.created_at) {
+          lineage.push({
+            step: 'enrollment_updated',
+            timestamp: event.updated_at,
+            details: 'Enrollment record updated'
+          });
+        }
+      }
+      break;
+
+    case 'assessment':
+      event = await db('grades')
+        .where({ 
+          grade_id: eventId,
+          tenant_id: tenantId
+        })
+        .leftJoin('courses', 'grades.course_id', 'courses.course_id')
+        .leftJoin('users as grader', 'grades.graded_by', 'grader.user_id')
+        .leftJoin('users as finalizer', 'grades.finalized_by', 'finalizer.user_id')
+        .select(
+          'grades.*',
+          'courses.course_name',
+          'courses.course_code',
+          'grader.first_name as grader_first_name',
+          'grader.last_name as grader_last_name',
+          'finalizer.first_name as finalizer_first_name',
+          'finalizer.last_name as finalizer_last_name'
+        )
+        .first();
+
+      if (event) {
+        lineage.push({
+          step: 'grade_recorded',
+          timestamp: event.graded_at,
+          recorded_by: event.graded_by,
+          grader_name: `${event.grader_first_name || ''} ${event.grader_last_name || ''}`.trim(),
+          details: 'Grade recorded'
+        });
+
+        if (event.finalized_at) {
+          lineage.push({
+            step: 'grade_finalized',
+            timestamp: event.finalized_at,
+            finalized_by: event.finalized_by,
+            finalizer_name: `${event.finalizer_first_name || ''} ${event.finalizer_last_name || ''}`.trim(),
+            details: 'Grade finalized and signed',
+            has_signature: !!event.grade_signature
+          });
+        }
+
+        // Check for appeals
+        if (event.previous_grade_id) {
+          const appeal = await db('grade_appeals')
+            .where({ grade_id: event.previous_grade_id })
+            .first();
+
+          if (appeal) {
+            lineage.push({
+              step: 'grade_appealed',
+              timestamp: appeal.created_at,
+              appeal_id: appeal.appeal_id,
+              details: 'Grade appeal submitted',
+              reason: appeal.reason
+            });
+
+            if (appeal.resolved_at) {
+              lineage.push({
+                step: 'appeal_resolved',
+                timestamp: appeal.resolved_at,
+                resolved_by: appeal.resolved_by,
+                details: `Appeal ${appeal.status}`,
+                new_score: appeal.new_score
+              });
+            }
+          }
+        }
+      }
+      break;
+
+    case 'transfer':
+      try {
+        event = await db('student_transfers')
           .where({ 
-            enrollment_id: eventId,
+            transfer_id: eventId,
             tenant_id: tenantId
           })
-          .leftJoin('batches', 'enrollments.batch_id', 'batches.batch_id')
-          .leftJoin('programs', 'batches.program_id', 'programs.program_id')
-          .leftJoin('users as creator', 'enrollments.created_by', 'creator.user_id')
+          .leftJoin('programs as from_program', 'student_transfers.from_program_id', 'from_program.program_id')
+          .leftJoin('programs as to_program', 'student_transfers.to_program_id', 'to_program.program_id')
+          .leftJoin('users as initiator', 'student_transfers.initiated_by', 'initiator.user_id')
           .select(
-            'enrollments.*',
-            'batches.batch_name',
-            'programs.program_name',
-            'programs.program_code',
-            'creator.first_name as creator_first_name',
-            'creator.last_name as creator_last_name'
+            'student_transfers.*',
+            'from_program.program_name as from_program_name',
+            'to_program.program_name as to_program_name',
+            'initiator.first_name as initiator_first_name',
+            'initiator.last_name as initiator_last_name'
           )
           .first();
 
         if (event) {
           lineage.push({
-            step: 'enrollment_created',
+            step: 'transfer_initiated',
             timestamp: event.created_at,
-            created_by: event.created_by,
-            creator_name: `${event.creator_first_name || ''} ${event.creator_last_name || ''}`.trim(),
-            details: 'Enrollment record created'
+            initiated_by: event.initiated_by,
+            initiator_name: `${event.initiator_first_name || ''} ${event.initiator_last_name || ''}`.trim(),
+            details: 'Transfer initiated'
           });
 
-          if (event.updated_at && event.updated_at !== event.created_at) {
-            lineage.push({
-              step: 'enrollment_updated',
-              timestamp: event.updated_at,
-              details: 'Enrollment record updated'
-            });
-          }
+          lineage.push({
+            step: 'transfer_completed',
+            timestamp: event.transferred_at,
+            details: 'Transfer completed',
+            reason: event.reason
+          });
         }
-        break;
+      } catch (error) {
+        throw new Error('Transfer details not available');
+      }
+      break;
 
-      case 'assessment':
-        event = await db('grades')
+    case 'certificate':
+      try {
+        event = await db('certificates')
           .where({ 
-            grade_id: eventId,
+            certificate_id: eventId,
             tenant_id: tenantId
           })
-          .leftJoin('courses', 'grades.course_id', 'courses.course_id')
-          .leftJoin('users as grader', 'grades.graded_by', 'grader.user_id')
-          .leftJoin('users as finalizer', 'grades.finalized_by', 'finalizer.user_id')
+          .leftJoin('users as issuer', 'certificates.issued_by', 'issuer.user_id')
           .select(
-            'grades.*',
-            'courses.course_name',
-            'courses.course_code',
-            'grader.first_name as grader_first_name',
-            'grader.last_name as grader_last_name',
-            'finalizer.first_name as finalizer_first_name',
-            'finalizer.last_name as finalizer_last_name'
+            'certificates.*',
+            'issuer.first_name as issuer_first_name',
+            'issuer.last_name as issuer_last_name'
           )
           .first();
 
         if (event) {
           lineage.push({
-            step: 'grade_recorded',
-            timestamp: event.graded_at,
-            recorded_by: event.graded_by,
-            grader_name: `${event.grader_first_name || ''} ${event.grader_last_name || ''}`.trim(),
-            details: 'Grade recorded'
+            step: 'certificate_issued',
+            timestamp: event.issued_at,
+            issued_by: event.issued_by,
+            issuer_name: `${event.issuer_first_name || ''} ${event.issuer_last_name || ''}`.trim(),
+            details: 'Certificate issued',
+            has_signature: !!event.signature
           });
 
-          if (event.finalized_at) {
+          if (event.verified_at) {
             lineage.push({
-              step: 'grade_finalized',
-              timestamp: event.finalized_at,
-              finalized_by: event.finalized_by,
-              finalizer_name: `${event.finalizer_first_name || ''} ${event.finalizer_last_name || ''}`.trim(),
-              details: 'Grade finalized and signed',
-              has_signature: !!event.grade_signature
+              step: 'certificate_verified',
+              timestamp: event.verified_at,
+              details: 'Certificate verified by third party'
             });
-          }
-
-          // Check for appeals
-          if (event.previous_grade_id) {
-            const appeal = await db('grade_appeals')
-              .where({ grade_id: event.previous_grade_id })
-              .first();
-
-            if (appeal) {
-              lineage.push({
-                step: 'grade_appealed',
-                timestamp: appeal.created_at,
-                appeal_id: appeal.appeal_id,
-                details: 'Grade appeal submitted',
-                reason: appeal.reason
-              });
-
-              if (appeal.resolved_at) {
-                lineage.push({
-                  step: 'appeal_resolved',
-                  timestamp: appeal.resolved_at,
-                  resolved_by: appeal.resolved_by,
-                  details: `Appeal ${appeal.status}`,
-                  new_score: appeal.new_score
-                });
-              }
-            }
           }
         }
-        break;
+      } catch (error) {
+        throw new Error('Certificate details not available');
+      }
+      break;
 
-      case 'transfer':
-        try {
-          event = await db('student_transfers')
-            .where({ 
-              transfer_id: eventId,
-              tenant_id: tenantId
-            })
-            .leftJoin('programs as from_program', 'student_transfers.from_program_id', 'from_program.program_id')
-            .leftJoin('programs as to_program', 'student_transfers.to_program_id', 'to_program.program_id')
-            .leftJoin('users as initiator', 'student_transfers.initiated_by', 'initiator.user_id')
-            .select(
-              'student_transfers.*',
-              'from_program.program_name as from_program_name',
-              'to_program.program_name as to_program_name',
-              'initiator.first_name as initiator_first_name',
-              'initiator.last_name as initiator_last_name'
-            )
-            .first();
-
-          if (event) {
-            lineage.push({
-              step: 'transfer_initiated',
-              timestamp: event.created_at,
-              initiated_by: event.initiated_by,
-              initiator_name: `${event.initiator_first_name || ''} ${event.initiator_last_name || ''}`.trim(),
-              details: 'Transfer initiated'
-            });
-
-            lineage.push({
-              step: 'transfer_completed',
-              timestamp: event.transferred_at,
-              details: 'Transfer completed',
-              reason: event.reason
-            });
-          }
-        } catch (error) {
-          throw new Error('Transfer details not available');
-        }
-        break;
-
-      case 'certificate':
-        try {
-          event = await db('certificates')
-            .where({ 
-              certificate_id: eventId,
-              tenant_id: tenantId
-            })
-            .leftJoin('users as issuer', 'certificates.issued_by', 'issuer.user_id')
-            .select(
-              'certificates.*',
-              'issuer.first_name as issuer_first_name',
-              'issuer.last_name as issuer_last_name'
-            )
-            .first();
-
-          if (event) {
-            lineage.push({
-              step: 'certificate_issued',
-              timestamp: event.issued_at,
-              issued_by: event.issued_by,
-              issuer_name: `${event.issuer_first_name || ''} ${event.issuer_last_name || ''}`.trim(),
-              details: 'Certificate issued',
-              has_signature: !!event.signature
-            });
-
-            if (event.verified_at) {
-              lineage.push({
-                step: 'certificate_verified',
-                timestamp: event.verified_at,
-                details: 'Certificate verified by third party'
-              });
-            }
-          }
-        } catch (error) {
-          throw new Error('Certificate details not available');
-        }
-        break;
-
-      default:
-        throw new Error(`Unknown event type: ${eventType}`);
+    default:
+      throw new Error(`Unknown event type: ${eventType}`);
     }
 
     if (!event) {

@@ -27,7 +27,8 @@ jest.mock('../config/database', () => {
   return mockDb;
 });
 
-const db = require('../config/database');
+// Database is mocked above
+require('../config/database');
 
 describe('AcademicRuleService - Validation', () => {
   const mockTenantId = 'tenant-123';
@@ -345,7 +346,6 @@ describe('AcademicRuleService - Validation', () => {
 describe('AcademicRuleService - Real-Time Evaluation', () => {
   const mockTenantId = 'tenant-123';
   const mockStudentId = 'student-456';
-  const mockUserId = 'user-789';
 
   // Mock database and Redis
   let mockDb;
@@ -1254,7 +1254,6 @@ describe('AcademicRuleService - Additional Coverage', () => {
 describe('AcademicRuleService - Complete Branch Coverage', () => {
   const mockTenantId = 'tenant-123';
   const mockStudentId = 'student-456';
-  const mockUserId = 'user-789';
 
   let mockDb;
   let mockRedis;
@@ -1306,10 +1305,6 @@ describe('AcademicRuleService - Complete Branch Coverage', () => {
       const updateQuery = {
         where: jest.fn().mockReturnThis(),
         update: jest.fn().mockResolvedValue([])
-      };
-
-      const redisDelQuery = {
-        del: jest.fn().mockResolvedValue(1)
       };
 
       let callCount = 0;
@@ -1515,7 +1510,6 @@ describe('AcademicRuleService - Complete Branch Coverage', () => {
   describe('applyGraceMarks - with grade instead of marks', () => {
     it('should use grade when marks is not available', async () => {
       const action = { type: ACTION_TYPES.APPLY_GRACE_MARKS, marks: 5 };
-      const rule = { rule_id: 'rule-1', rule_name: 'Grace Marks Rule' };
       const context = { grade: 60 };
 
       const result = await academicRuleService.applyGraceMarks(
@@ -2095,7 +2089,6 @@ describe('AcademicRuleService - CRUD Operations Coverage', () => {
 
   describe('getApplicableRules - date filtering', () => {
     it('should filter rules by effective_from and effective_until dates', async () => {
-      const now = new Date();
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 10);
 

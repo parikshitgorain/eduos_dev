@@ -301,7 +301,7 @@ async function sendVerificationSuccessEmail(tenantId, domain) {
   try {
     // Get tenant details
     const result = await query(
-      `SELECT name, subdomain FROM tenants WHERE tenant_id = $1`,
+      'SELECT name, subdomain FROM tenants WHERE tenant_id = $1',
       [tenantId]
     );
     

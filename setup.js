@@ -104,6 +104,15 @@ async function runMigrations() {
   try {
     await client.connect();
     
+    // Create schema_migrations table if it doesn't exist
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version VARCHAR(50) PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        description TEXT
+      )
+    `).catch(() => {});
+    
     // Get list of migration files
     const migrationsDir = path.join(__dirname, 'database', 'migrations');
     const files = fs.readdirSync(migrationsDir)
@@ -131,6 +140,12 @@ async function runMigrations() {
       const sql = fs.readFileSync(filePath, 'utf8');
       
       await client.query(sql);
+      
+      // Record migration
+      await client.query(
+        'INSERT INTO schema_migrations (version, description) VALUES ($1, $2) ON CONFLICT (version) DO NOTHING',
+        [version, `Migration ${file}`]
+      );
       
       log(`  ✓ Migration ${file} completed`, 'green');
     }

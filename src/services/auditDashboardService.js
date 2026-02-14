@@ -12,8 +12,6 @@
  * - Real-time alert configuration
  */
 
-const auditService = require('./auditService');
-
 /**
  * Get dashboard summary for a tenant
  * 

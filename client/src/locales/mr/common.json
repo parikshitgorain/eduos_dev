@@ -1,0 +1,6 @@
+{
+  "app": {"name": "EduOS", "tagline": "शाळा व्यवस्थापन प्रणाली"},
+  "common": {"save": "जतन करा", "cancel": "रद्द करा", "delete": "हटवा", "edit": "संपादित करा", "view": "पहा", "add": "जोडा", "search": "शोधा", "filter": "फिल्टर", "export": "निर्यात", "import": "आयात", "loading": "लोड होत आहे...", "error": "त्रुटी", "success": "यश", "warning": "चेतावणी", "info": "माहिती", "confirm": "पुष्टी करा", "yes": "होय", "no": "नाही", "close": "बंद करा", "back": "मागे", "next": "पुढे", "previous": "मागील", "submit": "सबमिट करा", "reset": "रीसेट", "clear": "साफ करा", "select": "निवडा", "selectAll": "सर्व निवडा", "deselectAll": "सर्व अनिवडा", "noData": "डेटा उपलब्ध नाही", "noResults": "परिणाम सापडले नाहीत", "actions": "क्रिया"},
+  "validation": {"required": "हे फील्ड आवश्यक आहे", "email": "कृपया वैध ईमेल पत्ता प्रविष्ट करा", "phone": "कृपया वैध फोन नंबर प्रविष्ट करा", "minLength": "किमान {{count}} वर्ण आवश्यक आहेत", "maxLength": "कमाल {{count}} वर्णांना परवानगी आहे", "min": "किमान मूल्य {{value}} आहे", "max": "कमाल मूल्य {{value}} आहे", "pattern": "अवैध स्वरूप"},
+  "pagination": {"showing": "{{total}} पैकी {{from}} ते {{to}} दाखवत आहे", "page": "पृष्ठ", "of": "चे", "rowsPerPage": "प्रति पृष्ठ पंक्ती"}
+}

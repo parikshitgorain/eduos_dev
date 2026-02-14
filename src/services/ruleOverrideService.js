@@ -385,7 +385,7 @@ class RuleOverrideService {
 
     try {
       const override = await database('rule_overrides')
-        .where({ override_id: overrideId, tenant_id })
+        .where({ override_id: overrideId, tenant_id: tenantId })
         .first();
 
       if (!override) {
@@ -393,7 +393,7 @@ class RuleOverrideService {
       }
 
       const rule = await database('academic_rules')
-        .where({ rule_id: override.rule_id, tenant_id })
+        .where({ rule_id: override.rule_id, tenant_id: tenantId })
         .first();
 
       let message = '';

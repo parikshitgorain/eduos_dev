@@ -8,7 +8,6 @@ const router = express.Router();
 const academicRuleService = require('../services/academicRuleService');
 const ruleOverrideService = require('../services/ruleOverrideService');
 const { RULE_TYPES, ACTION_TYPES, OPERATORS } = require('../services/academicRuleService');
-const { OVERRIDE_STATUS } = require('../services/ruleOverrideService');
 
 /**
  * POST /api/v1/policies/rules

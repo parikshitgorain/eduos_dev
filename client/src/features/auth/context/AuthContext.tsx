@@ -51,6 +51,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Check for existing token on mount
   useEffect(() => {
+    // ⚠️ TEMPORARY: Mock user for UI testing
+    // TODO: Remove this mock before production deployment
+    const MOCK_USER_FOR_TESTING = true;
+    
+    if (MOCK_USER_FOR_TESTING) {
+      setUser({
+        id: 'test-user-123',
+        email: 'test@eduos.com',
+        name: 'Test User',
+        roles: ['admin'],
+        tenantId: 'test-tenant',
+        tenantName: 'Test Tenant',
+      });
+      setToken('mock-token-for-testing');
+      setIsLoading(false);
+      return;
+    }
+
     const existingToken = tokenService.getToken();
     if (existingToken) {
       setToken(existingToken);

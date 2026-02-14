@@ -105,7 +105,7 @@ describe('Data Deletion Routes', () => {
       const mockJob = { job_id: 'job-123', status: 'completed' };
       dataDeletionService.processDeletion.mockResolvedValue(mockJob);
       
-      const response = await request(app2)
+      await request(app2)
         .post('/api/v1/data-deletion/job-123/process')
         .send({ tenantId: 'tenant-456' })
         .expect(200);
@@ -174,7 +174,7 @@ describe('Data Deletion Routes', () => {
       const mockJob = { job_id: 'job-123', status: 'pending' };
       dataDeletionService.getDeletionStatus.mockResolvedValue(mockJob);
       
-      const response = await request(app2)
+      await request(app2)
         .get('/api/v1/data-deletion/job-123?tenantId=tenant-456')
         .expect(200);
       
@@ -243,7 +243,7 @@ describe('Data Deletion Routes', () => {
       const mockJobs = [];
       dataDeletionService.getUserDeletions.mockResolvedValue(mockJobs);
       
-      const response = await request(app2)
+      await request(app2)
         .get('/api/v1/data-deletion/user/user-123?tenantId=tenant-456')
         .expect(200);
       
@@ -300,7 +300,7 @@ describe('Data Deletion Routes', () => {
       const mockJob = { job_id: 'job-123', status: 'cancelled' };
       dataDeletionService.cancelDeletion.mockResolvedValue(mockJob);
       
-      const response = await request(app2)
+      await request(app2)
         .post('/api/v1/data-deletion/job-123/cancel')
         .send({ tenantId: 'tenant-456' })
         .expect(200);

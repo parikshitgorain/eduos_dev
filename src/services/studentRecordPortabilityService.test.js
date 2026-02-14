@@ -1,6 +1,5 @@
 const studentRecordPortabilityService = require('./studentRecordPortabilityService');
 const db = require('../config/database');
-const crypto = require('crypto');
 
 jest.mock('../config/database');
 

@@ -26,6 +26,8 @@ export function LoginPage() {
   }, [error]);
 
   const handleSuccess = () => {
+    const { user } = useAuth();
+    
     // Check for redirect URL from session expiration
     const redirectUrl = sessionStorage.getItem('redirect_after_login');
     
@@ -34,8 +36,22 @@ export function LoginPage() {
       sessionStorage.removeItem('redirect_after_login');
       // Navigate to the stored URL
       navigate(redirectUrl);
+      return;
+    }
+    
+    // Role-based routing
+    if (user?.roles.includes('superadmin')) {
+      navigate('/superadmin/dashboard');
+    } else if (user?.roles.includes('institute_admin')) {
+      navigate('/admin/dashboard');
+    } else if (user?.roles.includes('teacher')) {
+      navigate('/teacher/dashboard');
+    } else if (user?.roles.includes('parent') || user?.roles.includes('guardian')) {
+      navigate('/guardian/dashboard');
+    } else if (user?.roles.includes('student')) {
+      navigate('/student/dashboard');
     } else {
-      // Default redirect to dashboard
+      // Default fallback
       navigate('/dashboard');
     }
   };

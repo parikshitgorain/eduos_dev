@@ -106,7 +106,7 @@ async function listInstitutes(tenantId, options = {}, client = null) {
   const result = await executor.query(sql, params);
   
   // Get total count
-  const countSql = `SELECT COUNT(*) FROM institutes WHERE tenant_id = $1` + (status ? ` AND status = $2` : '');
+  const countSql = 'SELECT COUNT(*) FROM institutes WHERE tenant_id = $1' + (status ? ' AND status = $2' : '');
   const countParams = status ? [tenantId, status] : [tenantId];
   const countResult = await executor.query(countSql, countParams);
   const total = parseInt(countResult.rows[0].count, 10);
@@ -261,11 +261,11 @@ async function listCenters(tenantId, options = {}, client = null) {
   const result = await executor.query(sql, params);
   
   // Get total count
-  let countSql = `SELECT COUNT(*) FROM centers WHERE tenant_id = $1`;
+  let countSql = 'SELECT COUNT(*) FROM centers WHERE tenant_id = $1';
   const countParams = [tenantId];
   if (instituteId) {
     countParams.push(instituteId);
-    countSql += ` AND institute_id = $2`;
+    countSql += ' AND institute_id = $2';
   }
   if (status) {
     countParams.push(status);
@@ -435,11 +435,11 @@ async function listPrograms(tenantId, options = {}, client = null) {
   const result = await executor.query(sql, params);
   
   // Get total count
-  let countSql = `SELECT COUNT(*) FROM programs WHERE tenant_id = $1`;
+  let countSql = 'SELECT COUNT(*) FROM programs WHERE tenant_id = $1';
   const countParams = [tenantId];
   if (centerId) {
     countParams.push(centerId);
-    countSql += ` AND center_id = $2`;
+    countSql += ' AND center_id = $2';
   }
   if (status) {
     countParams.push(status);
@@ -611,11 +611,11 @@ async function listBatches(tenantId, options = {}, client = null) {
   const result = await executor.query(sql, params);
   
   // Get total count
-  let countSql = `SELECT COUNT(*) FROM batches WHERE tenant_id = $1`;
+  let countSql = 'SELECT COUNT(*) FROM batches WHERE tenant_id = $1';
   const countParams = [tenantId];
   if (programId) {
     countParams.push(programId);
-    countSql += ` AND program_id = $2`;
+    countSql += ' AND program_id = $2';
   }
   if (status) {
     countParams.push(status);

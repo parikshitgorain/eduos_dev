@@ -1,4 +1,4 @@
-const { pool, query, transaction } = require('../config/database');
+const { query } = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 
 /**
@@ -492,6 +492,19 @@ class NotificationService {
   async deliverNotification(notification) {
     const { notification_id, recipient_id, priority, channels, type } = notification;
 
+    // Use structured logging instead of console.log
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(JSON.stringify({
+        level: 'info',
+        message: 'Delivering notification',
+        notification_id,
+        recipient_id,
+        priority,
+        channels,
+        type
+      }));
+    }
+
     // Get user preferences
     const userResult = await query(
       'SELECT * FROM users WHERE user_id = $1',
@@ -686,23 +699,23 @@ class NotificationService {
    */
   async deliverViaChannel(notification, channel) {
     switch (channel) {
-      case 'push':
-        return await this.sendPushNotification(notification);
-      case 'sms':
-        return await this.sendSMS(notification);
-      case 'email':
-        return await this.sendEmail(notification);
-      case 'in_app':
-        return await this.createInAppNotification(notification);
-      default:
-        throw new Error(`Unknown channel: ${channel}`);
+    case 'push':
+      return await this.sendPushNotification(notification);
+    case 'sms':
+      return await this.sendSMS(notification);
+    case 'email':
+      return await this.sendEmail(notification);
+    case 'in_app':
+      return await this.createInAppNotification(notification);
+    default:
+      throw new Error(`Unknown channel: ${channel}`);
     }
   }
 
   /**
    * Send push notification (mock implementation)
    */
-  async sendPushNotification(notification) {
+  async sendPushNotification(_notification) {
     // Mock implementation - integrate with Firebase Cloud Messaging
     return {
       provider: 'firebase',
@@ -714,7 +727,7 @@ class NotificationService {
   /**
    * Send SMS (mock implementation)
    */
-  async sendSMS(notification) {
+  async sendSMS(_notification) {
     // Mock implementation - integrate with Twilio
     return {
       provider: 'twilio',
@@ -1162,7 +1175,7 @@ class NotificationService {
    */
   async getMetrics(tenantId, startDate, endDate) {
     const result = await query(
-      `SELECT * FROM get_notification_metrics($1, $2, $3)`,
+      'SELECT * FROM get_notification_metrics($1, $2, $3)',
       [tenantId, startDate, endDate]
     );
 
@@ -1236,6 +1249,12 @@ class NotificationService {
     if (notificationType) {
       conditions.push(`n.notification_type = $${paramIndex}`);
       params.push(notificationType);
+      paramIndex++;
+    }
+
+    if (recipientGroup) {
+      conditions.push(`n.recipient_group = $${paramIndex}`);
+      params.push(recipientGroup);
       paramIndex++;
     }
 
@@ -1552,6 +1571,7 @@ class NotificationService {
 
     return {
       notification_id: notificationId,
+      tenant_id: notification.tenant_id,
       recipient_id: notification.recipient_id,
       type: notification.type,
       priority: notification.priority,

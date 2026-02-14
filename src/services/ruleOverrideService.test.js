@@ -173,6 +173,11 @@ describe('RuleOverrideService', () => {
 
   describe('processApproval', () => {
     it('should approve at first level and advance to next level', async () => {
+      // Clear any previous mocks
+      mockDb.first.mockReset();
+      mockDb.update.mockReset();
+      mockDb.insert.mockReset();
+      
       const mockOverride = {
         override_id: 'override-123',
         tenant_id: 'tenant-123',
@@ -188,15 +193,20 @@ describe('RuleOverrideService', () => {
       const updatedOverride = {
         ...mockOverride,
         current_approval_level: 1,
+        status: OVERRIDE_STATUS.PENDING,
         approvals: JSON.stringify([
           { level: 0, role: 'teacher', approver_id: 'approver-123', action: 'approve' }
         ])
       };
 
       mockDb.first
-        .mockResolvedValueOnce(mockOverride) // Get override
-        .mockResolvedValueOnce(updatedOverride) // Get override again for return
-        .mockResolvedValueOnce({ rule_name: 'Test Rule' }); // Get rule for notification
+        .mockResolvedValueOnce(mockOverride) // Get override in processApproval
+        .mockResolvedValueOnce(mockOverride) // Get override in sendOverrideNotification
+        .mockResolvedValueOnce({ rule_name: 'Test Rule' }) // Get rule in sendOverrideNotification
+        .mockResolvedValueOnce(updatedOverride); // Get override in getOverrideById at end
+      
+      mockDb.update.mockResolvedValue(1);
+      mockDb.insert.mockResolvedValue([]);
 
       const decision = {
         approver_id: 'approver-123',
@@ -205,7 +215,7 @@ describe('RuleOverrideService', () => {
         reason: 'Approved'
       };
 
-      const result = await ruleOverrideService.processApproval(
+      await ruleOverrideService.processApproval(
         'override-123',
         'tenant-123',
         decision
@@ -243,14 +253,16 @@ describe('RuleOverrideService', () => {
         approved_by: 'admin-123',
         approval_chain: JSON.stringify(['teacher', 'admin']),
         approvals: JSON.stringify([
-          { level: 0, role: 'teacher', approver_id: 'teacher-123', action: 'approve' }
+          { level: 0, role: 'teacher', approver_id: 'teacher-123', action: 'approve' },
+          { level: 1, role: 'admin', approver_id: 'admin-123', action: 'approve' }
         ])
       };
 
       mockDb.first
-        .mockResolvedValueOnce(mockOverride)
-        .mockResolvedValueOnce(updatedOverride)
-        .mockResolvedValueOnce({ rule_name: 'Test Rule' });
+        .mockResolvedValueOnce(mockOverride) // Get override in processApproval
+        .mockResolvedValueOnce(mockOverride) // Get override in sendOverrideNotification
+        .mockResolvedValueOnce({ rule_name: 'Test Rule' }) // Get rule in sendOverrideNotification
+        .mockResolvedValueOnce(updatedOverride); // Get override in getOverrideById at end
       
       mockDb.update.mockResolvedValue(1);
       mockDb.insert.mockResolvedValue([]);
@@ -296,13 +308,16 @@ describe('RuleOverrideService', () => {
         status: OVERRIDE_STATUS.REJECTED,
         approved_by: 'teacher-123',
         approval_chain: JSON.stringify(['teacher', 'admin', 'dean']),
-        approvals: JSON.stringify([])
+        approvals: JSON.stringify([
+          { level: 0, role: 'teacher', approver_id: 'teacher-123', action: 'reject', reason: 'Insufficient documentation' }
+        ])
       };
 
       mockDb.first
-        .mockResolvedValueOnce(mockOverride)
-        .mockResolvedValueOnce(updatedOverride)
-        .mockResolvedValueOnce({ rule_name: 'Test Rule' });
+        .mockResolvedValueOnce(mockOverride) // Get override in processApproval
+        .mockResolvedValueOnce(mockOverride) // Get override in sendOverrideNotification
+        .mockResolvedValueOnce({ rule_name: 'Test Rule' }) // Get rule in sendOverrideNotification
+        .mockResolvedValueOnce(updatedOverride); // Get override in getOverrideById at end
       
       mockDb.update.mockResolvedValue(1);
       mockDb.insert.mockResolvedValue([]);

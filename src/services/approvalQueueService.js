@@ -26,21 +26,21 @@ const crypto = require('crypto');
  * @returns {Promise<Object>} Created recommendation
  */
 async function createRecommendation({
-    tenantId,
-    recommendationType,
-    recommendationText,
-    confidenceScore,
-    reasonCodes = [],
-    shapValues = null,
-    featureImportance = null,
-    modelVersion = 'v1.0.0',
-    requiresApproval = true,
-    relatedEntityType = null,
-    relatedEntityId = null,
-    createdBy,
-    expiresAt = null
+  tenantId,
+  recommendationType,
+  recommendationText,
+  confidenceScore,
+  reasonCodes = [],
+  shapValues = null,
+  featureImportance = null,
+  modelVersion = 'v1.0.0',
+  requiresApproval = true,
+  relatedEntityType = null,
+  relatedEntityId = null,
+  createdBy,
+  expiresAt = null
 }) {
-    const query = `
+  const query = `
         INSERT INTO ai_recommendations (
             tenant_id,
             recommendation_type,
@@ -59,36 +59,36 @@ async function createRecommendation({
         RETURNING *;
     `;
 
-    const values = [
-        tenantId,
-        recommendationType,
-        recommendationText,
-        confidenceScore,
-        reasonCodes,
-        shapValues ? JSON.stringify(shapValues) : null,
-        featureImportance ? JSON.stringify(featureImportance) : null,
-        modelVersion,
-        requiresApproval,
-        relatedEntityType,
-        relatedEntityId,
-        createdBy,
-        expiresAt
-    ];
+  const values = [
+    tenantId,
+    recommendationType,
+    recommendationText,
+    confidenceScore,
+    reasonCodes,
+    shapValues ? JSON.stringify(shapValues) : null,
+    featureImportance ? JSON.stringify(featureImportance) : null,
+    modelVersion,
+    requiresApproval,
+    relatedEntityType,
+    relatedEntityId,
+    createdBy,
+    expiresAt
+  ];
 
-    const result = await pool.query(query, values);
-    const recommendation = result.rows[0];
+  const result = await pool.query(query, values);
+  const recommendation = result.rows[0];
 
-    // Log creation to audit trail
-    await logAuditAction({
-        tenantId,
-        recommendationId: recommendation.recommendation_id,
-        action: 'created',
-        performedBy: createdBy,
-        reason: 'AI recommendation created',
-        recommendationSnapshot: recommendation
-    });
+  // Log creation to audit trail
+  await logAuditAction({
+    tenantId,
+    recommendationId: recommendation.recommendation_id,
+    action: 'created',
+    performedBy: createdBy,
+    reason: 'AI recommendation created',
+    recommendationSnapshot: recommendation
+  });
 
-    return recommendation;
+  return recommendation;
 }
 
 /**
@@ -108,89 +108,89 @@ async function createRecommendation({
  * @returns {Promise<Object>} Recommendations and pagination info
  */
 async function getRecommendations({
-    tenantId,
-    status = null,
-    recommendationType = null,
-    minConfidence = null,
-    startDate = null,
-    endDate = null,
-    limit = 50,
-    offset = 0,
-    sortBy = 'created_at',
-    sortOrder = 'DESC'
+  tenantId,
+  status = null,
+  recommendationType = null,
+  minConfidence = null,
+  startDate = null,
+  endDate = null,
+  limit = 50,
+  offset = 0,
+  sortBy = 'created_at',
+  sortOrder = 'DESC'
 }) {
-    // Build WHERE clause
-    const conditions = ['tenant_id = $1'];
-    const values = [tenantId];
-    let paramIndex = 2;
+  // Build WHERE clause
+  const conditions = ['tenant_id = $1'];
+  const values = [tenantId];
+  let paramIndex = 2;
 
-    if (status) {
-        conditions.push(`status = $${paramIndex}`);
-        values.push(status);
-        paramIndex++;
-    }
+  if (status) {
+    conditions.push(`status = $${paramIndex}`);
+    values.push(status);
+    paramIndex++;
+  }
 
-    if (recommendationType) {
-        conditions.push(`recommendation_type = $${paramIndex}`);
-        values.push(recommendationType);
-        paramIndex++;
-    }
+  if (recommendationType) {
+    conditions.push(`recommendation_type = $${paramIndex}`);
+    values.push(recommendationType);
+    paramIndex++;
+  }
 
-    if (minConfidence !== null) {
-        conditions.push(`confidence_score >= $${paramIndex}`);
-        values.push(minConfidence);
-        paramIndex++;
-    }
+  if (minConfidence !== null) {
+    conditions.push(`confidence_score >= $${paramIndex}`);
+    values.push(minConfidence);
+    paramIndex++;
+  }
 
-    if (startDate) {
-        conditions.push(`created_at >= $${paramIndex}`);
-        values.push(startDate);
-        paramIndex++;
-    }
+  if (startDate) {
+    conditions.push(`created_at >= $${paramIndex}`);
+    values.push(startDate);
+    paramIndex++;
+  }
 
-    if (endDate) {
-        conditions.push(`created_at <= $${paramIndex}`);
-        values.push(endDate);
-        paramIndex++;
-    }
+  if (endDate) {
+    conditions.push(`created_at <= $${paramIndex}`);
+    values.push(endDate);
+    paramIndex++;
+  }
 
-    const whereClause = conditions.join(' AND ');
+  const whereClause = conditions.join(' AND ');
 
-    // Validate sort field
-    const validSortFields = ['created_at', 'confidence_score', 'updated_at', 'recommendation_type'];
-    const sortField = validSortFields.includes(sortBy) ? sortBy : 'created_at';
-    const sortDirection = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+  // Validate sort field
+  const validSortFields = ['created_at', 'confidence_score', 'updated_at', 'recommendation_type'];
+  const sortField = validSortFields.includes(sortBy) ? sortBy : 'created_at';
+  const sortDirection = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
-    // Get total count
-    const countQuery = `
+  // Get total count
+  const countQuery = `
         SELECT COUNT(*) as total
         FROM ai_recommendations
         WHERE ${whereClause};
     `;
-    const countResult = await pool.query(countQuery, values);
-    const total = parseInt(countResult.rows[0].total);
+  const countResult = await pool.query(countQuery, values);
+  const total = parseInt(countResult.rows[0].total);
 
-    // Get recommendations
-    const query = `
+  // Get recommendations
+  const query = `
         SELECT *
         FROM ai_recommendations
         WHERE ${whereClause}
         ORDER BY ${sortField} ${sortDirection}
         LIMIT $${paramIndex} OFFSET $${paramIndex + 1};
     `;
-    values.push(limit, offset);
+  values.push(limit, offset);
 
-    const result = await pool.query(query, values);
+  const result = await pool.query(query, values);
 
-    return {
-        recommendations: result.rows,
-        pagination: {
-            total,
-            limit,
-            offset,
-            hasMore: offset + limit < total
-        }
-    };
+  return {
+    recommendations: result.rows,
+    pagination: {
+      total,
+      limit,
+      offset,
+      hasMore: offset + limit < total
+    }
+  };
 }
 
 /**
@@ -201,14 +201,14 @@ async function getRecommendations({
  * @returns {Promise<Object|null>} Recommendation or null if not found
  */
 async function getRecommendationById(recommendationId, tenantId) {
-    const query = `
+  const query = `
         SELECT *
         FROM ai_recommendations
         WHERE recommendation_id = $1 AND tenant_id = $2;
     `;
 
-    const result = await pool.query(query, [recommendationId, tenantId]);
-    return result.rows[0] || null;
+  const result = await pool.query(query, [recommendationId, tenantId]);
+  return result.rows[0] || null;
 }
 
 /**
@@ -221,10 +221,10 @@ async function getRecommendationById(recommendationId, tenantId) {
  * @returns {Promise<Object>} Updated recommendation with approval token
  */
 async function approveRecommendation(recommendationId, tenantId, approvedBy, reason = null) {
-    // Generate approval token
-    const approvalToken = `tok_${crypto.randomBytes(16).toString('hex')}`;
+  // Generate approval token
+  const approvalToken = `tok_${crypto.randomBytes(16).toString('hex')}`;
 
-    const query = `
+  const query = `
         UPDATE ai_recommendations
         SET status = 'approved',
             approved_by = $1,
@@ -238,31 +238,31 @@ async function approveRecommendation(recommendationId, tenantId, approvedBy, rea
         RETURNING *;
     `;
 
-    const result = await pool.query(query, [
-        approvedBy,
-        approvalToken,
-        reason,
-        recommendationId,
-        tenantId
-    ]);
+  const result = await pool.query(query, [
+    approvedBy,
+    approvalToken,
+    reason,
+    recommendationId,
+    tenantId
+  ]);
 
-    if (result.rows.length === 0) {
-        throw new Error('Recommendation not found or already processed');
-    }
+  if (result.rows.length === 0) {
+    throw new Error('Recommendation not found or already processed');
+  }
 
-    const recommendation = result.rows[0];
+  const recommendation = result.rows[0];
 
-    // Log approval to audit trail
-    await logAuditAction({
-        tenantId,
-        recommendationId,
-        action: 'approved',
-        performedBy: approvedBy,
-        reason,
-        recommendationSnapshot: recommendation
-    });
+  // Log approval to audit trail
+  await logAuditAction({
+    tenantId,
+    recommendationId,
+    action: 'approved',
+    performedBy: approvedBy,
+    reason,
+    recommendationSnapshot: recommendation
+  });
 
-    return recommendation;
+  return recommendation;
 }
 
 /**
@@ -275,7 +275,7 @@ async function approveRecommendation(recommendationId, tenantId, approvedBy, rea
  * @returns {Promise<Object>} Updated recommendation
  */
 async function rejectRecommendation(recommendationId, tenantId, rejectedBy, reason) {
-    const query = `
+  const query = `
         UPDATE ai_recommendations
         SET status = 'rejected',
             approved_by = $1,
@@ -288,30 +288,30 @@ async function rejectRecommendation(recommendationId, tenantId, rejectedBy, reas
         RETURNING *;
     `;
 
-    const result = await pool.query(query, [
-        rejectedBy,
-        reason,
-        recommendationId,
-        tenantId
-    ]);
+  const result = await pool.query(query, [
+    rejectedBy,
+    reason,
+    recommendationId,
+    tenantId
+  ]);
 
-    if (result.rows.length === 0) {
-        throw new Error('Recommendation not found or already processed');
-    }
+  if (result.rows.length === 0) {
+    throw new Error('Recommendation not found or already processed');
+  }
 
-    const recommendation = result.rows[0];
+  const recommendation = result.rows[0];
 
-    // Log rejection to audit trail
-    await logAuditAction({
-        tenantId,
-        recommendationId,
-        action: 'rejected',
-        performedBy: rejectedBy,
-        reason,
-        recommendationSnapshot: recommendation
-    });
+  // Log rejection to audit trail
+  await logAuditAction({
+    tenantId,
+    recommendationId,
+    action: 'rejected',
+    performedBy: rejectedBy,
+    reason,
+    recommendationSnapshot: recommendation
+  });
 
-    return recommendation;
+  return recommendation;
 }
 
 /**
@@ -324,7 +324,7 @@ async function rejectRecommendation(recommendationId, tenantId, rejectedBy, reas
  * @returns {Promise<Object>} Updated recommendation
  */
 async function requestMoreInfo(recommendationId, tenantId, requestedBy, reason) {
-    const query = `
+  const query = `
         UPDATE ai_recommendations
         SET status = 'more_info_requested',
             approved_by = $1,
@@ -337,30 +337,30 @@ async function requestMoreInfo(recommendationId, tenantId, requestedBy, reason) 
         RETURNING *;
     `;
 
-    const result = await pool.query(query, [
-        requestedBy,
-        reason,
-        recommendationId,
-        tenantId
-    ]);
+  const result = await pool.query(query, [
+    requestedBy,
+    reason,
+    recommendationId,
+    tenantId
+  ]);
 
-    if (result.rows.length === 0) {
-        throw new Error('Recommendation not found or already processed');
-    }
+  if (result.rows.length === 0) {
+    throw new Error('Recommendation not found or already processed');
+  }
 
-    const recommendation = result.rows[0];
+  const recommendation = result.rows[0];
 
-    // Log action to audit trail
-    await logAuditAction({
-        tenantId,
-        recommendationId,
-        action: 'more_info_requested',
-        performedBy: requestedBy,
-        reason,
-        recommendationSnapshot: recommendation
-    });
+  // Log action to audit trail
+  await logAuditAction({
+    tenantId,
+    recommendationId,
+    action: 'more_info_requested',
+    performedBy: requestedBy,
+    reason,
+    recommendationSnapshot: recommendation
+  });
 
-    return recommendation;
+  return recommendation;
 }
 
 /**
@@ -370,7 +370,7 @@ async function requestMoreInfo(recommendationId, tenantId, requestedBy, reason) 
  * @returns {Promise<Object>} Queue statistics
  */
 async function getQueueStats(tenantId) {
-    const query = `
+  const query = `
         SELECT 
             COUNT(*) FILTER (WHERE status = 'pending') as pending_count,
             COUNT(*) FILTER (WHERE status = 'approved') as approved_count,
@@ -384,11 +384,11 @@ async function getQueueStats(tenantId) {
         WHERE tenant_id = $1;
     `;
 
-    const result = await pool.query(query, [tenantId]);
-    const stats = result.rows[0];
+  const result = await pool.query(query, [tenantId]);
+  const stats = result.rows[0];
 
-    // Get breakdown by type
-    const typeQuery = `
+  // Get breakdown by type
+  const typeQuery = `
         SELECT 
             recommendation_type,
             COUNT(*) as count,
@@ -399,12 +399,12 @@ async function getQueueStats(tenantId) {
         ORDER BY count DESC;
     `;
 
-    const typeResult = await pool.query(typeQuery, [tenantId]);
+  const typeResult = await pool.query(typeQuery, [tenantId]);
 
-    return {
-        ...stats,
-        by_type: typeResult.rows
-    };
+  return {
+    ...stats,
+    by_type: typeResult.rows
+  };
 }
 
 /**
@@ -413,9 +413,9 @@ async function getQueueStats(tenantId) {
  * @returns {Promise<number>} Number of expired recommendations
  */
 async function expireOldRecommendations() {
-    const query = `SELECT expire_old_recommendations() as expired_count;`;
-    const result = await pool.query(query);
-    return result.rows[0].expired_count;
+  const query = 'SELECT expire_old_recommendations() as expired_count;';
+  const result = await pool.query(query);
+  return result.rows[0].expired_count;
 }
 
 /**
@@ -431,14 +431,14 @@ async function expireOldRecommendations() {
  * @returns {Promise<Object>} Audit log entry
  */
 async function logAuditAction({
-    tenantId,
-    recommendationId,
-    action,
-    performedBy,
-    reason,
-    recommendationSnapshot
+  tenantId,
+  recommendationId,
+  action,
+  performedBy,
+  reason,
+  recommendationSnapshot
 }) {
-    const query = `
+  const query = `
         INSERT INTO ai_approval_audit_log (
             tenant_id,
             recommendation_id,
@@ -450,16 +450,16 @@ async function logAuditAction({
         RETURNING *;
     `;
 
-    const result = await pool.query(query, [
-        tenantId,
-        recommendationId,
-        action,
-        performedBy,
-        reason,
-        JSON.stringify(recommendationSnapshot)
-    ]);
+  const result = await pool.query(query, [
+    tenantId,
+    recommendationId,
+    action,
+    performedBy,
+    reason,
+    JSON.stringify(recommendationSnapshot)
+  ]);
 
-    return result.rows[0];
+  return result.rows[0];
 }
 
 /**
@@ -470,25 +470,25 @@ async function logAuditAction({
  * @returns {Promise<Array>} Audit log entries
  */
 async function getAuditLog(recommendationId, tenantId) {
-    const query = `
+  const query = `
         SELECT *
         FROM ai_approval_audit_log
         WHERE recommendation_id = $1 AND tenant_id = $2
         ORDER BY performed_at DESC;
     `;
 
-    const result = await pool.query(query, [recommendationId, tenantId]);
-    return result.rows;
+  const result = await pool.query(query, [recommendationId, tenantId]);
+  return result.rows;
 }
 
 module.exports = {
-    createRecommendation,
-    getRecommendations,
-    getRecommendationById,
-    approveRecommendation,
-    rejectRecommendation,
-    requestMoreInfo,
-    getQueueStats,
-    expireOldRecommendations,
-    getAuditLog
+  createRecommendation,
+  getRecommendations,
+  getRecommendationById,
+  approveRecommendation,
+  rejectRecommendation,
+  requestMoreInfo,
+  getQueueStats,
+  expireOldRecommendations,
+  getAuditLog
 };

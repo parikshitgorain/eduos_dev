@@ -41,7 +41,7 @@ async function createMergeSnapshot({ tenantId, primaryStudentId, secondaryStuden
     
     // Create snapshot using database function
     const result = await client.query(
-      `SELECT create_merge_snapshot($1::UUID, $2::UUID, $3::UUID[], $4::UUID) AS snapshot_id`,
+      'SELECT create_merge_snapshot($1::UUID, $2::UUID, $3::UUID[], $4::UUID) AS snapshot_id',
       [tenantId, primaryStudentId, secondaryStudentIds, createdBy]
     );
     
@@ -110,7 +110,7 @@ async function verifySnapshotIntegrity(snapshotId, tenantId) {
     
     // Verify integrity using database function
     const result = await client.query(
-      `SELECT verify_snapshot_integrity($1::UUID) AS is_valid`,
+      'SELECT verify_snapshot_integrity($1::UUID) AS is_valid',
       [snapshotId]
     );
     
@@ -238,7 +238,7 @@ async function listSnapshots({ tenantId, limit = 20, offset = 0 }) {
     
     // Get total count
     const countResult = await client.query(
-      `SELECT COUNT(*) as total FROM merge_snapshots WHERE tenant_id = $1`,
+      'SELECT COUNT(*) as total FROM merge_snapshots WHERE tenant_id = $1',
       [tenantId]
     );
     

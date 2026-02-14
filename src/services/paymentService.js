@@ -80,7 +80,7 @@ class PaymentService {
   /**
    * Create Razorpay order
    */
-  async createRazorpayOrder({ amount, currency, description, metadata }) {
+  async createRazorpayOrder({ amount, currency, description: _description, metadata }) {
     if (!this.razorpay) {
       throw new Error('Razorpay not configured');
     }
@@ -1335,7 +1335,7 @@ class PaymentService {
    * @param {Object} db - Database client
    * @returns {Promise<Object>} Reconciliation session
    */
-  async uploadBankStatement({ tenantId, bankAccountId, statementDate, fileName, fileUrl, transactions, uploadedBy }, db) {
+  async uploadBankStatement({ tenantId, bankAccountId, statementDate, fileName, fileUrl, transactions, uploadedBy: _uploadedBy }, db) {
     if (!db) {
       throw new Error('Database client is required');
     }

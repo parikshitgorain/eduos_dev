@@ -180,17 +180,14 @@ export function App() {
 import { useToast } from '../../../shared/context/ToastContext';
 
 export function CustomComponent() {
-  const { showError, showSuccess, showInfo } = useToast();
+  const { showToast } = useToast();
 
   const handleAction = async () => {
     try {
       await authService.login({ tenantId: '1', email: 'test@example.com', password: 'password', rememberMe: false });
-      showSuccess('Login successful!');
+      showToast('Login successful!', 'success');
     } catch (error) {
-      showError('Connection error. Please try again', {
-        label: 'Retry',
-        onClick: handleAction,
-      });
+      showToast('Connection error. Please try again', 'error');
     }
   };
 
@@ -217,7 +214,7 @@ export function testLoginWithRetry() {
     // Mock authService to fail once then succeed
     const loginMock = vi.spyOn(authService, 'login')
       .mockRejectedValueOnce({ code: 'NETWORK_ERROR', message: 'Connection error' })
-      .mockResolvedValueOnce({ requiresMFA: false, token: 'test-token' });
+      .mockResolvedValueOnce({ success: true, requiresMFA: false, token: 'test-token' });
 
     render(
       <ToastProvider>

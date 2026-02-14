@@ -52,8 +52,9 @@ export function focusElement(
   if (element) {
     element.focus();
     
-    if (options !== false && typeof element.scrollIntoView === 'function') {
-      element.scrollIntoView(options || { behavior: 'smooth', block: 'center' });
+    if (typeof element.scrollIntoView === 'function') {
+      const scrollOptions = options || { behavior: 'smooth' as ScrollBehavior, block: 'center' as ScrollLogicalPosition };
+      element.scrollIntoView(scrollOptions);
     }
   }
 }

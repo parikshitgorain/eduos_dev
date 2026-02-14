@@ -3,7 +3,8 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import fc from 'fast-check';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { AuthProvider, AuthContext } from './AuthContext';
+import { AuthProvider } from './AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { tokenService } from '../services/tokenService';
 import type { LoginCredentials, LoginResponse } from '../types/auth.types';
 import type { ReactNode } from 'react';
@@ -61,16 +62,16 @@ describe('AuthContext - Property Tests', () => {
             })
           );
 
-          const { result } = renderHook(() => AuthContext, { wrapper });
+          const { result } = renderHook(() => useAuth(), { wrapper });
 
           // Wait for initial loading to complete
           await waitFor(() => {
-            expect(result.current?.isLoading).toBe(false);
+            expect(result.current.isLoading).toBe(false);
           });
 
           // Perform login
           await act(async () => {
-            const response = await result.current!.login(credentials);
+            const response = await result.current.login(credentials);
             expect(response.requiresMFA).toBe(false);
           });
 
@@ -79,8 +80,8 @@ describe('AuthContext - Property Tests', () => {
           expect(storedToken).toBe(mockToken);
 
           // Verify auth state is updated
-          expect(result.current?.token).toBe(mockToken);
-          expect(result.current?.isAuthenticated).toBe(true);
+          expect(result.current.token).toBe(mockToken);
+          expect(result.current.isAuthenticated).toBe(true);
         }
       ),
       { numRuns: 20 } // Reduced for React rendering tests
@@ -108,14 +109,14 @@ describe('AuthContext - Property Tests', () => {
             })
           );
 
-          const { result } = renderHook(() => AuthContext, { wrapper });
+          const { result } = renderHook(() => useAuth(), { wrapper });
 
           await waitFor(() => {
-            expect(result.current?.isLoading).toBe(false);
+            expect(result.current.isLoading).toBe(false);
           });
 
           await act(async () => {
-            await result.current!.login(credentials);
+            await result.current.login(credentials);
           });
 
           // Verify remember me flag is stored correctly
@@ -149,14 +150,14 @@ describe('AuthContext - Property Tests', () => {
             })
           );
 
-          const { result } = renderHook(() => AuthContext, { wrapper });
+          const { result } = renderHook(() => useAuth(), { wrapper });
 
           await waitFor(() => {
-            expect(result.current?.isLoading).toBe(false);
+            expect(result.current.isLoading).toBe(false);
           });
 
           await act(async () => {
-            const response = await result.current!.login(credentials);
+            const response = await result.current.login(credentials);
             expect(response.requiresMFA).toBe(true);
             expect(response.sessionId).toBe(sessionId);
           });
@@ -166,7 +167,7 @@ describe('AuthContext - Property Tests', () => {
           expect(storedToken).toBeNull();
 
           // Verify auth state is NOT authenticated
-          expect(result.current?.isAuthenticated).toBe(false);
+          expect(result.current.isAuthenticated).toBe(false);
         }
       ),
       { numRuns: 20 }
@@ -188,15 +189,15 @@ describe('AuthContext - Property Tests', () => {
             })
           );
 
-          const { result } = renderHook(() => AuthContext, { wrapper });
+          const { result } = renderHook(() => useAuth(), { wrapper });
 
           await waitFor(() => {
-            expect(result.current?.isLoading).toBe(false);
+            expect(result.current.isLoading).toBe(false);
           });
 
           // Perform logout
           await act(async () => {
-            await result.current!.logout();
+            await result.current.logout();
           });
 
           // Verify token is cleared
@@ -204,9 +205,9 @@ describe('AuthContext - Property Tests', () => {
           expect(storedToken).toBeNull();
 
           // Verify auth state is cleared
-          expect(result.current?.token).toBeNull();
-          expect(result.current?.isAuthenticated).toBe(false);
-          expect(result.current?.user).toBeNull();
+          expect(result.current.token).toBeNull();
+          expect(result.current.isAuthenticated).toBe(false);
+          expect(result.current.user).toBeNull();
         }
       ),
       { numRuns: 20 }
@@ -236,16 +237,16 @@ describe('AuthContext - Property Tests', () => {
             })
           );
 
-          const { result } = renderHook(() => AuthContext, { wrapper });
+          const { result } = renderHook(() => useAuth(), { wrapper });
 
           await waitFor(() => {
-            expect(result.current?.isLoading).toBe(false);
+            expect(result.current.isLoading).toBe(false);
           });
 
           // Attempt login (should fail)
           await act(async () => {
             try {
-              await result.current!.login(credentials);
+              await result.current.login(credentials);
             } catch (error) {
               // Expected to throw
             }
@@ -256,7 +257,7 @@ describe('AuthContext - Property Tests', () => {
           expect(storedToken).toBeNull();
 
           // Verify auth state is NOT authenticated
-          expect(result.current?.isAuthenticated).toBe(false);
+          expect(result.current.isAuthenticated).toBe(false);
         }
       ),
       { numRuns: 20 }

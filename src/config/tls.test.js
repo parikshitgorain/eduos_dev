@@ -9,7 +9,6 @@ const {
   getTLSHeaders
 } = require('./tls');
 const fs = require('fs');
-const path = require('path');
 
 // Mock fs module
 jest.mock('fs');
@@ -443,7 +442,7 @@ describe('TLS Configuration', () => {
     });
 
     it('should generate new certificates if they do not exist', () => {
-      const { execSync } = require('child_process');
+      require('child_process');
       jest.mock('child_process');
       
       fs.existsSync.mockImplementation((path) => {
@@ -459,7 +458,7 @@ describe('TLS Configuration', () => {
       const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
 
       try {
-        const result = generateSelfSignedCert();
+        generateSelfSignedCert();
         expect(mockExecSync).toHaveBeenCalled();
       } catch (error) {
         // Expected if openssl is not available

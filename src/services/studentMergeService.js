@@ -52,7 +52,7 @@ async function executeMerge({ tenantId, primaryStudentId, secondaryStudentIds, m
     
     // Step 1: Create pre-merge snapshot using database function directly
     const snapshotResult = await client.query(
-      `SELECT create_merge_snapshot($1::UUID, $2::UUID, $3::UUID[], $4::UUID) AS snapshot_id`,
+      'SELECT create_merge_snapshot($1::UUID, $2::UUID, $3::UUID[], $4::UUID) AS snapshot_id',
       [tenantId, primaryStudentId, secondaryStudentIds, mergedBy]
     );
     
@@ -482,7 +482,8 @@ async function restoreMerge({ mergeId, tenantId, reversedBy, reverseReason }) {
     // For simplicity, we'll distribute records evenly or use metadata if available
     
     // Revert enrollments
-    const enrollmentsResult = await client.query(
+    // Query enrollments for potential revert logic
+    await client.query(
       `SELECT enrollment_id, student_id 
        FROM enrollments 
        WHERE tenant_id = $1 AND student_id = $2`,
@@ -490,10 +491,11 @@ async function restoreMerge({ mergeId, tenantId, reversedBy, reverseReason }) {
     );
     
     // For now, keep all enrollments with primary student
-    // In a production system, we'd need to track original ownership
+    // TODO: In production, track original ownership and revert properly
     
     // Revert attendance records
-    const attendanceResult = await client.query(
+    // Query attendance for potential revert logic
+    await client.query(
       `SELECT attendance_id, student_id 
        FROM attendance 
        WHERE tenant_id = $1 AND student_id = $2`,

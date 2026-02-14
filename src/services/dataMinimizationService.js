@@ -7,10 +7,12 @@ const pool = require('../config/database');
 
 /**
  * Identify unused fields across all tables
- * @param {string} tenantId - Tenant ID
+ * Note: This function queries globally across all tables in the database.
+ * The tenantId parameter is currently unused but reserved for future tenant-scoped filtering.
+ * @param {string} _tenantId - Tenant ID (currently unused, reserved for future use)
  * @returns {Promise<Array>} List of unused fields
  */
-async function identifyUnusedFields(tenantId) {
+async function identifyUnusedFields(_tenantId) {
   const client = await pool.connect();
   try {
     // Query to find fields with all NULL values or empty strings

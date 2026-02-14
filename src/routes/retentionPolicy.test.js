@@ -10,364 +10,364 @@ app.use(express.json());
 
 // Mock authentication middleware
 app.use((req, res, next) => {
-    req.user = {
-        id: '123e4567-e89b-12d3-a456-426614174001',
-        tenantId: '123e4567-e89b-12d3-a456-426614174000'
-    };
-    next();
+  req.user = {
+    id: '123e4567-e89b-12d3-a456-426614174001',
+    tenantId: '123e4567-e89b-12d3-a456-426614174000'
+  };
+  next();
 });
 
 app.use('/api/v1/policies/retention', retentionPolicyRouter);
 
 describe('Retention Policy Routes', () => {
-    const mockTenantId = '123e4567-e89b-12d3-a456-426614174000';
-    const mockUserId = '123e4567-e89b-12d3-a456-426614174001';
-    const mockPolicyId = '123e4567-e89b-12d3-a456-426614174002';
+  const mockTenantId = '123e4567-e89b-12d3-a456-426614174000';
+  const mockUserId = '123e4567-e89b-12d3-a456-426614174001';
+  const mockPolicyId = '123e4567-e89b-12d3-a456-426614174002';
 
-    beforeEach(() => {
-        jest.clearAllMocks();
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('POST /api/v1/policies/retention', () => {
+    it('should create a new retention policy', async () => {
+      const policyData = {
+        name: 'Student Data Retention',
+        description: 'Retention policy for student records',
+        dataType: 'student',
+        retentionPeriodDays: 2555,
+        archiveAfterDays: 1825
+      };
+
+      const mockPolicy = {
+        id: mockPolicyId,
+        ...policyData,
+        tenant_id: mockTenantId
+      };
+
+      retentionPolicyService.createRetentionPolicy.mockResolvedValue(mockPolicy);
+
+      const response = await request(app)
+        .post('/api/v1/policies/retention')
+        .send(policyData);
+
+      expect(response.status).toBe(201);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toEqual(mockPolicy);
+      expect(retentionPolicyService.createRetentionPolicy).toHaveBeenCalledWith(
+        mockTenantId,
+        policyData,
+        mockUserId
+      );
     });
 
-    describe('POST /api/v1/policies/retention', () => {
-        it('should create a new retention policy', async () => {
-            const policyData = {
-                name: 'Student Data Retention',
-                description: 'Retention policy for student records',
-                dataType: 'student',
-                retentionPeriodDays: 2555,
-                archiveAfterDays: 1825
-            };
+    it('should return 400 for invalid data', async () => {
+      retentionPolicyService.createRetentionPolicy.mockRejectedValue(
+        new Error('Invalid retention period')
+      );
 
-            const mockPolicy = {
-                id: mockPolicyId,
-                ...policyData,
-                tenant_id: mockTenantId
-            };
+      const response = await request(app)
+        .post('/api/v1/policies/retention')
+        .send({ name: 'Invalid' });
 
-            retentionPolicyService.createRetentionPolicy.mockResolvedValue(mockPolicy);
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+    });
+  });
 
-            const response = await request(app)
-                .post('/api/v1/policies/retention')
-                .send(policyData);
+  describe('GET /api/v1/policies/retention', () => {
+    it('should retrieve all retention policies', async () => {
+      const mockPolicies = [
+        { id: '1', name: 'Policy 1' },
+        { id: '2', name: 'Policy 2' }
+      ];
 
-            expect(response.status).toBe(201);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data).toEqual(mockPolicy);
-            expect(retentionPolicyService.createRetentionPolicy).toHaveBeenCalledWith(
-                mockTenantId,
-                policyData,
-                mockUserId
-            );
-        });
+      retentionPolicyService.getRetentionPolicies.mockResolvedValue(mockPolicies);
 
-        it('should return 400 for invalid data', async () => {
-            retentionPolicyService.createRetentionPolicy.mockRejectedValue(
-                new Error('Invalid retention period')
-            );
+      const response = await request(app)
+        .get('/api/v1/policies/retention');
 
-            const response = await request(app)
-                .post('/api/v1/policies/retention')
-                .send({ name: 'Invalid' });
-
-            expect(response.status).toBe(400);
-            expect(response.body.success).toBe(false);
-        });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toEqual(mockPolicies);
+      expect(response.body.count).toBe(2);
     });
 
-    describe('GET /api/v1/policies/retention', () => {
-        it('should retrieve all retention policies', async () => {
-            const mockPolicies = [
-                { id: '1', name: 'Policy 1' },
-                { id: '2', name: 'Policy 2' }
-            ];
+    it('should filter by data type', async () => {
+      const mockPolicies = [{ id: '1', data_type: 'student' }];
 
-            retentionPolicyService.getRetentionPolicies.mockResolvedValue(mockPolicies);
+      retentionPolicyService.getRetentionPolicies.mockResolvedValue(mockPolicies);
 
-            const response = await request(app)
-                .get('/api/v1/policies/retention');
+      const response = await request(app)
+        .get('/api/v1/policies/retention?dataType=student');
 
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data).toEqual(mockPolicies);
-            expect(response.body.count).toBe(2);
-        });
-
-        it('should filter by data type', async () => {
-            const mockPolicies = [{ id: '1', data_type: 'student' }];
-
-            retentionPolicyService.getRetentionPolicies.mockResolvedValue(mockPolicies);
-
-            const response = await request(app)
-                .get('/api/v1/policies/retention?dataType=student');
-
-            expect(response.status).toBe(200);
-            expect(retentionPolicyService.getRetentionPolicies).toHaveBeenCalledWith(
-                mockTenantId,
-                expect.objectContaining({ dataType: 'student' })
-            );
-        });
-
-        it('should filter by active status', async () => {
-            const mockPolicies = [{ id: '1', is_active: true }];
-
-            retentionPolicyService.getRetentionPolicies.mockResolvedValue(mockPolicies);
-
-            const response = await request(app)
-                .get('/api/v1/policies/retention?isActive=true');
-
-            expect(response.status).toBe(200);
-            expect(retentionPolicyService.getRetentionPolicies).toHaveBeenCalledWith(
-                mockTenantId,
-                expect.objectContaining({ isActive: true })
-            );
-        });
+      expect(response.status).toBe(200);
+      expect(retentionPolicyService.getRetentionPolicies).toHaveBeenCalledWith(
+        mockTenantId,
+        expect.objectContaining({ dataType: 'student' })
+      );
     });
 
-    describe('GET /api/v1/policies/retention/:id', () => {
-        it('should retrieve a policy by ID', async () => {
-            const mockPolicy = {
-                id: mockPolicyId,
-                name: 'Test Policy'
-            };
+    it('should filter by active status', async () => {
+      const mockPolicies = [{ id: '1', is_active: true }];
 
-            retentionPolicyService.getRetentionPolicyById.mockResolvedValue(mockPolicy);
+      retentionPolicyService.getRetentionPolicies.mockResolvedValue(mockPolicies);
 
-            const response = await request(app)
-                .get(`/api/v1/policies/retention/${mockPolicyId}`);
+      const response = await request(app)
+        .get('/api/v1/policies/retention?isActive=true');
 
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data).toEqual(mockPolicy);
-        });
+      expect(response.status).toBe(200);
+      expect(retentionPolicyService.getRetentionPolicies).toHaveBeenCalledWith(
+        mockTenantId,
+        expect.objectContaining({ isActive: true })
+      );
+    });
+  });
 
-        it('should return 404 for non-existent policy', async () => {
-            retentionPolicyService.getRetentionPolicyById.mockResolvedValue(null);
+  describe('GET /api/v1/policies/retention/:id', () => {
+    it('should retrieve a policy by ID', async () => {
+      const mockPolicy = {
+        id: mockPolicyId,
+        name: 'Test Policy'
+      };
 
-            const response = await request(app)
-                .get(`/api/v1/policies/retention/${mockPolicyId}`);
+      retentionPolicyService.getRetentionPolicyById.mockResolvedValue(mockPolicy);
 
-            expect(response.status).toBe(404);
-            expect(response.body.success).toBe(false);
-        });
+      const response = await request(app)
+        .get(`/api/v1/policies/retention/${mockPolicyId}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toEqual(mockPolicy);
     });
 
-    describe('GET /api/v1/policies/retention/data-type/:dataType', () => {
-        it('should retrieve active policy for data type', async () => {
-            const mockPolicy = {
-                id: mockPolicyId,
-                data_type: 'student'
-            };
+    it('should return 404 for non-existent policy', async () => {
+      retentionPolicyService.getRetentionPolicyById.mockResolvedValue(null);
 
-            retentionPolicyService.getActivePolicyForDataType.mockResolvedValue(mockPolicy);
+      const response = await request(app)
+        .get(`/api/v1/policies/retention/${mockPolicyId}`);
 
-            const response = await request(app)
-                .get('/api/v1/policies/retention/data-type/student');
+      expect(response.status).toBe(404);
+      expect(response.body.success).toBe(false);
+    });
+  });
 
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data).toEqual(mockPolicy);
-        });
+  describe('GET /api/v1/policies/retention/data-type/:dataType', () => {
+    it('should retrieve active policy for data type', async () => {
+      const mockPolicy = {
+        id: mockPolicyId,
+        data_type: 'student'
+      };
 
-        it('should return 404 if no active policy found', async () => {
-            retentionPolicyService.getActivePolicyForDataType.mockResolvedValue(null);
+      retentionPolicyService.getActivePolicyForDataType.mockResolvedValue(mockPolicy);
 
-            const response = await request(app)
-                .get('/api/v1/policies/retention/data-type/student');
+      const response = await request(app)
+        .get('/api/v1/policies/retention/data-type/student');
 
-            expect(response.status).toBe(404);
-            expect(response.body.success).toBe(false);
-        });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toEqual(mockPolicy);
     });
 
-    describe('PUT /api/v1/policies/retention/:id', () => {
-        it('should update a retention policy', async () => {
-            const updates = { name: 'Updated Policy' };
-            const mockUpdatedPolicy = {
-                id: mockPolicyId,
-                ...updates
-            };
+    it('should return 404 if no active policy found', async () => {
+      retentionPolicyService.getActivePolicyForDataType.mockResolvedValue(null);
 
-            retentionPolicyService.updateRetentionPolicy.mockResolvedValue(mockUpdatedPolicy);
+      const response = await request(app)
+        .get('/api/v1/policies/retention/data-type/student');
 
-            const response = await request(app)
-                .put(`/api/v1/policies/retention/${mockPolicyId}`)
-                .send(updates);
+      expect(response.status).toBe(404);
+      expect(response.body.success).toBe(false);
+    });
+  });
 
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data).toEqual(mockUpdatedPolicy);
-        });
+  describe('PUT /api/v1/policies/retention/:id', () => {
+    it('should update a retention policy', async () => {
+      const updates = { name: 'Updated Policy' };
+      const mockUpdatedPolicy = {
+        id: mockPolicyId,
+        ...updates
+      };
 
-        it('should return 404 for non-existent policy', async () => {
-            retentionPolicyService.updateRetentionPolicy.mockResolvedValue(null);
+      retentionPolicyService.updateRetentionPolicy.mockResolvedValue(mockUpdatedPolicy);
 
-            const response = await request(app)
-                .put(`/api/v1/policies/retention/${mockPolicyId}`)
-                .send({ name: 'Updated' });
+      const response = await request(app)
+        .put(`/api/v1/policies/retention/${mockPolicyId}`)
+        .send(updates);
 
-            expect(response.status).toBe(404);
-            expect(response.body.success).toBe(false);
-        });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toEqual(mockUpdatedPolicy);
     });
 
-    describe('DELETE /api/v1/policies/retention/:id', () => {
-        it('should delete a retention policy', async () => {
-            const mockDeletedPolicy = {
-                id: mockPolicyId,
-                name: 'Deleted Policy'
-            };
+    it('should return 404 for non-existent policy', async () => {
+      retentionPolicyService.updateRetentionPolicy.mockResolvedValue(null);
 
-            retentionPolicyService.deleteRetentionPolicy.mockResolvedValue(mockDeletedPolicy);
+      const response = await request(app)
+        .put(`/api/v1/policies/retention/${mockPolicyId}`)
+        .send({ name: 'Updated' });
 
-            const response = await request(app)
-                .delete(`/api/v1/policies/retention/${mockPolicyId}`);
+      expect(response.status).toBe(404);
+      expect(response.body.success).toBe(false);
+    });
+  });
 
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data).toEqual(mockDeletedPolicy);
-        });
+  describe('DELETE /api/v1/policies/retention/:id', () => {
+    it('should delete a retention policy', async () => {
+      const mockDeletedPolicy = {
+        id: mockPolicyId,
+        name: 'Deleted Policy'
+      };
 
-        it('should return 404 for non-existent policy', async () => {
-            retentionPolicyService.deleteRetentionPolicy.mockResolvedValue(null);
+      retentionPolicyService.deleteRetentionPolicy.mockResolvedValue(mockDeletedPolicy);
 
-            const response = await request(app)
-                .delete(`/api/v1/policies/retention/${mockPolicyId}`);
+      const response = await request(app)
+        .delete(`/api/v1/policies/retention/${mockPolicyId}`);
 
-            expect(response.status).toBe(404);
-            expect(response.body.success).toBe(false);
-        });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toEqual(mockDeletedPolicy);
     });
 
-    describe('PATCH /api/v1/policies/retention/:id/toggle', () => {
-        it('should activate a policy', async () => {
-            const mockPolicy = {
-                id: mockPolicyId,
-                is_active: true
-            };
+    it('should return 404 for non-existent policy', async () => {
+      retentionPolicyService.deleteRetentionPolicy.mockResolvedValue(null);
 
-            retentionPolicyService.toggleRetentionPolicy.mockResolvedValue(mockPolicy);
+      const response = await request(app)
+        .delete(`/api/v1/policies/retention/${mockPolicyId}`);
 
-            const response = await request(app)
-                .patch(`/api/v1/policies/retention/${mockPolicyId}/toggle`)
-                .send({ isActive: true });
+      expect(response.status).toBe(404);
+      expect(response.body.success).toBe(false);
+    });
+  });
 
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data.is_active).toBe(true);
-        });
+  describe('PATCH /api/v1/policies/retention/:id/toggle', () => {
+    it('should activate a policy', async () => {
+      const mockPolicy = {
+        id: mockPolicyId,
+        is_active: true
+      };
 
-        it('should deactivate a policy', async () => {
-            const mockPolicy = {
-                id: mockPolicyId,
-                is_active: false
-            };
+      retentionPolicyService.toggleRetentionPolicy.mockResolvedValue(mockPolicy);
 
-            retentionPolicyService.toggleRetentionPolicy.mockResolvedValue(mockPolicy);
+      const response = await request(app)
+        .patch(`/api/v1/policies/retention/${mockPolicyId}/toggle`)
+        .send({ isActive: true });
 
-            const response = await request(app)
-                .patch(`/api/v1/policies/retention/${mockPolicyId}/toggle`)
-                .send({ isActive: false });
-
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-        });
-
-        it('should return 400 for invalid isActive value', async () => {
-            const response = await request(app)
-                .patch(`/api/v1/policies/retention/${mockPolicyId}/toggle`)
-                .send({ isActive: 'invalid' });
-
-            expect(response.status).toBe(400);
-            expect(response.body.success).toBe(false);
-        });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.is_active).toBe(true);
     });
 
-    describe('GET /api/v1/policies/retention/:id/audit', () => {
-        it('should retrieve audit history', async () => {
-            const mockAuditLogs = [
-                { id: '1', action: 'created' },
-                { id: '2', action: 'updated' }
-            ];
+    it('should deactivate a policy', async () => {
+      const mockPolicy = {
+        id: mockPolicyId,
+        is_active: false
+      };
 
-            retentionPolicyService.getPolicyAuditHistory.mockResolvedValue(mockAuditLogs);
+      retentionPolicyService.toggleRetentionPolicy.mockResolvedValue(mockPolicy);
 
-            const response = await request(app)
-                .get(`/api/v1/policies/retention/${mockPolicyId}/audit`);
+      const response = await request(app)
+        .patch(`/api/v1/policies/retention/${mockPolicyId}/toggle`)
+        .send({ isActive: false });
 
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data).toEqual(mockAuditLogs);
-            expect(response.body.count).toBe(2);
-        });
-
-        it('should respect limit parameter', async () => {
-            retentionPolicyService.getPolicyAuditHistory.mockResolvedValue([]);
-
-            const response = await request(app)
-                .get(`/api/v1/policies/retention/${mockPolicyId}/audit?limit=10`);
-
-            expect(response.status).toBe(200);
-            expect(retentionPolicyService.getPolicyAuditHistory).toHaveBeenCalledWith(
-                mockTenantId,
-                mockPolicyId,
-                10
-            );
-        });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
     });
 
-    describe('GET /api/v1/policies/retention/eligible/archive', () => {
-        it('should retrieve records eligible for archival', async () => {
-            const mockDate = new Date();
-            const mockResult = {
-                policy: { id: mockPolicyId },
-                archiveDate: mockDate
-            };
+    it('should return 400 for invalid isActive value', async () => {
+      const response = await request(app)
+        .patch(`/api/v1/policies/retention/${mockPolicyId}/toggle`)
+        .send({ isActive: 'invalid' });
 
-            retentionPolicyService.getRecordsEligibleForArchival.mockResolvedValue(mockResult);
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+    });
+  });
 
-            const response = await request(app)
-                .get('/api/v1/policies/retention/eligible/archive?dataType=student');
+  describe('GET /api/v1/policies/retention/:id/audit', () => {
+    it('should retrieve audit history', async () => {
+      const mockAuditLogs = [
+        { id: '1', action: 'created' },
+        { id: '2', action: 'updated' }
+      ];
 
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data.policy).toEqual(mockResult.policy);
-            expect(response.body.data.archiveDate).toBe(mockDate.toISOString());
-        });
+      retentionPolicyService.getPolicyAuditHistory.mockResolvedValue(mockAuditLogs);
 
-        it('should return 400 if dataType is missing', async () => {
-            const response = await request(app)
-                .get('/api/v1/policies/retention/eligible/archive');
+      const response = await request(app)
+        .get(`/api/v1/policies/retention/${mockPolicyId}/audit`);
 
-            expect(response.status).toBe(400);
-            expect(response.body.success).toBe(false);
-        });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toEqual(mockAuditLogs);
+      expect(response.body.count).toBe(2);
     });
 
-    describe('GET /api/v1/policies/retention/eligible/deletion', () => {
-        it('should retrieve records eligible for deletion', async () => {
-            const mockDate = new Date();
-            const mockResult = {
-                policy: { id: mockPolicyId },
-                deleteDate: mockDate
-            };
+    it('should respect limit parameter', async () => {
+      retentionPolicyService.getPolicyAuditHistory.mockResolvedValue([]);
 
-            retentionPolicyService.getRecordsEligibleForDeletion.mockResolvedValue(mockResult);
+      const response = await request(app)
+        .get(`/api/v1/policies/retention/${mockPolicyId}/audit?limit=10`);
 
-            const response = await request(app)
-                .get('/api/v1/policies/retention/eligible/deletion?dataType=student');
-
-            expect(response.status).toBe(200);
-            expect(response.body.success).toBe(true);
-            expect(response.body.data.policy).toEqual(mockResult.policy);
-            expect(response.body.data.deleteDate).toBe(mockDate.toISOString());
-        });
-
-        it('should return 400 if dataType is missing', async () => {
-            const response = await request(app)
-                .get('/api/v1/policies/retention/eligible/deletion');
-
-            expect(response.status).toBe(400);
-            expect(response.body.success).toBe(false);
-        });
+      expect(response.status).toBe(200);
+      expect(retentionPolicyService.getPolicyAuditHistory).toHaveBeenCalledWith(
+        mockTenantId,
+        mockPolicyId,
+        10
+      );
     });
+  });
+
+  describe('GET /api/v1/policies/retention/eligible/archive', () => {
+    it('should retrieve records eligible for archival', async () => {
+      const mockDate = new Date();
+      const mockResult = {
+        policy: { id: mockPolicyId },
+        archiveDate: mockDate
+      };
+
+      retentionPolicyService.getRecordsEligibleForArchival.mockResolvedValue(mockResult);
+
+      const response = await request(app)
+        .get('/api/v1/policies/retention/eligible/archive?dataType=student');
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.policy).toEqual(mockResult.policy);
+      expect(response.body.data.archiveDate).toBe(mockDate.toISOString());
+    });
+
+    it('should return 400 if dataType is missing', async () => {
+      const response = await request(app)
+        .get('/api/v1/policies/retention/eligible/archive');
+
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+    });
+  });
+
+  describe('GET /api/v1/policies/retention/eligible/deletion', () => {
+    it('should retrieve records eligible for deletion', async () => {
+      const mockDate = new Date();
+      const mockResult = {
+        policy: { id: mockPolicyId },
+        deleteDate: mockDate
+      };
+
+      retentionPolicyService.getRecordsEligibleForDeletion.mockResolvedValue(mockResult);
+
+      const response = await request(app)
+        .get('/api/v1/policies/retention/eligible/deletion?dataType=student');
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.policy).toEqual(mockResult.policy);
+      expect(response.body.data.deleteDate).toBe(mockDate.toISOString());
+    });
+
+    it('should return 400 if dataType is missing', async () => {
+      const response = await request(app)
+        .get('/api/v1/policies/retention/eligible/deletion');
+
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+    });
+  });
 });

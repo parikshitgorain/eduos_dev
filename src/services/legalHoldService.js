@@ -61,7 +61,7 @@ async function createLegalHold(holdData) {
 
     // Apply legal hold to affected records
     const affectedResult = await client.query(
-      `SELECT apply_legal_hold($1, $2, $3, $4, $5, $6, $7) as affected`,
+      'SELECT apply_legal_hold($1, $2, $3, $4, $5, $6, $7) as affected',
       [
         tenantId,
         caseId,
@@ -202,7 +202,7 @@ async function releaseLegalHold(tenantId, caseId, releasedBy, releaseReason) {
 
     // Release the hold
     const affectedResult = await client.query(
-      `SELECT release_legal_hold($1, $2, $3) as affected`,
+      'SELECT release_legal_hold($1, $2, $3) as affected',
       [caseId, releasedBy, releaseReason]
     );
 
@@ -310,7 +310,7 @@ async function getAffectedRecordsCount(holdData) {
         paramIndex++;
       }
 
-      query += ` AND (legal_hold_status IS NULL OR legal_hold_status != 'active')`;
+      query += ' AND (legal_hold_status IS NULL OR legal_hold_status != \'active\')';
 
       const result = await client.query(query, params);
       counts[entityType] = parseInt(result.rows[0].count);

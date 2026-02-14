@@ -2,7 +2,7 @@
 jest.mock('../config/database');
 
 const notificationService = require('./notificationService');
-const { pool, query } = require('../config/database');
+const { query } = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 
 describe('NotificationService - Compliance and Opt-Out Management', () => {
@@ -87,7 +87,8 @@ describe('NotificationService - Compliance and Opt-Out Management', () => {
     });
 
     test('should allow opt-out of specific notification type', async () => {
-      const optOutId = uuidv4();
+      // Generate opt-out ID for tracking
+      uuidv4();
       
       query
         .mockResolvedValueOnce({ rows: [] }) // INSERT opt-out (ON CONFLICT doesn't return rows)
@@ -208,7 +209,8 @@ describe('NotificationService - Compliance and Opt-Out Management', () => {
 
   describe('Consent Management', () => {
     test('should track notification consent', async () => {
-      const consentId = uuidv4();
+      // Generate consent ID for tracking
+      uuidv4();
       
       query
         .mockResolvedValueOnce({ rows: [] }) // INSERT consent (ON CONFLICT doesn't return rows)

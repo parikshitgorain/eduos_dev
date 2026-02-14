@@ -212,7 +212,7 @@ router.post('/api/v1/auth/mfa/verify', async (req, res) => {
     
     // Get user info
     const userResult = await query(
-      `SELECT user_id, tenant_id, email, roles FROM users WHERE user_id = $1`,
+      'SELECT user_id, tenant_id, email, roles FROM users WHERE user_id = $1',
       [session.userId]
     );
     

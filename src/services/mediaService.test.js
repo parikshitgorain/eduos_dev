@@ -1,6 +1,5 @@
 const mediaService = require('./mediaService');
 const pool = require('../config/database');
-const AWS = require('aws-sdk');
 
 // Mock database pool
 jest.mock('../config/database', () => ({

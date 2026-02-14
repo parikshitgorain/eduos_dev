@@ -86,8 +86,6 @@ router.post('/launch', async (req, res) => {
  */
 router.get('/deep-link/resources', authenticate, async (req, res) => {
   try {
-    const { tenant_id } = req.user;
-
     // Return available resources for deep linking
     // This would typically query your content/course database
     const resources = [

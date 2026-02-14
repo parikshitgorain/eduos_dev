@@ -96,8 +96,9 @@ const failedLoginAttempts = new Map();
 
 /**
  * Track user behavior patterns for anomaly detection
+ * TODO: Implement behavior pattern tracking
  */
-const userBehaviorPatterns = new Map();
+// const userBehaviorPatterns = new Map();
 
 /**
  * Detect brute force login attempts

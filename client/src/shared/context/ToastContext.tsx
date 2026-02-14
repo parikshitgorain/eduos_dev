@@ -1,121 +1,99 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import { Toast, ToastType } from '../components/Toast';
+import { createContext, useContext, useState, type ReactNode, useCallback } from 'react';
 
-/**
- * Toast context for managing global toast notifications
- * 
- * Requirements: 6.3
- */
+export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
-interface ToastConfig {
+export interface Toast {
+  id: string;
   message: string;
-  type?: ToastType;
+  variant: ToastVariant;
   duration?: number;
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
 }
 
 interface ToastContextValue {
-  showToast: (config: ToastConfig) => void;
-  showError: (message: string, action?: ToastConfig['action']) => void;
-  showSuccess: (message: string) => void;
-  showInfo: (message: string) => void;
-  showWarning: (message: string) => void;
+  toasts: Toast[];
+  showToast: (message: string, variant?: ToastVariant, duration?: number) => void;
+  hideToast: (id: string) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
-interface ToastState extends ToastConfig {
-  id: number;
-}
-
-/**
- * Toast provider component
- * Manages toast notifications and provides methods to show/hide them
- */
-export function ToastProvider({ children }: { children: React.ReactNode }) {
-  const [toasts, setToasts] = useState<ToastState[]>([]);
-  const [nextId, setNextId] = useState(0);
-
-  const showToast = useCallback((config: ToastConfig) => {
-    const id = nextId;
-    setNextId((prev) => prev + 1);
-    setToasts((prev) => [...prev, { ...config, id }]);
-  }, [nextId]);
-
-  const showError = useCallback((message: string, action?: ToastConfig['action']) => {
-    showToast({ message, type: 'error', duration: 0, action });
-  }, [showToast]);
-
-  const showSuccess = useCallback((message: string) => {
-    showToast({ message, type: 'success', duration: 3000 });
-  }, [showToast]);
-
-  const showInfo = useCallback((message: string) => {
-    showToast({ message, type: 'info', duration: 5000 });
-  }, [showToast]);
-
-  const showWarning = useCallback((message: string) => {
-    showToast({ message, type: 'warning', duration: 5000 });
-  }, [showToast]);
-
-  const closeToast = useCallback((id: number) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id));
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  
+  const showToast = useCallback((message: string, variant: ToastVariant = 'info', duration = 5000) => {
+    const id = Math.random().toString(36).substring(7);
+    const toast: Toast = { id, message, variant, duration };
+    
+    setToasts(prev => [...prev, toast]);
+    
+    // Auto-dismiss after duration
+    if (duration > 0) {
+      setTimeout(() => {
+        hideToast(id);
+      }, duration);
+    }
   }, []);
-
-  const value: ToastContextValue = {
-    showToast,
-    showError,
-    showSuccess,
-    showInfo,
-    showWarning,
-  };
-
+  
+  const hideToast = useCallback((id: string) => {
+    setToasts(prev => prev.filter(toast => toast.id !== id));
+  }, []);
+  
   return (
-    <ToastContext.Provider value={value}>
+    <ToastContext.Provider value={{ toasts, showToast, hideToast }}>
       {children}
-      {toasts.map((toast) => (
-        <Toast
-          key={toast.id}
-          message={toast.message}
-          type={toast.type}
-          duration={toast.duration}
-          action={toast.action}
-          onClose={() => closeToast(toast.id)}
-        />
-      ))}
+      <ToastContainer toasts={toasts} onDismiss={hideToast} />
     </ToastContext.Provider>
   );
 }
 
-/**
- * Hook to access toast context
- * 
- * @returns Toast context value with methods to show notifications
- * @throws Error if used outside ToastProvider
- * 
- * @example
- * ```typescript
- * const { showError } = useToast();
- * 
- * try {
- *   await authService.login(credentials);
- * } catch (error) {
- *   showError('Connection error. Please try again', {
- *     label: 'Retry',
- *     onClick: handleRetry,
- *   });
- * }
- * ```
- */
-export function useToast(): ToastContextValue {
+export function useToast() {
   const context = useContext(ToastContext);
-  
   if (!context) {
-    throw new Error('useToast must be used within a ToastProvider');
+    throw new Error('useToast must be used within ToastProvider');
   }
-  
   return context;
+}
+
+// Toast Container Component
+function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: string) => void }) {
+  if (toasts.length === 0) return null;
+  
+  const variantStyles = {
+    success: 'bg-green-50 border-green-200 text-green-800',
+    error: 'bg-red-50 border-red-200 text-red-800',
+    warning: 'bg-yellow-50 border-yellow-200 text-yellow-800',
+    info: 'bg-blue-50 border-blue-200 text-blue-800',
+  };
+  
+  return (
+    <div
+      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {toasts.map(toast => (
+        <div
+          key={toast.id}
+          className={`
+            ${variantStyles[toast.variant]}
+            border rounded-lg p-4 shadow-lg
+            flex items-start justify-between gap-3
+            animate-in slide-in-from-right duration-300
+          `}
+          role="alert"
+        >
+          <p className="text-sm font-medium flex-1">{toast.message}</p>
+          <button
+            onClick={() => onDismiss(toast.id)}
+            className="text-current opacity-70 hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-current rounded"
+            aria-label="Dismiss notification"
+          >
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      ))}
+    </div>
+  );
 }

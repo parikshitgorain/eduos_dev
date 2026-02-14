@@ -8,7 +8,6 @@
  */
 
 const crypto = require('crypto');
-const { Pool } = require('pg');
 
 class EncryptionService {
   constructor(pool) {
@@ -78,7 +77,7 @@ class EncryptionService {
     // In production, this would call AWS KMS API
     // For now, we'll use a placeholder that reads from environment
     const kmsKeyId = process.env.AWS_KMS_KEY_ID;
-    const region = process.env.AWS_REGION || 'us-east-1';
+    // Region would be: process.env.AWS_REGION || 'us-east-1'
     
     if (!kmsKeyId) {
       throw new Error('AWS_KMS_KEY_ID environment variable is required when using AWS KMS');
@@ -117,7 +116,7 @@ class EncryptionService {
 
     const vaultAddr = process.env.VAULT_ADDR;
     const vaultToken = process.env.VAULT_TOKEN;
-    const vaultPath = process.env.VAULT_KEY_PATH || 'secret/data/eduos/encryption-key';
+    // Vault path would be: process.env.VAULT_KEY_PATH || 'secret/data/eduos/encryption-key'
     
     if (!vaultAddr || !vaultToken) {
       throw new Error('VAULT_ADDR and VAULT_TOKEN environment variables are required when using Vault');

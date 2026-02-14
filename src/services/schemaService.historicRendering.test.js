@@ -106,7 +106,8 @@ describe('SchemaService - Historic Rendering (Task 2.2.5)', () => {
         fields: []
       };
 
-      const correctHash = schemaService.computeSchemaHash(mockSchemaDefinition);
+      // Compute correct hash for comparison
+      schemaService.computeSchemaHash(mockSchemaDefinition);
       const tamperedHash = 'tampered_hash_1234567890abcdef';
 
       query.mockResolvedValueOnce({
@@ -340,13 +341,8 @@ describe('SchemaService - Historic Rendering (Task 2.2.5)', () => {
         return await callback(mockClient);
       });
 
-      const sourceSchemaDefinition = {
-        form_type: 'student_enrollment',
-        version: 'v1.0.0',
-        fields: [
-          { field_name: 'name', field_type: 'text' }
-        ]
-      };
+      // Source schema definition would be used for migration validation
+      // Currently not implemented in this test
 
       const targetSchemaDefinition = {
         form_type: 'student_enrollment',

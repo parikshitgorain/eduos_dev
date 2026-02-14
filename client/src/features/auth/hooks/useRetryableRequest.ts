@@ -57,7 +57,7 @@ export function useRetryableRequest<T = any>(
     onError,
   } = options;
 
-  const { showError } = useToast();
+  const { showToast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<APIError | null>(null);
   const [lastRequest, setLastRequest] = useState<(() => Promise<T>) | null>(null);
@@ -88,20 +88,13 @@ export function useRetryableRequest<T = any>(
 
         // Show toast notification for network errors
         if (showToastOnError && isNetworkError(apiError.code)) {
-          showError(apiError.message, {
-            label: 'Retry',
-            onClick: async () => {
-              if (lastRequest) {
-                await execute(lastRequest);
-              }
-            },
-          });
+          showToast(apiError.message, 'error');
         }
 
         throw apiError;
       }
     },
-    [maxRetries, showToastOnError, onError, showError, lastRequest]
+    [maxRetries, showToastOnError, onError, showToast, lastRequest]
   );
 
   const retry = useCallback(async () => {

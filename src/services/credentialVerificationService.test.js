@@ -46,8 +46,7 @@ describe('Credential Verification Service', () => {
 
   describe('issueCredential', () => {
     it('should issue a credential with digital signature', async () => {
-      const keyPair = await credentialService.generateKeyPair('tenant_123');
-
+      // Service will generate key pair internally
       mockClient.query
         .mockResolvedValueOnce({ rows: [] }) // No existing key
         .mockResolvedValueOnce({ rows: [] }) // Insert key
@@ -199,7 +198,7 @@ describe('Credential Verification Service', () => {
 
     it('should reject invalid signature', async () => {
       const keyPair = await credentialService.generateKeyPair('tenant_123');
-      const wrongKeyPair = await credentialService.generateKeyPair('tenant_456');
+      // Wrong key pair would be from different tenant
 
       mockClient.query
         .mockResolvedValueOnce({

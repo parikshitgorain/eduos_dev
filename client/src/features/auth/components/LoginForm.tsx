@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router-dom';
-import { loginSchema } from '../utils/validationSchemas';
+import { loginSchema, loginSchemaWithoutTenant } from '../utils/validationSchemas';
 import type { LoginFormData } from '../utils/validationSchemas';
 import { TenantSelector } from './TenantSelector';
 import { PasswordInput } from './PasswordInput';
@@ -41,6 +41,7 @@ export function LoginForm({
   const [showCaptcha, setShowCaptcha] = useState(false);
   const [selectedTenantName, setSelectedTenantName] = useState<string | null>(null);
   const [selectedTenantContactInfo, setSelectedTenantContactInfo] = useState<{ email?: string; phone?: string } | undefined>(undefined);
+  const [isSuperAdminMode, setIsSuperAdminMode] = useState(false);
 
   const {
     register,
@@ -49,7 +50,7 @@ export function LoginForm({
     watch,
     formState: { errors, isValid },
   } = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
+    resolver: zodResolver(isSuperAdminMode ? loginSchemaWithoutTenant : loginSchema) as any,
     mode: 'onChange',
     defaultValues: {
       tenantId: '',
@@ -69,8 +70,8 @@ export function LoginForm({
     }
   }, [errors]);
 
-  const tenantId = watch('tenantId');
-  const password = watch('password');
+  const tenantId = watch('tenantId') || '';
+  const password = watch('password') || '';
 
   const handleTenantChange = (id: string, name: string, contactInfo?: { email?: string; phone?: string }) => {
     setValue('tenantId', id, { shouldValidate: true });
@@ -118,12 +119,22 @@ export function LoginForm({
   };
 
   const handleSSOInitiate = async (provider: SSOProvider) => {
-    if (!tenantId) return;
+    if (!tenantId && !isSuperAdminMode) return;
     
     try {
-      await onSSOInitiate(provider, tenantId);
+      await onSSOInitiate(provider, tenantId || '');
     } catch (err) {
       // Error will be handled by parent component
+    }
+  };
+
+  const handleToggleSuperAdminMode = () => {
+    setIsSuperAdminMode(!isSuperAdminMode);
+    // Clear tenant selection when switching modes
+    if (!isSuperAdminMode) {
+      setValue('tenantId', '', { shouldValidate: false });
+      setSelectedTenantName(null);
+      setSelectedTenantContactInfo(undefined);
     }
   };
 
@@ -141,18 +152,34 @@ export function LoginForm({
         </div>
       )}
 
-      {/* Institution Selection */}
-      <div>
-        <label htmlFor="tenant" className="sr-only">
-          Institution
-        </label>
-        <TenantSelector
-          value={tenantId}
-          onChange={handleTenantChange}
-          error={errors.tenantId?.message}
-          disabled={isLoading}
-        />
-      </div>
+      {/* SuperAdmin Mode Indicator */}
+      {isSuperAdminMode && (
+        <div 
+          className="mb-4 p-3 bg-indigo-50 border border-indigo-200 rounded-md"
+          role="status"
+          aria-live="polite"
+        >
+          <p className="text-sm text-indigo-800 flex items-center gap-2">
+            <span className="text-lg">🔧</span>
+            <span>Platform Administrator Mode - Institution selection is optional</span>
+          </p>
+        </div>
+      )}
+
+      {/* Institution Selection - Hidden in SuperAdmin mode */}
+      {!isSuperAdminMode && (
+        <div>
+          <label htmlFor="tenant" className="sr-only">
+            Institution
+          </label>
+          <TenantSelector
+            value={tenantId || null}
+            onChange={handleTenantChange}
+            error={errors.tenantId?.message}
+            disabled={isLoading}
+          />
+        </div>
+      )}
 
       {/* Email Input */}
       <div>
@@ -164,7 +191,7 @@ export function LoginForm({
           type="email"
           id="email"
           autoComplete="email"
-          disabled={isLoading || !tenantId}
+          disabled={isLoading}
           placeholder="Email"
           aria-label="Email address"
           aria-required="true"
@@ -194,7 +221,7 @@ export function LoginForm({
           value={password}
           onChange={handlePasswordChange}
           error={errors.password?.message}
-          disabled={isLoading || !tenantId}
+          disabled={isLoading}
           placeholder="Password"
         />
       </div>
@@ -260,15 +287,40 @@ export function LoginForm({
 
       {/* SSO Buttons */}
       <SSOButtons
-        tenantId={tenantId}
+        tenantId={tenantId || ''}
         onInitiate={handleSSOInitiate}
-        disabled={isLoading}
+        disabled={isLoading || (!tenantId && !isSuperAdminMode)}
         isLoading={isLoading}
       />
 
+      {/* SuperAdmin Mode Toggle */}
+      <div className="text-center text-sm mt-4 pt-4 border-t border-gray-200">
+        {!isSuperAdminMode ? (
+          <button
+            type="button"
+            onClick={handleToggleSuperAdminMode}
+            className="text-indigo-600 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded px-2 py-1 inline-flex items-center gap-2 transition-colors"
+            aria-label="Switch to platform administrator login mode"
+          >
+            <span className="text-base">🔧</span>
+            <span>Platform Administrator? Sign in without institution</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleToggleSuperAdminMode}
+            className="text-gray-600 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 rounded px-2 py-1 inline-flex items-center gap-2 transition-colors"
+            aria-label="Switch back to regular login mode"
+          >
+            <span>←</span>
+            <span>Back to regular login</span>
+          </button>
+        )}
+      </div>
+
       {/* Contact Administrator Link */}
       <ContactAdminLink 
-        tenantId={tenantId} 
+        tenantId={tenantId || ''} 
         tenantName={selectedTenantName}
         contactInfo={selectedTenantContactInfo}
       />

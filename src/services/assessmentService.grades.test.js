@@ -120,7 +120,7 @@ describe('AssessmentService - Immutable Grade Records', () => {
       mockDb().returning.mockResolvedValue([{ ...mockGrade, status: 'finalized' }]);
 
       // Mock key generation
-      const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+      const { privateKey } = crypto.generateKeyPairSync('rsa', {
         modulusLength: 2048,
         publicKeyEncoding: { type: 'spki', format: 'pem' },
         privateKeyEncoding: { type: 'pkcs8', format: 'pem' }

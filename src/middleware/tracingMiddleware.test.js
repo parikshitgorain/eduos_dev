@@ -376,11 +376,11 @@ describe('Tracing Middleware', () => {
     });
 
     test('should handle route errors', async () => {
-      app.get('/throw', (req, res) => {
+      app.get('/throw', (_req, _res) => {
         throw new Error('Route error');
       });
 
-      app.use((err, req, res, next) => {
+      app.use((err, _req, res, _next) => {
         res.status(500).json({ error: err.message });
       });
 

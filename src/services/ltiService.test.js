@@ -130,14 +130,10 @@ describe('LTI Service', () => {
         jwks_uri: 'https://canvas.instructure.com/api/lti/security/jwks'
       };
 
-      // Generate a valid JWT for testing
-      const privateKey = crypto.generateKeyPairSync('rsa', {
+      // Generate a valid JWT for testing - use same key pair for signing and verification
+      const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
         modulusLength: 2048
-      }).privateKey;
-
-      const publicKey = crypto.generateKeyPairSync('rsa', {
-        modulusLength: 2048
-      }).publicKey;
+      });
 
       const idToken = jwt.sign({
         sub: 'user123',
@@ -205,13 +201,10 @@ describe('LTI Service', () => {
         jwks_uri: 'https://canvas.instructure.com/api/lti/security/jwks'
       };
 
-      const privateKey = crypto.generateKeyPairSync('rsa', {
+      // Generate a valid JWT for testing - use same key pair for signing and verification
+      const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
         modulusLength: 2048
-      }).privateKey;
-
-      const publicKey = crypto.generateKeyPairSync('rsa', {
-        modulusLength: 2048
-      }).publicKey;
+      });
 
       const idToken = jwt.sign({
         sub: 'user123',

@@ -11,7 +11,6 @@ const {
   invalidateTenantCache,
   clearCache,
   getCacheStats,
-  resetCacheStats,
   warmupCache,
   getCacheTTL,
   refreshCacheTTL,

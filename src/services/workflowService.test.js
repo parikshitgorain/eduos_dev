@@ -168,7 +168,7 @@ describe('WorkflowService', () => {
 
       expect(result.status).toBe('active');
       expect(pool.query).toHaveBeenCalledWith(
-        expect.stringContaining("status = 'active'"),
+        expect.stringContaining('status = \'active\''),
         [mockWorkflowId, mockTenantId]
       );
     });
@@ -295,7 +295,7 @@ describe('WorkflowService', () => {
 
       expect(result.status).toBe('running');
       expect(pool.query).toHaveBeenCalledWith(
-        expect.stringContaining("status = 'running'"),
+        expect.stringContaining('status = \'running\''),
         ['ab-test-123', mockTenantId]
       );
     });
